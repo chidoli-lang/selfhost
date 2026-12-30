@@ -1,0 +1,163 @@
+// Feasibility probe: state in one pool struct, names, a tree, calls from C.
+
+struct Name {
+    start: i64
+    len: i64
+    next: Option[Handle[Name]]
+}
+
+struct Binary {
+    op: u8
+    left: Handle[Node]
+    right: Handle[Node]
+}
+
+union Kind {
+    Ident(Handle[Name])
+    Binary(Binary)
+}
+
+struct Node {
+    at: i64
+    kind: Kind
+}
+
+union Fail {
+    Syntax(i64)
+}
+
+struct Parser {
+    at: i64
+    names: Pool[Name]
+    nodes: Pool[Node]
+}
+
+export "probe_start"
+
+fn same(source: ref []u8, a: i64, b: i64, len: i64) -> bool {
+    for i in 0..len {
+        if source[a + i] != source[b + i] {
+            return false
+        }
+    }
+    return true
+}
+
+fn intern(source: ref []u8, start: i64, len: i64, heads: mut Map[u32, Handle[Name]], p: mut Parser) -> Handle[Name] {
+    var hash: u32 = 2166136261
+    for i in 0..len {
+        hash = wrapping_mul(hash ^ u32(source[start + i]), 16777619)
+    }
+    let head = get(heads, hash)
+    var next = head
+    for {
+        match next {
+            Some(h) {
+                match get(p.names, h) {
+                    Some(name) {
+                        if name.len == len and same(source, name.start, start, len) {
+                            return h
+                        }
+                        next = name.next
+                    }
+                    None {
+                        break
+                    }
+                }
+            }
+            None {
+                break
+            }
+        }
+    }
+    let made = insert(mut p.names, Name{start: start, len: len, next: head})
+    let old = put(mut heads, hash, made)
+    return made
+}
+
+fn is_letter(b: u8) -> bool {
+    return b >= 'a' and b <= 'z'
+}
+
+fn primary(source: ref []u8, heads: mut Map[u32, Handle[Name]], p: mut Parser) -> Result[Handle[Node], Fail] {
+    let start = p.at
+    if start < source.len and source[start] == '(' {
+        p.at += 1
+        let inner = sum(source, mut heads, mut p)?
+        if p.at >= source.len or source[p.at] != ')' {
+            return Err(Fail.Syntax(p.at))
+        }
+        p.at += 1
+        return Ok(inner)
+    }
+    for p.at < source.len and is_letter(source[p.at]) {
+        p.at += 1
+    }
+    if p.at == start {
+        return Err(Fail.Syntax(start))
+    }
+    let len = p.at - start
+    let name = intern(source, start, len, mut heads, mut p)
+    return Ok(insert(mut p.nodes, Node{at: start, kind: Kind.Ident(name)}))
+}
+
+fn sum(source: ref []u8, heads: mut Map[u32, Handle[Name]], p: mut Parser) -> Result[Handle[Node], Fail] {
+    var left = primary(source, mut heads, mut p)?
+    for p.at < source.len and source[p.at] == '+' {
+        let at = p.at
+        p.at += 1
+        let right = primary(source, mut heads, mut p)?
+        left = insert(mut p.nodes, Node{at: at, kind: Kind.Binary(Binary{op: '+', left: left, right: right})})
+    }
+    return Ok(left)
+}
+
+fn write_node(source: ref []u8, p: ref Parser, h: Handle[Node], out: mut []u8, used: mut i64) {
+    match get(p.nodes, h) {
+        Some(node) {
+            match node.kind {
+                Kind.Ident(n) {
+                    match get(p.names, n) {
+                        Some(name) {
+                            for i in 0..name.len {
+                                out[used] = source[name.start + i]
+                                used += 1
+                            }
+                        }
+                        None {}
+                    }
+                }
+                Kind.Binary(b) {
+                    write_node(source, p, b.left, mut out, mut used)
+                    out[used] = b.op
+                    used += 1
+                    write_node(source, p, b.right, mut out, mut used)
+                }
+            }
+        }
+        None {}
+    }
+}
+
+// The number of bytes written, or -1 - the place of the error.
+export "probe_format" fn format(source: ref []u8, out: mut []u8, names: mut i64) -> i64 {
+    arena work(200 * source.len + 4096) {
+        var p = Parser{at: 0, names: alloc_pool(mut work, source.len), nodes: alloc_pool(mut work, source.len)}
+        var heads: Map[u32, Handle[Name]] = alloc_map(mut work, source.len)
+        match sum(source, mut heads, mut p) {
+            Ok(root) {
+                var used = 0
+                write_node(source, p, root, mut out, mut used)
+                names = p.names.rows.len
+                return used
+            }
+            Err(e) {
+                match e {
+                    Fail.Syntax(at) {
+                        return -1 - at
+                    }
+                }
+            }
+        }
+    }
+}

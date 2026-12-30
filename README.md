@@ -15,11 +15,12 @@ Whatever is hard is written down here as a point to improve, not hidden.
 
 ## Status
 
-Nothing works yet. The first goal is the formatter: a lexer, a parser and the
+Only a small [probe](docs/probe/) works so far. The first goal is the formatter: a lexer, a parser and the
 layout of `chidoli fmt`, whose output must equal that of the official compiler
 byte for byte. Whether the experiment goes on after that is decided then.
 
-Anything recorded here before that is an interim result.
+The plan is in [docs/design.md](docs/design.md), the records are in
+[log/](log/README.md). Anything recorded here before that is an interim result.
 
 ## License
 
