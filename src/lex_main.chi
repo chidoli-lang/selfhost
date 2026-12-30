@@ -1,0 +1,126 @@
+// The library behind `lex`: it writes what the lexer finds as text, in the form
+// of docs/tokens.md. C calls it (src/lex.c).
+
+import lexer
+
+export "lex_start"
+
+// The size of the work block for a source of `length` bytes.
+export "lex_work_bytes" fn work_bytes(length: i64) -> i64 {
+    return lexer.pool_bytes(length)
+}
+
+// The longest text for a source of `length` bytes. Each item but the last has a
+// byte of its own, and `4194304 4194304 comment` with its LF has 24 bytes.
+export "lex_text_bytes" fn text_bytes(length: i64) -> i64 {
+    return (length + 2) * 24
+}
+
+// Writes the text and gives its length. `failed` is 1 if the text is an error.
+export "lex_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64 {
+    var used = 0
+    failed = 0
+    arena work(lexer.pool_bytes(source.len)) {
+        var found = lexer.Tokens{
+            tokens: alloc_pool(mut work, lexer.token_capacity(source.len)),
+            comments: alloc_pool(mut work, lexer.comment_capacity(source.len)),
+        }
+        match lexer.scan(source, mut found) {
+            Ok(count) {
+                write_items(found, mut out, mut used)
+            }
+            Err(fault) {
+                failed = 1
+                write_fault(source, fault, mut out, mut used)
+            }
+        }
+    }
+    return used
+}
+
+fn write_fault(source: ref []u8, fault: lexer.Fault, out: mut []u8, used: mut i64) {
+    let place = lexer.place_of(source, fault.at)
+    write_text("error E", mut out, mut used)
+    write_number(i64(fault.code), mut out, mut used)
+    write_text(" ", mut out, mut used)
+    write_number(place.line, mut out, mut used)
+    write_text(" ", mut out, mut used)
+    write_number(place.column, mut out, mut used)
+    write_text("\n", mut out, mut used)
+}
+
+// Tokens and comments together, in the order of the source. A terminator goes
+// before a comment that starts at the same place.
+fn write_items(found: ref lexer.Tokens, out: mut []u8, used: mut i64) {
+    var next = 0
+    for i in 0..found.tokens.rows.len {
+        let token = found.tokens.rows[i]
+        for next < found.comments.rows.len and found.comments.rows[next].start < token.start {
+            write_comment(found.comments.rows[next], mut out, mut used)
+            next += 1
+        }
+        write_place(token.start, token.length, mut out, mut used)
+        write_kind(token.kind, mut out, mut used)
+    }
+    for next < found.comments.rows.len {
+        write_comment(found.comments.rows[next], mut out, mut used)
+        next += 1
+    }
+}
+
+fn write_comment(comment: lexer.Comment, out: mut []u8, used: mut i64) {
+    write_place(comment.start, comment.length, mut out, mut used)
+    write_text("comment\n", mut out, mut used)
+}
+
+fn write_place(start: i32, length: i32, out: mut []u8, used: mut i64) {
+    write_number(i64(start), mut out, mut used)
+    write_text(" ", mut out, mut used)
+    write_number(i64(length), mut out, mut used)
+    write_text(" ", mut out, mut used)
+}
+
+fn write_kind(kind: lexer.Kind, out: mut []u8, used: mut i64) {
+    if kind == lexer.kind_newline {
+        write_text("line\n", mut out, mut used)
+    } else if kind == lexer.kind_name {
+        write_text("name\n", mut out, mut used)
+    } else if kind == lexer.kind_int {
+        write_text("int\n", mut out, mut used)
+    } else if kind == lexer.kind_float {
+        write_text("float\n", mut out, mut used)
+    } else if kind == lexer.kind_string {
+        write_text("string\n", mut out, mut used)
+    } else if kind == lexer.kind_byte {
+        write_text("byte\n", mut out, mut used)
+    } else if kind == lexer.kind_noalloc {
+        write_text("mark\n", mut out, mut used)
+    } else if kind <= lexer.kind_export {
+        write_text("word\n", mut out, mut used)
+    } else {
+        write_text("op\n", mut out, mut used)
+    }
+}
+
+fn write_text(text: ref str, out: mut []u8, used: mut i64) {
+    for i in 0..text.len {
+        out[used + i] = text[i]
+    }
+    used += text.len
+}
+
+// `n` is not negative.
+fn write_number(n: i64, out: mut []u8, used: mut i64) {
+    var size = 1
+    var rest = n / 10
+    for rest > 0 {
+        size += 1
+        rest /= 10
+    }
+    rest = n
+    for i in 0..size {
+        out[used + size - 1 - i] = '0' + u8(rest % 10)
+        rest /= 10
+    }
+    used += size
+}
