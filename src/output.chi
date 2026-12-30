@@ -1,0 +1,46 @@
+// Writing text into bytes that C gives: `used` of `out` are written so far.
+
+import lexer
+
+pub fn write_text(text: ref str, out: mut []u8, used: mut i64) {
+    for i in 0..text.len {
+        out[used + i] = text[i]
+    }
+    used += text.len
+}
+
+// The bytes of the source from `start` to before `end`.
+pub fn write_source(source: ref []u8, start: i64, end: i64, out: mut []u8, used: mut i64) {
+    for i in start..end {
+        out[used + i - start] = source[i]
+    }
+    used += end - start
+}
+
+// `n` is not negative.
+pub fn write_number(n: i64, out: mut []u8, used: mut i64) {
+    var size = 1
+    var rest = n / 10
+    for rest > 0 {
+        size += 1
+        rest /= 10
+    }
+    rest = n
+    for i in 0..size {
+        out[used + size - 1 - i] = '0' + u8(rest % 10)
+        rest /= 10
+    }
+    used += size
+}
+
+// The line of docs/tokens.md and docs/tree.md for a file with an error.
+pub fn write_fault(source: ref []u8, fault: lexer.Fault, out: mut []u8, used: mut i64) {
+    let place = lexer.place_of(source, fault.at)
+    write_text("error E", mut out, mut used)
+    write_number(i64(fault.code), mut out, mut used)
+    write_text(" ", mut out, mut used)
+    write_number(place.line, mut out, mut used)
+    write_text(" ", mut out, mut used)
+    write_number(place.column, mut out, mut used)
+    write_text("\n", mut out, mut used)
+}

@@ -27,10 +27,10 @@ source bytes -> lexer -> tokens, comments -> parser -> tree -> layout -> bytes
 
 | Module | Contents |
 | --- | --- |
-| `main.chi` | The exported function: source and output as `[]u8`; gives a length or an error |
+| `main.chi` | The exported function: source and output as `[]u8`; gives a length or an error. Until the layout is there: `lex_main.chi` and `parse_main.chi` |
 | `lexer.chi` | Tokens, comments and line breaks (sections 2 and 31) |
-| `names.chi` | A number for each different identifier |
 | `parser.chi` | The tree and the syntax errors (section 3) |
+| `output.chi` | Writing text, numbers and errors into bytes |
 | `layout.chi` | The canonical layout (section 16) |
 
 ## Data
@@ -39,16 +39,26 @@ source bytes -> lexer -> tokens, comments -> parser -> tree -> layout -> bytes
 | --- | --- | --- |
 | Text | Every token has a start and a length in the source | A string cannot be stored in a struct |
 | Tokens and comments | Pools used as growing arrays: added at the end, never removed, read by row | A pool may be a field of a struct, a list may not |
-| Tree | A pool of nodes; the kind is a union, children are handles | A type cannot contain itself |
+| Tree | A pool of nodes; children are rows of the pool, `i32` | A type cannot contain itself. No node is removed, so a row stays right, and `get` with a handle would give an `Option` each time |
+| Kinds of tokens and nodes | A distinct `u8` with constants | `==` does not apply to a union |
 | Children of variable number | The first child, and in each child the next one | There is no list of lists |
-| Names | A map from a 32-bit hash to the newest name with it; names with the same hash are linked, and bytes are compared | A string cannot be a key of a map |
-| State of the parser | One struct with the pools and the position. The map is a parameter of its own | A map may not be a field |
+| Names | Each token of a name has a class: what its spelling means to the grammar (upper case, `None`, a type with brackets, an imported module). Two passes before the parser find it, so the parser itself never reads the source | The grammar asks nothing else about a name |
+| Imported modules | A table from a hash to the last import with it; imports with the same hash are linked, and bytes are compared. Two slices, only for the pass that needs them | A string cannot be a key of a map |
+| State of the parser | One struct with the pool of nodes and the position; the tokens are a parameter of their own | The tokens are only read, the tree is written |
 | Errors | `Result` with a code and a position; the first error ends the run | The formatter reports only the first one |
 
 **Memory.** Every capacity is fixed when it is made. A token and a comment
-have at least one byte each, so the length of the source bounds both. The bound
-for nodes is to be shown with the parser. Whether these bounds waste too much
-memory for a file of 4 MiB is one of the things to measure.
+have at least one byte each, so the length of the source bounds both. Each node
+owns a token that no other node owns (the comment at `node_capacity` in
+`parser.chi`), so there are at most as many nodes as tokens, and never more than
+1,000,000. For a file of 4 MiB the block has 168 MB. Whether these bounds waste
+too much memory is one of the things to measure.
+
+**Stack.** The parser calls itself only for a bracket (at most 256 are open) and
+for an operator of a higher precedence (ten). Everything that can be longer is a
+loop: operators of one precedence, `.a` and `[i]`, `[]` and `soa` before a type,
+`else if`, and runs of `not`, `-` and `~`. Writing the tree follows the links
+between the nodes and needs no stack.
 
 **Probe.** [`probe/`](probe/) is a small program with these choices: names, a
 recursive parser with a tree, and a call from C. It works with v0.4.0. It
@@ -65,7 +75,9 @@ The input is every `.chi` file below `tests/v0.4.0/` and every `.in` file below
    words of the message are not compared.
 3. **The tree:** the layout hardly depends on precedence, so equal output does
    not prove the tree. A second output writes every expression with all its
-   parentheses. It is compared with cases derived from rule 3.8.
+   parentheses. The official compiler must generate the same C for it as for the
+   original file, but for the columns ([tree.md](tree.md#parentheses)). The test
+   files hardly mix operators, so random mixtures of all of them are compared too.
 
 Not part of the goal: replacing the file in place, its permissions and access
 control lists, and `--check` (16.4).

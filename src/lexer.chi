@@ -90,12 +90,28 @@ pub let kind_range: Kind = 76
 pub let kind_arrow: Kind = 77
 pub let kind_question: Kind = 78
 
+// What the spelling of a name means to the grammar (3.6, 3.15, 3.23, 26.2). The
+// parser finds it; here every name has the first one.
+pub type Class = distinct u8
+
+pub let class_lower: Class = 0
+
+// All others but the last begin with an upper-case letter: `None`, the types with
+// one and with two types in brackets, and the rest.
+pub let class_upper: Class = 1
+pub let class_none: Class = 2
+pub let class_one: Class = 3
+pub let class_two: Class = 4
+
+// A module, with a `.` after it.
+pub let class_module: Class = 5
+
 // A byte literal has no escape for it.
 let carriage_return: u8 = 13
 
 let max_source = 4194304
 
-let max_tokens = 1000000
+pub let max_tokens = 1000000
 
 let max_name = 255
 
@@ -107,6 +123,7 @@ pub struct Token {
     length: i32
     line: i32
     kind: Kind
+    class: Class
 }
 
 // From the `//` to the end of the line, without the LF or CRLF.
@@ -259,7 +276,13 @@ fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
     match s.fault {
         Some(fault) {}
         None {
-            let token = Token{start: i32(s.at), length: i32(end - s.at), line: s.line, kind: kind}
+            let token = Token{
+                start: i32(s.at),
+                length: i32(end - s.at),
+                line: s.line,
+                kind: kind,
+                class: class_lower,
+            }
             let h = insert(mut out.tokens, token)
         }
     }
@@ -276,7 +299,8 @@ fn end_line(out: mut Tokens, s: mut State) {
     match s.fault {
         Some(fault) {}
         None {
-            let h = insert(mut out.tokens, Token{start: i32(s.end), length: 0, line: s.line, kind: kind_newline})
+            let token = Token{start: i32(s.end), length: 0, line: s.line, kind: kind_newline, class: class_lower}
+            let h = insert(mut out.tokens, token)
         }
     }
     s.previous = kind_newline
@@ -489,7 +513,7 @@ fn word_end(source: ref []u8, start: i64) -> i64 {
 }
 
 // Whether the bytes from `start` on, which are there, are `word`.
-fn spells(source: ref []u8, start: i64, word: ref str) -> bool {
+pub fn spells(source: ref []u8, start: i64, word: ref str) -> bool {
     for i in 0..word.len {
         if source[start + i] != word[i] {
             return false
