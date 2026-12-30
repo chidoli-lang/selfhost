@@ -18,14 +18,16 @@ Whatever is hard is written down here as a point to improve, not hidden.
 The [lexer](src/lexer.chi), the [parser](src/parser.chi) and the
 [layout](src/layout.chi) work. For all of the 5,022 test files of the official
 compiler, `out/format` gives the same bytes or the same error as `chidoli fmt`. The
-judgement of the experiment is next.
+experiment was then [judged](log/4-judgement.md): AI agents can write a program of this
+size in Chidoli, two detours are proposed as changes of the language, and the next part,
+type checking for a small subset, waits.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for
-byte. Whether the experiment goes on after that is decided then.
+byte.
 
 The plan is in [docs/design.md](docs/design.md), the records are in
-[log/](log/README.md). Anything recorded here before that is an interim result.
+[log/](log/README.md).
 
 ## Building
 

@@ -1,7 +1,7 @@
 # Log
 
-One file for each step of [the design](../docs/design.md#steps). All of it is
-an interim result until the judgement.
+One file for each step of [the design](../docs/design.md#steps). The last one,
+[the judgement](4-judgement.md), sums up the others.
 
 Each file names the date, the version of the compiler and the AI model, and has
 these parts:
