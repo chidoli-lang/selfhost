@@ -1,0 +1,323 @@
+// The library behind `parse`: it writes the tree of a file as text, in the form
+// of docs/tree.md, or the source with all its parentheses. C calls it
+// (src/parse.c).
+
+import lexer
+import output
+import parser
+
+export "parse_start"
+
+// The size of the work block for a source of `length` bytes: the pools of the
+// lexer and the parser, and for the parentheses two numbers for each token. For
+// the longest source these are 168 MB.
+export "parse_work_bytes" fn work_bytes(length: i64) -> i64 {
+    return lexer.pool_bytes(length) + parser.pool_bytes(length) + lexer.token_capacity(length) * 8 + 16
+}
+
+// The longest text for a source of `length` bytes. The line of a node has at most
+// three numbers of 7 digits, a kind of 10 letters, the marks and 6 blanks and
+// line ends: less than 64 bytes. The rest is from the source, each token at most
+// once. An error has one line, also for an empty file.
+export "parse_text_bytes" fn text_bytes(length: i64) -> i64 {
+    return (parser.node_capacity(length) + 1) * 64 + length
+}
+
+// Writes the text and gives its length. `failed` is 1 if the text is an error.
+export "parse_run" fn run(source: ref []u8, parens: bool, out: mut []u8, failed: mut i32) -> i64 {
+    var used = 0
+    failed = 0
+    arena work(work_bytes(source.len)) {
+        var found = lexer.Tokens{
+            tokens: alloc_pool(mut work, lexer.token_capacity(source.len)),
+            comments: alloc_pool(mut work, lexer.comment_capacity(source.len)),
+        }
+        var tree = parser.Tree{
+            nodes: alloc_pool(mut work, parser.node_capacity(source.len)),
+            first: parser.nothing,
+            state: parser.start(source.len),
+        }
+        match read(source, mut found, mut tree, mut work) {
+            Ok(count) {
+                if parens {
+                    write_parens(source, found.tokens, tree, mut work, mut out, mut used)
+                } else {
+                    write_tree(source, found.tokens, tree, mut out, mut used)
+                }
+            }
+            Err(fault) {
+                failed = 1
+                output.write_fault(source, fault, mut out, mut used)
+            }
+        }
+    }
+    return used
+}
+
+fn read(
+    source: ref []u8,
+    found: mut lexer.Tokens,
+    tree: mut parser.Tree,
+    work: mut Arena,
+) -> Result[i64, lexer.Fault] {
+    let count = lexer.scan(source, mut found)?
+    return parser.parse(source, mut found.tokens, mut tree, mut work)
+}
+
+// The source with a `(` before and a `)` after each unary and binary operation.
+fn write_parens(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    work: mut Arena,
+    out: mut []u8,
+    used: mut i64,
+) {
+    // How many of them stand before and after each token.
+    var before: []i32 = alloc_zeroed(mut work, tokens.rows.len)
+    var after: []i32 = alloc_zeroed(mut work, tokens.rows.len)
+    for i in 0..tree.nodes.rows.len {
+        let node = tree.nodes.rows[i]
+        if node.kind == parser.node_binary or node.kind == parser.node_unary {
+            before[node.first] += 1
+            after[node.last] += 1
+        }
+    }
+    var at = 0
+    for i in 0..tokens.rows.len {
+        let start = i64(tokens.rows[i].start)
+        let end = start + i64(tokens.rows[i].length)
+        output.write_source(source, at, start, mut out, mut used)
+        for k in 0..before[i] {
+            output.write_text("(", mut out, mut used)
+        }
+        output.write_source(source, start, end, mut out, mut used)
+        for k in 0..after[i] {
+            output.write_text(")", mut out, mut used)
+        }
+        at = end
+    }
+    output.write_source(source, at, source.len, mut out, mut used)
+}
+
+// Goes through the tree without a call for each level: it can be as deep as the
+// file has tokens.
+fn write_tree(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    out: mut []u8,
+    used: mut i64,
+) {
+    var depth = 0
+    var row = tree.first
+    for row != parser.nothing {
+        let node = tree.nodes.rows[row]
+        write_node(source, tokens, node, depth, mut out, mut used)
+        if node.child != parser.nothing {
+            row = node.child
+            depth += 1
+        } else {
+            for row != parser.nothing and tree.nodes.rows[row].next == parser.nothing {
+                row = tree.nodes.rows[row].parent
+                depth -= 1
+            }
+            if row != parser.nothing {
+                row = tree.nodes.rows[row].next
+            }
+        }
+    }
+}
+
+fn write_node(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    node: parser.Node,
+    depth: i64,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let last = tokens.rows[node.last]
+    output.write_number(depth, mut out, mut used)
+    output.write_text(" ", mut out, mut used)
+    output.write_number(i64(tokens.rows[node.first].start), mut out, mut used)
+    output.write_text(" ", mut out, mut used)
+    output.write_number(i64(last.start + last.length), mut out, mut used)
+    output.write_text(" ", mut out, mut used)
+    if node.kind <= parser.node_case {
+        write_declaration_kind(node.kind, mut out, mut used)
+    } else if node.kind <= parser.node_return {
+        write_statement_kind(node.kind, mut out, mut used)
+    } else {
+        write_expression_kind(node.kind, mut out, mut used)
+    }
+    if node.name != parser.nothing {
+        write_name(source, tokens, node, mut out, mut used)
+    }
+    if node.noalloc {
+        output.write_text(" noalloc", mut out, mut used)
+    }
+    if node.public {
+        output.write_text(" pub", mut out, mut used)
+    }
+    output.write_text("\n", mut out, mut used)
+}
+
+// The text of a node, without its marks.
+fn write_name(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    node: parser.Node,
+    out: mut []u8,
+    used: mut i64,
+) {
+    // The last token of the name, after a module and, in a case, a union.
+    var end = node.name
+    if tokens.rows[end].class == lexer.class_module {
+        end += 2
+    }
+    let is_case = node.kind == parser.node_value or node.kind == parser.node_pattern
+    if is_case and end < node.last and tokens.rows[end + 1].kind == lexer.kind_dot {
+        end += 2
+    }
+    output.write_text(" ", mut out, mut used)
+    for i in node.name..end + 1 {
+        write_token(source, tokens.rows[i], mut out, mut used)
+    }
+    if node.kind == parser.node_extern or node.kind == parser.node_export {
+        // The string is the name of the node; `fn` and the name follow.
+        output.write_text(" ", mut out, mut used)
+        write_token(source, tokens.rows[node.name + 2], mut out, mut used)
+    } else if node.kind == parser.node_param {
+        let mode = tokens.rows[node.name + 2]
+        if mode.kind == lexer.kind_ref or mode.kind == lexer.kind_mut or mode.kind == lexer.kind_move {
+            output.write_text(" ", mut out, mut used)
+            write_token(source, mode, mut out, mut used)
+        }
+    } else if node.kind == parser.node_value and end < node.last {
+        output.write_text(" ()", mut out, mut used)
+    } else if node.kind == parser.node_pattern and end < node.last {
+        output.write_text(" ", mut out, mut used)
+        write_token(source, tokens.rows[node.last - 1], mut out, mut used)
+    }
+}
+
+fn write_token(source: ref []u8, token: lexer.Token, out: mut []u8, used: mut i64) {
+    output.write_source(source, i64(token.start), i64(token.start + token.length), mut out, mut used)
+}
+
+// The words of the kinds, in three parts: a function cannot return one.
+fn write_declaration_kind(kind: parser.NodeKind, out: mut []u8, used: mut i64) {
+    if kind == parser.node_import {
+        output.write_text("import", mut out, mut used)
+    } else if kind == parser.node_start {
+        output.write_text("start", mut out, mut used)
+    } else if kind == parser.node_fn {
+        output.write_text("fn", mut out, mut used)
+    } else if kind == parser.node_export {
+        output.write_text("export", mut out, mut used)
+    } else if kind == parser.node_extern {
+        output.write_text("extern", mut out, mut used)
+    } else if kind == parser.node_struct {
+        output.write_text("struct", mut out, mut used)
+    } else if kind == parser.node_union {
+        output.write_text("union", mut out, mut used)
+    } else if kind == parser.node_distinct {
+        output.write_text("distinct", mut out, mut used)
+    } else if kind == parser.node_resource {
+        output.write_text("resource", mut out, mut used)
+    } else if kind == parser.node_const {
+        output.write_text("const", mut out, mut used)
+    } else if kind == parser.node_type_param {
+        output.write_text("type_param", mut out, mut used)
+    } else if kind == parser.node_param {
+        output.write_text("param", mut out, mut used)
+    } else if kind == parser.node_field {
+        output.write_text("field", mut out, mut used)
+    } else {
+        output.write_text("case", mut out, mut used)
+    }
+}
+
+// Types too.
+fn write_statement_kind(kind: parser.NodeKind, out: mut []u8, used: mut i64) {
+    if kind == parser.node_type {
+        output.write_text("type", mut out, mut used)
+    } else if kind == parser.node_array_type {
+        output.write_text("array_type", mut out, mut used)
+    } else if kind == parser.node_slice_type {
+        output.write_text("slice_type", mut out, mut used)
+    } else if kind == parser.node_soa_type {
+        output.write_text("soa_type", mut out, mut used)
+    } else if kind == parser.node_block {
+        output.write_text("block", mut out, mut used)
+    } else if kind == parser.node_let {
+        output.write_text("let", mut out, mut used)
+    } else if kind == parser.node_var {
+        output.write_text("var", mut out, mut used)
+    } else if kind == parser.node_assign {
+        output.write_text("assign", mut out, mut used)
+    } else if kind == parser.node_if {
+        output.write_text("if", mut out, mut used)
+    } else if kind == parser.node_for {
+        output.write_text("for", mut out, mut used)
+    } else if kind == parser.node_arena {
+        output.write_text("arena", mut out, mut used)
+    } else if kind == parser.node_match {
+        output.write_text("match", mut out, mut used)
+    } else if kind == parser.node_arm {
+        output.write_text("arm", mut out, mut used)
+    } else if kind == parser.node_pattern {
+        output.write_text("pattern", mut out, mut used)
+    } else if kind == parser.node_defer {
+        output.write_text("defer", mut out, mut used)
+    } else if kind == parser.node_break {
+        output.write_text("break", mut out, mut used)
+    } else if kind == parser.node_continue {
+        output.write_text("continue", mut out, mut used)
+    } else {
+        output.write_text("return", mut out, mut used)
+    }
+}
+
+fn write_expression_kind(kind: parser.NodeKind, out: mut []u8, used: mut i64) {
+    if kind == parser.node_move {
+        output.write_text("move", mut out, mut used)
+    } else if kind == parser.node_mut {
+        output.write_text("mut", mut out, mut used)
+    } else if kind == parser.node_binary {
+        output.write_text("binary", mut out, mut used)
+    } else if kind == parser.node_unary {
+        output.write_text("unary", mut out, mut used)
+    } else if kind == parser.node_paren {
+        output.write_text("paren", mut out, mut used)
+    } else if kind == parser.node_member {
+        output.write_text("field", mut out, mut used)
+    } else if kind == parser.node_index {
+        output.write_text("index", mut out, mut used)
+    } else if kind == parser.node_try {
+        output.write_text("try", mut out, mut used)
+    } else if kind == parser.node_call {
+        output.write_text("call", mut out, mut used)
+    } else if kind == parser.node_value {
+        output.write_text("value", mut out, mut used)
+    } else if kind == parser.node_struct_lit {
+        output.write_text("struct_lit", mut out, mut used)
+    } else if kind == parser.node_init {
+        output.write_text("init", mut out, mut used)
+    } else if kind == parser.node_array {
+        output.write_text("array", mut out, mut used)
+    } else if kind == parser.node_name {
+        output.write_text("name", mut out, mut used)
+    } else if kind == parser.node_int {
+        output.write_text("int", mut out, mut used)
+    } else if kind == parser.node_float {
+        output.write_text("float", mut out, mut used)
+    } else if kind == parser.node_string {
+        output.write_text("string", mut out, mut used)
+    } else if kind == parser.node_byte {
+        output.write_text("byte", mut out, mut used)
+    } else {
+        output.write_text("bool", mut out, mut used)
+    }
+}

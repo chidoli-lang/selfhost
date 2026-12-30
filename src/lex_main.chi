@@ -2,6 +2,7 @@
 // of docs/tokens.md. C calls it (src/lex.c).
 
 import lexer
+import output
 
 export "lex_start"
 
@@ -31,22 +32,11 @@ export "lex_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64
             }
             Err(fault) {
                 failed = 1
-                write_fault(source, fault, mut out, mut used)
+                output.write_fault(source, fault, mut out, mut used)
             }
         }
     }
     return used
-}
-
-fn write_fault(source: ref []u8, fault: lexer.Fault, out: mut []u8, used: mut i64) {
-    let place = lexer.place_of(source, fault.at)
-    write_text("error E", mut out, mut used)
-    write_number(i64(fault.code), mut out, mut used)
-    write_text(" ", mut out, mut used)
-    write_number(place.line, mut out, mut used)
-    write_text(" ", mut out, mut used)
-    write_number(place.column, mut out, mut used)
-    write_text("\n", mut out, mut used)
 }
 
 // Tokens and comments together, in the order of the source. A terminator goes
@@ -70,57 +60,34 @@ fn write_items(found: ref lexer.Tokens, out: mut []u8, used: mut i64) {
 
 fn write_comment(comment: lexer.Comment, out: mut []u8, used: mut i64) {
     write_place(comment.start, comment.length, mut out, mut used)
-    write_text("comment\n", mut out, mut used)
+    output.write_text("comment\n", mut out, mut used)
 }
 
 fn write_place(start: i32, length: i32, out: mut []u8, used: mut i64) {
-    write_number(i64(start), mut out, mut used)
-    write_text(" ", mut out, mut used)
-    write_number(i64(length), mut out, mut used)
-    write_text(" ", mut out, mut used)
+    output.write_number(i64(start), mut out, mut used)
+    output.write_text(" ", mut out, mut used)
+    output.write_number(i64(length), mut out, mut used)
+    output.write_text(" ", mut out, mut used)
 }
 
 fn write_kind(kind: lexer.Kind, out: mut []u8, used: mut i64) {
     if kind == lexer.kind_newline {
-        write_text("line\n", mut out, mut used)
+        output.write_text("line\n", mut out, mut used)
     } else if kind == lexer.kind_name {
-        write_text("name\n", mut out, mut used)
+        output.write_text("name\n", mut out, mut used)
     } else if kind == lexer.kind_int {
-        write_text("int\n", mut out, mut used)
+        output.write_text("int\n", mut out, mut used)
     } else if kind == lexer.kind_float {
-        write_text("float\n", mut out, mut used)
+        output.write_text("float\n", mut out, mut used)
     } else if kind == lexer.kind_string {
-        write_text("string\n", mut out, mut used)
+        output.write_text("string\n", mut out, mut used)
     } else if kind == lexer.kind_byte {
-        write_text("byte\n", mut out, mut used)
+        output.write_text("byte\n", mut out, mut used)
     } else if kind == lexer.kind_noalloc {
-        write_text("mark\n", mut out, mut used)
+        output.write_text("mark\n", mut out, mut used)
     } else if kind <= lexer.kind_export {
-        write_text("word\n", mut out, mut used)
+        output.write_text("word\n", mut out, mut used)
     } else {
-        write_text("op\n", mut out, mut used)
+        output.write_text("op\n", mut out, mut used)
     }
-}
-
-fn write_text(text: ref str, out: mut []u8, used: mut i64) {
-    for i in 0..text.len {
-        out[used + i] = text[i]
-    }
-    used += text.len
-}
-
-// `n` is not negative.
-fn write_number(n: i64, out: mut []u8, used: mut i64) {
-    var size = 1
-    var rest = n / 10
-    for rest > 0 {
-        size += 1
-        rest /= 10
-    }
-    rest = n
-    for i in 0..size {
-        out[used + size - 1 - i] = '0' + u8(rest % 10)
-        rest /= 10
-    }
-    used += size
 }
