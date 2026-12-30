@@ -4,7 +4,8 @@
 # test files with random changes of their tokens and lines, and random pieces of
 # code. Run it in the sandbox, after build.sh:
 #   test/parse_edge.sh [number of random files of each sort] [seed]
-# With 0 random files, only the first part.
+# With 0 random files, only the first part. COMPARE is another script for the
+# comparison: test/format.sh.
 set -u
 cd "$(dirname "$0")/.."
 LC_ALL=C
@@ -200,7 +201,8 @@ BEGIN {
         n++
     }
     # As many short files of random pieces, in a function and at top level.
-    number = split("a|a.b|a[0]|f(1)|b.f(a)|a.b()|B{a: 1}|A.B|A.B(1)|b.A.B|A|(a)|[1, 2]|1|\"s\"|not|-|+|==|<|and|?|=|+=|(|)|[|]|{|}|{}|{\n|\n|\n|\n}|,|:|.|..|->|let a|var a|let|if|if a {|else|} else {|for|for a in|for {|in|arena m(1) {|match|match a {|A.B(a) {}|None {}|defer|defer f(|break|continue|return|move|mut|ref|move a|mut a.b|f(mut|f(move|fn|fn f(|fn f() {|a: i32|: List[i32]|: [2]|: soa|pub|@noalloc|@noalloc\n|import b\n|struct A {\n|union A {\n|type A = distinct|extern \"a\"|export \"a\"|resource A", pieces, "|")
+    # With "|" as a string, split would take an LF for a separator too.
+    number = split("a|a.b|a[0]|f(1)|b.f(a)|a.b()|B{a: 1}|A.B|A.B(1)|b.A.B|A|(a)|[1, 2]|1|\"s\"|not|-|+|==|<|and|?|=|+=|(|)|[|]|{|}|{}|{\n|\n|\n|\n}|,|:|.|..|->|let a|var a|let|if|if a {|else|} else {|for|for a in|for {|in|arena m(1) {|match|match a {|A.B(a) {}|None {}|defer|defer f(|break|continue|return|move|mut|ref|move a|mut a.b|f(mut|f(move|fn|fn f(|fn f() {|a: i32|: List[i32]|: [2]|: soa|pub|@noalloc|@noalloc\n|import b\n|struct A {\n|union A {\n|type A = distinct|extern \"a\"|export \"a\"|resource A", pieces, /[|]/)
     for (n = 0; n < files; n++) {
         out = folder "/random_pieces_" n ".chi"
         inside = pick(3) > 1
@@ -216,7 +218,7 @@ BEGIN {
 fi
 
 find "$edge" -name '*.chi' | sort > "$edge/files"
-test/parse.sh -l "$edge/files"
+"${COMPARE:-test/parse.sh}" -l "$edge/files"
 status=$?
 if [ $status -ne 0 ]; then
     # The inputs are gone after this, so keep them for a look.

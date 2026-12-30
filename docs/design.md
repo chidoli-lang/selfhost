@@ -27,7 +27,7 @@ source bytes -> lexer -> tokens, comments -> parser -> tree -> layout -> bytes
 
 | Module | Contents |
 | --- | --- |
-| `main.chi` | The exported function: source and output as `[]u8`; gives a length or an error. Until the layout is there: `lex_main.chi` and `parse_main.chi` |
+| `format_main.chi` | The exported function: source and output as `[]u8`; gives a length or an error. `lex_main.chi` and `parse_main.chi` do the same for the parts, only for the tests |
 | `lexer.chi` | Tokens, comments and line breaks (sections 2 and 31) |
 | `parser.chi` | The tree and the syntax errors (section 3) |
 | `output.chi` | Writing text, numbers and errors into bytes |
@@ -45,20 +45,27 @@ source bytes -> lexer -> tokens, comments -> parser -> tree -> layout -> bytes
 | Names | Each token of a name has a class: what its spelling means to the grammar (upper case, `None`, a type with brackets, an imported module). Two passes before the parser find it, so the parser itself never reads the source | The grammar asks nothing else about a name |
 | Imported modules | A table from a hash to the last import with it; imports with the same hash are linked, and bytes are compared. Two slices, only for the pass that needs them | A string cannot be a key of a map |
 | State of the parser | One struct with the pool of nodes and the position; the tokens are a parameter of their own | The tokens are only read, the tree is written |
+| Layout | One pass over tokens and comments. What it asks of the tree is first written down for each token, in a slice of five `bool`: begins a statement, begins an element, unary, `{` of a literal, bracket of a list over several lines | The pass itself then needs no tree walk beside it, only a stack of at most 256 open brackets |
+| Lines and blanks | Not stored: every token and comment has its line in the source | A break is a difference of two lines, a blank line one of more than 1 |
 | Errors | `Result` with a code and a position; the first error ends the run | The formatter reports only the first one |
 
 **Memory.** Every capacity is fixed when it is made. A token and a comment
 have at least one byte each, so the length of the source bounds both. Each node
 owns a token that no other node owns (the comment at `node_capacity` in
 `parser.chi`), so there are at most as many nodes as tokens, and never more than
-1,000,000. For a file of 4 MiB the block has 168 MB. Whether these bounds waste
-too much memory is one of the things to measure.
+1,000,000. For a file of 4 MiB the block has 162 MB (168 MB for `parse`). Whether
+these bounds waste too much memory is one of the things to measure.
+
+**Output.** It can be far longer than the source: a line inside of 255 blocks has
+1,020 spaces before it. But a layout over 4 MiB is an error when the source is not
+(16.3). So the room for the output is always 4 MiB, and the layout ends at the first
+piece that does not fit.
 
 **Stack.** The parser calls itself only for a bracket (at most 256 are open) and
 for an operator of a higher precedence (ten). Everything that can be longer is a
 loop: operators of one precedence, `.a` and `[i]`, `[]` and `soa` before a type,
 `else if`, and runs of `not`, `-` and `~`. Writing the tree follows the links
-between the nodes and needs no stack.
+between the nodes and needs no stack, and the layout does not call itself.
 
 **Probe.** [`probe/`](probe/) is a small program with these choices: names, a
 recursive parser with a tree, and a call from C. It works with v0.4.0. It

@@ -1,0 +1,55 @@
+// The library behind `format`: it writes a file in the canonical layout, as
+// docs/format.md says. C calls it (src/format.c).
+
+import layout
+import lexer
+import output
+import parser
+
+export "format_start"
+
+// The size of the work block for a source of `length` bytes: the pools of the
+// lexer and the parser, and the marks of the layout. For the longest source these
+// are 162 MB.
+export "format_work_bytes" fn work_bytes(length: i64) -> i64 {
+    return lexer.pool_bytes(length) + parser.pool_bytes(length) + layout.mark_bytes(length)
+}
+
+// The size of the text: a layout over the limit of a source is an error, so no text
+// is longer.
+export "format_text_bytes" fn text_bytes() -> i64 {
+    return lexer.max_source
+}
+
+// Writes the text and gives its length. `failed` is 1 if the text is an error.
+export "format_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64 {
+    var used = 0
+    failed = 0
+    arena work(work_bytes(source.len)) {
+        match format(source, mut work, mut out) {
+            Ok(length) {
+                used = length
+            }
+            Err(fault) {
+                failed = 1
+                output.write_fault(source, fault, mut out, mut used)
+            }
+        }
+    }
+    return used
+}
+
+fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer.Fault] {
+    var found = lexer.Tokens{
+        tokens: alloc_pool(mut work, lexer.token_capacity(source.len)),
+        comments: alloc_pool(mut work, lexer.comment_capacity(source.len)),
+    }
+    var tree = parser.Tree{
+        nodes: alloc_pool(mut work, parser.node_capacity(source.len)),
+        first: parser.nothing,
+        state: parser.start(source.len),
+    }
+    let count = lexer.scan(source, mut found)?
+    let nodes = parser.parse(source, mut found.tokens, mut tree, mut work)?
+    return layout.write(source, found, tree, mut work, mut out)
+}

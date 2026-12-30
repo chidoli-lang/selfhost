@@ -109,13 +109,13 @@ pub let class_module: Class = 5
 // A byte literal has no escape for it.
 let carriage_return: u8 = 13
 
-let max_source = 4194304
+pub let max_source = 4194304
 
 pub let max_tokens = 1000000
 
 let max_name = 255
 
-let max_open = 256
+pub let max_open = 256
 
 // Places are offsets in the source, from 0; lines are counted from 1.
 pub struct Token {
