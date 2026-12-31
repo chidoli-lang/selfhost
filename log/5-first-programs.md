@@ -251,5 +251,5 @@ the same output and exit code as with clang here, and GCC gives no warning. The 
 makes pass `test/compile_stack.sh` too. The script for this is not in this repository.
 
 A checker with random programs, right and wrong, written by a third agent from the specification,
-also outside of this repository: 9,039 programs in six runs, two of them after the repairs. None
-is different. It had not found the defects of the review either.
+also outside of this repository: 8,562 programs in six runs, two of them after the repairs. None
+is different; some use features of later steps, which are `unsupported`. It had not found the defects of the review either.
