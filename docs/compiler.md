@@ -102,12 +102,17 @@ not changed. The details are below.
 | --- | --- | --- |
 | Names | Each name gets a number when it is first seen. A pool of names, and a table from a hash to a row of it, in a second pool. The names of the language have fixed numbers | A string cannot be stored in a struct or be a key of a map. Two numbers are compared at once, and a constant such as `name_print` can be used in a condition |
 | Visible locals | Each name has one field: the declaration that is visible now, or none. The end of a block takes its names away | No two visible locals can have the same name (4.4), so no stack of blocks is needed |
-| Types | A distinct `i32`. The primitive types have fixed numbers, in the order of their names; later types will be rows of a table after them | Two types are the same if their numbers are |
+| Types | A distinct `i32`, the row of a table. The primitive types and `str` have the first rows, in the order of their names; each struct, distinct type and different array type has one more. A row has the form, the element or base type, the length, size, alignment, depth, and whether the type needs `copy` | Two types are the same if their numbers are. An array type is looked up by element and length before it gets a row. A size, a length or the need for `copy` can be unknown (13.3), so "surely different" is a question to the table |
+| Fields | One pool for the fields of all structs, those of one struct together. A table from two numbers, here a type and a name, to a row; the same table finds the array types | 65,536 fields and as many uses of the last one must not take the time of their product |
+| Order of declarations | Constants and structs are a graph: what a constant names, what a struct contains, and the constants in the lengths of its arrays. A walk without calls puts each one after those it needs, and finds the cycles. A second walk along the structs alone finds those of 5.4 | The names decide, as they are written (6.10). A chain can be as long as the file |
+| Constant values | Only numbers and `bool` are computed: 64 bits for whole numbers, an `f64` for floats, in the row of the node. The value of an array or a struct is its expression, which stays in the tree | Nothing in a constant expression can take a struct or an array apart (6.9), so its parts are never looked up. 16 MiB of `filled(1)` take no memory |
+| Places | A place is a chain in the tree: a name, then fields and indices up to the node that is used. Each node knows its role: used as a value, only passed through, target, or borrowed | One walk up or down this chain answers all questions: is it a place, may it be changed, is it read, what does it cost, how is it written in C. Only its last node is ever read |
+| Borrows | For each statement with a `mut`, its places are put into a tree of steps: a field, or an index, which is always the same one. A `mut` argument is wrong if another place ends above it, or goes through it or below | A statement can have 100,000 `mut` arguments. Comparing each with each would take hours |
 | Facts about nodes | One pool with a row for each node of the tree: number of the name, what it means, type, expected type, and flags | The tree is not changed. One struct instead of one slice for each fact, because each slice would be a parameter of nearly every function |
-| Facts about functions | A pool: node, number of parameters, result, frame cost | The head of every function is known before the first body is checked |
+| Declarations | A pool in the order of the file: node, type or result, number of parameters, frame cost, its first error, its place in the graph | The head of every function is known before the first body is checked. An error belongs to a declaration (17.1) |
 | Expressions | Walked along the links of the tree, without calls. After the types are known, their nodes are read in the order of the pool, which is the order of evaluation | They can be as deep as the file has tokens. Blocks are at most 256 deep, so statements use calls |
 | Errors | In phases 4 and 5 the first one found in a function is kept, each operand before its operator. In phase 6 the one with the first place | An error found later may only follow from the first one. For phase 6 the place decides (13.3) |
-| Initialization | For each variable without a first value two bits: has a value on every path here, on some path. The sets are in one pool, with a place for each open block | Loops and branches only need copies, `and` and `or` of whole words |
+| Initialization | For each variable without a first value two bits: has a value on every path here, on some path. A variable gets its first value whole (8.2), so its parts need none. The sets are in one pool, with a place for each open block | Loops and branches only need copies, `and` and `or` of whole words |
 | Not taken in | One pass over all nodes before any name is checked, with a number for each feature. Their names and steps are in [`test/features.txt`](../test/features.txt) | `unsupported` comes before all errors of the later phases |
 
 **The C.** One C function for each function, without blocks inside: `if`, loops, `and` and
@@ -116,6 +121,12 @@ only. Every local and every value of an operation is a C variable whose name has
 node, such as `v12` and `t15`, declared at the start of the function. Literals and names that cannot change
 stand for themselves. Operations that can stop are small functions of the runtime, one for
 each type, with the line and the column as their last arguments.
+
+Each array and struct type is a C struct with the layout of 5.5, in the order in which they are
+complete, so types 1,000 deep give flat C. A place is written as one C expression, after the
+checks of its indices; what stands before its last step is never copied. A constant is a static
+object. Its initializer is C where that is short. With `filled`, the name of another constant
+or a large `zeroed` in it, the same statements as in a function fill it before `main` runs.
 
 **Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
 each line, so the compiler needs no file but its input.
