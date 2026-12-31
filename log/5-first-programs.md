@@ -137,7 +137,7 @@ not shown. Everything is repaired.
 | Finding | Why it was missed | Now |
 | --- | --- | --- |
 | **A right program crashed** with exit code 3. Clang put a function with hundreds of values into a small one that calls itself. Each round needed the large frame, but the budget counted the small cost | Frames were measured once, by a script outside of the repository, on random functions: none was large and called by a recursive one in one place | Every function is `noinline`. `test/compile_stack.sh` compares the reports of `-fstack-usage` with four times the cost (11.8) |
-| False errors that follow from a doubtful name (17.2): `let x: i32 = bad(1) == 1` gave an E4001 | The programs for 17.2 used a doubtful name alone, not inside of an operator, a conversion or a call | The whole is unknown if an operand is |
+| False errors that follow from a doubtful name (17.2): `let x: i32 = bad(1) == 1` gave an E4001 | The programs for 17.2 had a doubtful call only as the operand of `+`, whose type depends on it, not in a comparison, a conversion or another call | The whole is unknown if an operand is |
 | `bad(1)[true]` had no E4006 | The same | The index is checked alone |
 | A float literal of 100,000 digits made C that clang does not build | No test and no own program had a literal that long | 800 digits, and a 1 for the rest |
 | Clang warned about a literal that is rounded to 0 | `compile_edge.sh` did not look at warnings, `compile.sh` did, but has no such test | The C has 0, and both scripts look |
