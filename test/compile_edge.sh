@@ -376,6 +376,70 @@ repeat 'let a#: Pool[Pool2] = alloc_pool(mut a, 1)\n' 58000 | sed 's/Pool2/u8/' 
 { printf 'arena a(1000) {\nvar p: Pool[i64] = alloc_pool(mut a, 9)\nlet h = insert(mut p, 5)\nprint(p.rows[0]'
   repeat ' + p.rows[p.rows.len - 1]' 5000; printf ')\n}\n'; } | body rows_chain
 
+# What stops first, and what was done before: each line of test/stops.txt is the body of a program.
+cat > "$EDGE_TEMP/stops" << 'END'
+struct T {
+    a: i32
+    b: u8
+}
+struct W {
+    p: Pool[T]
+    q: Pool[i64]
+    n: i64
+}
+fn note(x: i64) -> i64 {
+    print(x)
+    return x
+}
+fn note_h(x: Handle[i64], n: i64) -> Handle[i64] {
+    print(n)
+    return x
+}
+fn stopper(x: i64) -> i64 {
+    print("stopper")
+    return 1 / x
+}
+fn show(o: Option[i64]) {
+    match o {
+        Some(v) {
+            print(v)
+        }
+        None {
+            print("none")
+        }
+    }
+}
+fn total(s: ref []i64) -> i64 {
+    var n = 0
+    for i in 0..s.len {
+        n = n * 10 + s[i]
+    }
+    return n
+}
+fn put_at(s: mut []i64, i: i64, v: i64) {
+    s[i] = v
+}
+fn fill(l: mut List[i64], v: i64) {
+    append(mut l, v)
+    append(mut l, l[l.len - 1] + 1)
+}
+fn first_of(s: ref []i64) -> i64 {
+    return s[0]
+}
+fn grow(a: mut Arena, n: i64) -> i64 {
+    let s: []i64 = alloc_filled(mut a, n, 5)
+    return s.len
+}
+fn show_all(s: ref []i64) {
+    print(total(s))
+}
+END
+awk -v before="$EDGE_TEMP/stops" -v folder="$edge" '
+    BEGIN { while ((getline line < before) > 0) head = head line "\n" }
+    /^#/ { next }
+    { gsub(/\\n/, "\n"); file = folder "/stops_" count++ ".chi"; printf "%sfn main() {\n%s\n}\n", head, $0 > file; close(file) }
+' test/stops.txt
+
 test/grids.sh "$edge"
 { find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2

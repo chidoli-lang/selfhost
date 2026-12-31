@@ -1190,9 +1190,12 @@ fn has_failed(
         let is_case = here.kind == parser.node_call and fact.id != symbols.name_filled
         return is_case and fact.wanted == types.type_unknown or has_failed_part(tree, facts, here.child)
     }
+    if here.kind == parser.node_call and library.allocates(fact.id) and has_unknown_part(tree, facts, here.child) {
+        return true
+    }
     if here.kind == parser.node_call and (fact.id == symbols.name_zeroed or library.allocates(fact.id)) {
-        // Only what it should make is not known.
-        return has_failed_part(tree, facts, here.child)
+        // Only what it should make is not known. But the value of `alloc_filled` needs a type.
+        return fact.id == symbols.name_alloc_filled and fact.wanted == types.type_unknown or has_failed_part(tree, facts, here.child)
     }
     if here.kind == parser.node_call and fact.symbol != parser.nothing {
         if program.sort_of(tree, facts, fact.symbol) == parser.node_fn {
@@ -1243,11 +1246,16 @@ fn has_unknown_operand(tree: ref parser.Tree, facts: ref program.Facts, node: i3
             child = tree.nodes.rows[child].next
         }
     }
-    for child != parser.nothing {
-        if facts.nodes.rows[child].kind == types.type_unknown {
+    return has_unknown_part(tree, facts, child)
+}
+
+fn has_unknown_part(tree: ref parser.Tree, facts: ref program.Facts, first: i32) -> bool {
+    var part = first
+    for part != parser.nothing {
+        if facts.nodes.rows[part].kind == types.type_unknown {
             return true
         }
-        child = tree.nodes.rows[child].next
+        part = tree.nodes.rows[part].next
     }
     return false
 }
