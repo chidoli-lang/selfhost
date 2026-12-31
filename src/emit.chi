@@ -10,8 +10,9 @@
 // - `a<row>`, `e<row>` and `n<row>` are labels of the statement or the operator there:
 //   its start, its end, and the next branch or round.
 // - `s<row>` and `b<row>` are the `switch` of a `match` and the way back from its arms, `d<row>` is the
-//   call of a `defer`, and `x<row>` what follows after those of a block.
-// - `result` is what the function returns, and `way` where it goes on after deferred calls.
+//   call of a `defer` or the end of an `arena`, and `x<row>` what follows after the calls of a block.
+// - `result` is what the function returns, and `way` where it goes on after deferred calls and the ends
+//   of arenas.
 // - `c<row>` is the data of a literal, `s<row>` a string. data.chi writes them, and `g<row>`,
 //   the constants. texts.chi writes the types `y<row>`.
 //
@@ -30,6 +31,7 @@ import output
 import parser
 import program
 import runtime
+import storage
 import symbols
 import texts
 import types
@@ -52,7 +54,8 @@ let way_return: i32 = 3
 struct Around {
     // The innermost loop, or `nothing`.
     round: i32
-    // The `defer` that was registered last in this loop, or `nothing`.
+    // The `defer` that was registered last in this loop, or the `arena` that was opened last if that
+    // was later, or `nothing`.
     inner: i32
     // The same in the whole function.
     last: i32
@@ -208,16 +211,18 @@ fn write_function(
     output.write_text(" {\n", mut out, mut used)
     let result = facts.declarations.rows[function].kind
     let gives = result != types.type_none
-    var has_defer = false
+    // A `defer` or an `arena`: something to do on the way out.
+    var has_end = false
     var has_try = false
     for i in first..node {
-        has_defer = has_defer or tree.nodes.rows[i].kind == parser.node_defer
-        has_try = has_try or tree.nodes.rows[i].kind == parser.node_try
+        let kind = tree.nodes.rows[i].kind
+        has_end = has_end or kind == parser.node_defer or kind == parser.node_arena
+        has_try = has_try or kind == parser.node_try
     }
-    if has_defer {
+    if has_end {
         output.write_text("  int way;\n", mut out, mut used)
     }
-    if gives and (has_defer or has_try) {
+    if gives and (has_end or has_try) {
         output.write_text("  ", mut out, mut used)
         texts.write_type(facts, result, mut out, mut used)
         output.write_text(" result;\n", mut out, mut used)
@@ -251,7 +256,7 @@ fn write_function(
     }
     let around = Around{round: parser.nothing, inner: parser.nothing, last: parser.nothing, gives: gives}
     write_block(source, tokens, tree, facts, body, around, mut out, mut used)
-    if gives and has_defer {
+    if gives and has_end {
         // Never reached, but the C compiler cannot see it.
         output.write_text("  abort();\n", mut out, mut used)
     }
@@ -268,11 +273,11 @@ fn has_variable(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> b
     if here.kind == parser.node_for {
         return here.name != parser.nothing
     }
-    return here.kind == parser.node_let or here.kind == parser.node_var
+    return here.kind == parser.node_let or here.kind == parser.node_var or here.kind == parser.node_arena
 }
 
-// The ways out in a block after a `defer`. Only they do its call. A `break` or a `continue` can
-// belong to a loop in the block.
+// The ways out in a block after a `defer` or in an `arena`. Only they come to its end. A `break` or a
+// `continue` can belong to a loop in the block.
 fn find_ways(tree: ref parser.Tree, first: i32, block: i32, ways: mut [4]bool) {
     for node in first..block {
         let kind = tree.nodes.rows[node].kind
@@ -304,7 +309,7 @@ fn write_block(
                 write_expression(source, tokens, tree, facts, value, inside, mut out, mut used)
                 if not values.is_built_in_variable(tree, facts, program.inside(tree, value)) {
                     texts.write_label("  v", node, mut out, mut used)
-                    write_set(source, tokens, tree, facts, value, mut out, mut used)
+                    values.write_set(source, tokens, tree, facts, value, mut out, mut used)
                 }
             }
         } else if here.kind == parser.node_assign {
@@ -325,7 +330,7 @@ fn write_block(
                 write_leave(inside, way_return, mut out, mut used)
             } else if inside.last != parser.nothing {
                 output.write_text("  result", mut out, mut used)
-                write_set(source, tokens, tree, facts, here.child, mut out, mut used)
+                values.write_set(source, tokens, tree, facts, here.child, mut out, mut used)
                 write_leave(inside, way_return, mut out, mut used)
             } else {
                 output.write_text("  return ", mut out, mut used)
@@ -334,6 +339,8 @@ fn write_block(
             }
         } else if here.kind == parser.node_match {
             write_match(source, tokens, tree, facts, node, inside, mut out, mut used)
+        } else if here.kind == parser.node_arena {
+            write_arena(source, tokens, tree, facts, node, inside, mut out, mut used)
         } else if here.kind == parser.node_defer {
             inside.inner = node
             inside.last = node
@@ -345,6 +352,40 @@ fn write_block(
     if inside.last != around.last {
         write_deferred(source, tokens, tree, facts, block, inside.last, around, mut out, mut used)
     }
+}
+
+// All ways out of the block go through its end, which closes the arena (14.13). So for them an arena is
+// like a call that was registered before the first statement of the block.
+fn write_arena(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    around: Around,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let here = tree.nodes.rows[node]
+    let block = tree.nodes.rows[here.child].next
+    write_expression(source, tokens, tree, facts, here.child, around, mut out, mut used)
+    texts.write_label("  v", node, mut out, mut used)
+    output.write_text(" = chd_arena_open(", mut out, mut used)
+    values.write_value(source, tokens, tree, facts, here.child, mut out, mut used)
+    values.write_position(tokens, facts, here.first, mut out, mut used)
+    output.write_text(";\n", mut out, mut used)
+    var inside = around
+    inside.inner = node
+    inside.last = node
+    write_block(source, tokens, tree, facts, block, inside, mut out, mut used)
+    var ways: [4]bool = zeroed()
+    find_ways(tree, here.child, block, mut ways)
+    texts.write_label("  way = ", way_end, mut out, mut used)
+    output.write_text(";\n", mut out, mut used)
+    write_place("d", node, mut out, mut used)
+    texts.write_label("  chd_arena_close(&v", node, mut out, mut used)
+    output.write_text(");\n", mut out, mut used)
+    write_ways(ways, around, mut out, mut used)
 }
 
 // Leaves blocks in one of the ways, from a place where `around` is around it: first to the call
@@ -410,7 +451,13 @@ fn write_deferred(
         node = tree.nodes.rows[node].next
     }
     write_place("x", block, mut out, mut used)
-    // The value stays the same for the calls of the next block outside.
+    write_ways(ways, around, mut out, mut used)
+}
+
+// After what a block has to do at its end: goes on in the way that leads out of it. `ways` are those that
+// are possible.
+fn write_ways(ways: ref [4]bool, around: Around, out: mut []u8, used: mut i64) {
+    // The value stays the same for the next block outside.
     output.write_text("  switch (way) {\n", mut out, mut used)
     for way in way_break..way_return + 1 {
         // Without a loop around, the loop of a `break` is in the block.
@@ -421,21 +468,6 @@ fn write_deferred(
         }
     }
     output.write_text("  }\n", mut out, mut used)
-}
-
-// After the name of a variable: it gets this value.
-fn write_set(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: ref program.Facts,
-    value: i32,
-    out: mut []u8,
-    used: mut i64,
-) {
-    output.write_text(" = ", mut out, mut used)
-    values.write_value(source, tokens, tree, facts, value, mut out, mut used)
-    output.write_text(";\n", mut out, mut used)
 }
 
 fn write_goto(letter: ref str, node: i32, out: mut []u8, used: mut i64) {
@@ -486,7 +518,7 @@ fn write_assign(
     output.write_text("  ", mut out, mut used)
     values.write_value(source, tokens, tree, facts, target, mut out, mut used)
     if sign == lexer.kind_assign {
-        write_set(source, tokens, tree, facts, value, mut out, mut used)
+        values.write_set(source, tokens, tree, facts, value, mut out, mut used)
         return
     }
     output.write_text(" = ", mut out, mut used)
@@ -566,9 +598,9 @@ fn write_for(
     write_expression(source, tokens, tree, facts, low, around, mut out, mut used)
     write_expression(source, tokens, tree, facts, high, around, mut out, mut used)
     texts.write_label("  v", node, mut out, mut used)
-    write_set(source, tokens, tree, facts, low, mut out, mut used)
+    values.write_set(source, tokens, tree, facts, low, mut out, mut used)
     texts.write_label("  t", node, mut out, mut used)
-    write_set(source, tokens, tree, facts, high, mut out, mut used)
+    values.write_set(source, tokens, tree, facts, high, mut out, mut used)
     write_place("a", node, mut out, mut used)
     texts.write_label("  if (v", node, mut out, mut used)
     texts.write_label(" >= t", node, mut out, mut used)
@@ -666,7 +698,7 @@ fn write_expression(
         if node != expression and is_left_of_logic(tokens, tree, node) {
             output.write_text("  ", mut out, mut used)
             values.write_result(tree, facts, parent, mut out, mut used)
-            write_set(source, tokens, tree, facts, node, mut out, mut used)
+            values.write_set(source, tokens, tree, facts, node, mut out, mut used)
             if tokens.rows[tree.nodes.rows[parent].name].kind == lexer.kind_and {
                 output.write_text("  if (!", mut out, mut used)
             } else {
@@ -724,7 +756,7 @@ fn write_part(
     output.write_text("  ", mut out, mut used)
     values.write_result(tree, facts, node, mut out, mut used)
     if program.is_logic(tokens, here) {
-        write_set(source, tokens, tree, facts, tree.nodes.rows[here.child].next, mut out, mut used)
+        values.write_set(source, tokens, tree, facts, tree.nodes.rows[here.child].next, mut out, mut used)
         write_place("n", node, mut out, mut used)
         return
     }
@@ -763,7 +795,7 @@ fn write_case(
         values.write_result(tree, facts, node, mut out, mut used)
         output.write_text(".", mut out, mut used)
         texts.write_payload(facts, facts.nodes.rows[node].kind, number, mut out, mut used)
-        write_set(source, tokens, tree, facts, payload, mut out, mut used)
+        values.write_set(source, tokens, tree, facts, payload, mut out, mut used)
     }
 }
 
@@ -881,7 +913,7 @@ fn write_aggregate(
         }
         // A part of a struct is a name and its value.
         let value = select(is_array, part, tree.nodes.rows[part].child)
-        write_set(source, tokens, tree, facts, value, mut out, mut used)
+        values.write_set(source, tokens, tree, facts, value, mut out, mut used)
         row += 1
         part = tree.nodes.rows[part].next
     }
@@ -935,6 +967,17 @@ fn write_operation(
     used: mut i64,
 ) {
     let kind = types.base_of(facts.types, facts.nodes.rows[left].kind)
+    if facts.types.rows[i32(kind)].form == types.form_handle {
+        if operator == lexer.kind_not_equal {
+            output.write_text("!", mut out, mut used)
+        }
+        output.write_text("chd_same(", mut out, mut used)
+        values.write_value(source, tokens, tree, facts, left, mut out, mut used)
+        output.write_text(", ", mut out, mut used)
+        values.write_value(source, tokens, tree, facts, right, mut out, mut used)
+        output.write_text(")", mut out, mut used)
+        return
+    }
     let shift = operator == lexer.kind_shl or operator == lexer.kind_shr
     if shift or types.is_integer(kind) and operator >= lexer.kind_plus and operator <= lexer.kind_percent {
         output.write_text("chd_", mut out, mut used)
@@ -1025,6 +1068,10 @@ fn write_call(
     let fact = facts.nodes.rows[node]
     if fact.symbol != parser.nothing and program.sort_of(tree, facts, fact.symbol) == parser.node_fn {
         write_user_call(source, tokens, tree, facts, node, mut out, mut used)
+        return
+    }
+    if storage.is_known(fact.id) {
+        storage.write_call(source, tokens, tree, facts, node, mut out, mut used)
         return
     }
     if fact.id == symbols.name_print {
@@ -1222,7 +1269,7 @@ fn write_filled(
     output.write_text("; i++) ", mut out, mut used)
     values.write_result(tree, facts, node, mut out, mut used)
     output.write_text(".e[i]", mut out, mut used)
-    write_set(source, tokens, tree, facts, tree.nodes.rows[node].child, mut out, mut used)
+    values.write_set(source, tokens, tree, facts, tree.nodes.rows[node].child, mut out, mut used)
 }
 
 fn write_conversion(
@@ -1285,13 +1332,15 @@ fn write_user_call(
         var parameter = tree.nodes.rows[facts.declarations.rows[fact.symbol].node].child
         var argument = here.child
         for argument != parser.nothing {
-            if values.is_address(tokens, tree, facts, parameter) {
-                output.write_text("&", mut out, mut used)
+            let value = program.passed(tree, argument)
+            if facts.types.rows[i32(facts.nodes.rows[parameter].kind)].form == types.form_slice {
+                values.write_slice(source, tokens, tree, facts, value, mut out, mut used)
+            } else {
+                if values.is_address(tokens, tree, facts, parameter) {
+                    output.write_text("&", mut out, mut used)
+                }
+                values.write_value(source, tokens, tree, facts, value, mut out, mut used)
             }
-            // After `mut` is the place itself.
-            let changed = tree.nodes.rows[argument].kind == parser.node_mut
-            let value = select(changed, tree.nodes.rows[argument].child, argument)
-            values.write_value(source, tokens, tree, facts, value, mut out, mut used)
             output.write_text(", ", mut out, mut used)
             parameter = tree.nodes.rows[parameter].next
             argument = tree.nodes.rows[argument].next

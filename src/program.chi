@@ -376,6 +376,12 @@ pub fn is_step(kind: parser.NodeKind) -> bool {
     return kind == parser.node_member or kind == parser.node_index
 }
 
+// The value or the place that an argument passes: `mut` stands before it.
+pub fn passed(tree: ref parser.Tree, argument: i32) -> i32 {
+    let marked = tree.nodes.rows[argument].kind == parser.node_mut
+    return select(marked, tree.nodes.rows[argument].child, argument)
+}
+
 // The node inside of all parentheses.
 pub fn inside(tree: ref parser.Tree, expression: i32) -> i32 {
     var node = expression

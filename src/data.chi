@@ -94,7 +94,8 @@ pub fn write_constants(
         if tree.nodes.rows[node].kind == parser.node_const {
             let value = program.inside(tree, program.initializer(tree, node))
             if not is_flat(tree, facts, value) and not is_zeroed(facts, value) {
-                texts.write_label("  y", i32(facts.nodes.rows[value].kind), mut out, mut used)
+                output.write_text("  ", mut out, mut used)
+                texts.write_type(facts, facts.nodes.rows[value].kind, mut out, mut used)
                 texts.write_label(" *d", value, mut out, mut used)
                 texts.write_label(" = &g", node, mut out, mut used)
                 output.write_text(";\n", mut out, mut used)
@@ -367,7 +368,8 @@ fn write_address(
     out: mut []u8,
     used: mut i64,
 ) {
-    texts.write_label("  y", i32(facts.nodes.rows[part].kind), mut out, mut used)
+    output.write_text("  ", mut out, mut used)
+    texts.write_type(facts, facts.nodes.rows[part].kind, mut out, mut used)
     texts.write_label(" *d", value_of(tree, part), mut out, mut used)
     if tree.nodes.rows[part].kind == parser.node_init {
         texts.write_label(" = &d", whole, mut out, mut used)

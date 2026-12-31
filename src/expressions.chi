@@ -616,8 +616,8 @@ fn check_container(
     }
     let row = facts.types.rows[i32(facts.nodes.rows[first].kind)]
     if row.form != select(library.is_of_list(id), types.form_list, types.form_pool) {
-        let marked = tree.nodes.rows[first].kind == parser.node_mut
-        state.report(mut s, 4001, state.anchor(tokens, tree, select(marked, tree.nodes.rows[first].child, first)))
+        let place = program.passed(tree, first)
+        state.report(mut s, 4001, state.anchor(tokens, tree, place))
         facts.nodes.rows[call].bad = true
         return
     }

@@ -1,0 +1,231 @@
+// The C of the calls that work with arenas, lists, pools and strings in arenas (10.5 to 10.10, 14.13,
+// 20.4). runtime.chi has the functions that they call. These know nothing of the type of the elements,
+// so an element is always moved here, with an assignment.
+//
+// In the braces of such a call `q` is the address of the list or the pool and `r` a row, so that a place is
+// written once. The value that is put in cannot use what `q` shows (8.7).
+
+import lexer
+import library
+import output
+import parser
+import program
+import symbols
+import texts
+import types
+import values
+
+// Whether `write_call` writes a call of this function.
+pub fn is_known(id: i32) -> bool {
+    return library.has_modes(id)
+}
+
+// All operands of the call are done.
+pub fn write_call(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let id = facts.nodes.rows[node].id
+    if id == symbols.name_append {
+        write_append(source, tokens, tree, facts, node, mut out, mut used)
+    } else if id == symbols.name_clear {
+        output.write_text("  ", mut out, mut used)
+        let place = program.passed(tree, tree.nodes.rows[node].child)
+        values.write_value(source, tokens, tree, facts, place, mut out, mut used)
+        output.write_text(".len = 0;\n", mut out, mut used)
+    } else if id == symbols.name_insert {
+        write_insert(source, tokens, tree, facts, node, mut out, mut used)
+    } else if library.is_of_pool(id) and id != symbols.name_handle_at {
+        write_find(source, tokens, tree, facts, node, mut out, mut used)
+    } else {
+        write_simple(source, tokens, tree, facts, node, mut out, mut used)
+        if id == symbols.name_alloc_filled {
+            write_filling(source, tokens, tree, facts, node, mut out, mut used)
+        }
+    }
+}
+
+// The start of the braces: `q`, the first argument.
+fn write_begin(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    before: ref str,
+    out: mut []u8,
+    used: mut i64,
+) {
+    output.write_text(before, mut out, mut used)
+    let place = program.passed(tree, tree.nodes.rows[node].child)
+    values.write_value(source, tokens, tree, facts, place, mut out, mut used)
+    output.write_text("; ", mut out, mut used)
+}
+
+// `((T *)`, before an address of elements.
+fn write_cast(facts: ref program.Facts, element: types.Type, out: mut []u8, used: mut i64) {
+    output.write_text("((", mut out, mut used)
+    texts.write_type(facts, element, mut out, mut used)
+    output.write_text(" *)", mut out, mut used)
+}
+
+fn write_append(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let list = tree.nodes.rows[node].child
+    let kind = facts.nodes.rows[program.passed(tree, list)].kind
+    write_begin(source, tokens, tree, facts, node, "  { chd_list *q = &", mut out, mut used)
+    output.write_text("i64 r = chd_append(q", mut out, mut used)
+    values.write_position(tokens, facts, tree.nodes.rows[node].name, mut out, mut used)
+    output.write_text("; ", mut out, mut used)
+    write_cast(facts, facts.types.rows[i32(kind)].element, mut out, mut used)
+    output.write_text("q->p)[r]", mut out, mut used)
+    values.write_set(source, tokens, tree, facts, tree.nodes.rows[list].next, mut out, mut used)
+    output.write_text("  }\n", mut out, mut used)
+}
+
+fn write_insert(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let pool = tree.nodes.rows[node].child
+    let kind = facts.nodes.rows[program.passed(tree, pool)].kind
+    write_begin(source, tokens, tree, facts, node, "  { chd_pool *q = &", mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
+    output.write_text(" = chd_insert(q", mut out, mut used)
+    values.write_position(tokens, facts, tree.nodes.rows[node].name, mut out, mut used)
+    output.write_text("; ", mut out, mut used)
+    write_cast(facts, facts.types.rows[i32(kind)].element, mut out, mut used)
+    output.write_text("q->rows)[q->len - 1]", mut out, mut used)
+    values.write_set(source, tokens, tree, facts, tree.nodes.rows[pool].next, mut out, mut used)
+    output.write_text("  }\n", mut out, mut used)
+}
+
+// `get`, `set` and `remove`: `None` for a stale handle, otherwise `Some` of the element.
+fn write_find(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let id = facts.nodes.rows[node].id
+    let kind = facts.nodes.rows[node].kind
+    let element = facts.types.rows[i32(kind)].element
+    let handle = tree.nodes.rows[tree.nodes.rows[node].child].next
+    if id == symbols.name_get {
+        write_begin(source, tokens, tree, facts, node, "  { const chd_pool *q = &", mut out, mut used)
+    } else {
+        write_begin(source, tokens, tree, facts, node, "  { chd_pool *q = &", mut out, mut used)
+    }
+    output.write_text("i64 r = chd_find(q, ", mut out, mut used)
+    values.write_value(source, tokens, tree, facts, handle, mut out, mut used)
+    output.write_text("); ", mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
+    texts.write_label(".tag = r < 0 ? ", types.case_none, mut out, mut used)
+    texts.write_label(" : ", types.case_some, mut out, mut used)
+    output.write_text("; if (r >= 0) { ", mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
+    output.write_text(".", mut out, mut used)
+    texts.write_payload(facts, kind, types.case_some, mut out, mut used)
+    output.write_text(" = ", mut out, mut used)
+    write_cast(facts, element, mut out, mut used)
+    output.write_text("q->rows)[r]; ", mut out, mut used)
+    if id == symbols.name_set {
+        write_cast(facts, element, mut out, mut used)
+        output.write_text("q->rows)[r]", mut out, mut used)
+        values.write_set(source, tokens, tree, facts, tree.nodes.rows[handle].next, mut out, mut used)
+    } else if id == symbols.name_remove {
+        // The last row goes to the place that is free now.
+        output.write_text("i64 last = chd_remove(q, r); if (last != r) ", mut out, mut used)
+        write_cast(facts, element, mut out, mut used)
+        output.write_text("q->rows)[r] = ", mut out, mut used)
+        write_cast(facts, element, mut out, mut used)
+        output.write_text("q->rows)[last]; ", mut out, mut used)
+    }
+    output.write_text("} }\n", mut out, mut used)
+}
+
+// The others are one function of the runtime, with the name that they have in the language. It gets the
+// arguments, and for an allocation the size and the alignment of an element.
+fn write_simple(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let here = tree.nodes.rows[node]
+    let fact = facts.nodes.rows[node]
+    let name = tokens.rows[here.name]
+    output.write_text("  ", mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
+    output.write_text(" = chd_", mut out, mut used)
+    output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
+    output.write_text("(", mut out, mut used)
+    let first = program.passed(tree, here.child)
+    if fact.id == symbols.name_is_utf8 {
+        values.write_slice(source, tokens, tree, facts, first, mut out, mut used)
+        output.write_text(");\n", mut out, mut used)
+        return
+    }
+    output.write_text("&", mut out, mut used)
+    values.write_value(source, tokens, tree, facts, first, mut out, mut used)
+    output.write_text(", ", mut out, mut used)
+    let second = tree.nodes.rows[here.child].next
+    if fact.id == symbols.name_copy_string {
+        values.write_slice(source, tokens, tree, facts, second, mut out, mut used)
+    } else {
+        values.write_value(source, tokens, tree, facts, second, mut out, mut used)
+    }
+    if library.allocates(fact.id) {
+        let element = facts.types.rows[i32(fact.kind)].element
+        output.write_text(", sizeof(", mut out, mut used)
+        texts.write_type(facts, element, mut out, mut used)
+        output.write_text("), _Alignof(", mut out, mut used)
+        texts.write_type(facts, element, mut out, mut used)
+        output.write_text(")", mut out, mut used)
+    }
+    values.write_position(tokens, facts, here.name, mut out, mut used)
+    output.write_text(";\n", mut out, mut used)
+}
+
+// The elements of an `alloc_filled` get their value.
+fn write_filling(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    output.write_text("  for (i64 i = 0; i < ", mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
+    output.write_text(".len; i++) ", mut out, mut used)
+    write_cast(facts, facts.types.rows[i32(facts.nodes.rows[node].kind)].element, mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
+    output.write_text(".p)[i]", mut out, mut used)
+    let count = tree.nodes.rows[tree.nodes.rows[node].child].next
+    values.write_set(source, tokens, tree, facts, tree.nodes.rows[count].next, mut out, mut used)
+}
