@@ -1,0 +1,46 @@
+// A constant with an error has no value, so what needs it is not evaluated. Its type can be used.
+let wrong: i8 = true
+
+let shifted: i64 = (2 << 127) * i64(wrong)
+
+let too_large: i8 = 127 + 1
+
+let divided: i64 = 1 / 0 + i64(too_large)
+
+struct Pair {
+    x: i8
+    y: i64
+}
+
+let pair: Pair = Pair{x: 127 * 3, y: i64(wrong)}
+
+struct Items {
+    values: [pair]i32
+}
+
+// `copy` of a struct in a cycle with a constant: the array in it is seen in any case.
+struct Inner {
+    values: [cycle]u64
+}
+
+let cycle: Outer = zeroed()
+
+struct Outer {
+    inner: Inner
+}
+
+fn length(a: [copy(cycle)]bool) {}
+
+fn use_shifted() {
+    let a: f32 = shifted
+}
+
+fn use_divided() {
+    let a: f32 = divided
+}
+
+fn call() {
+    length()
+}
+
+fn main() {}

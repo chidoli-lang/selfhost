@@ -96,8 +96,8 @@ pub struct Field {
 //   a negative number, and a name to a field;
 // - `finished`: the arrays and structs of known size, each after the types in it.
 //
-// Each token gives at most one: `[n][n]i32` has two types with their length and two more
-// where `n` is not known.
+// Each token gives at most one: `[n][n]i32` has two types with their length, two more where only
+// `n` in the outer or the inner one is not known, and two for a constant in a cycle.
 pub fn capacity(length: i64) -> i64 {
     return parser.node_capacity(length) + i64(i32(first_own))
 }
@@ -231,6 +231,19 @@ pub fn differ(table: ref Pool[Row], a: Type, b: Type) -> bool {
     return false
 }
 
+// Whether a length that is not known is in it. Then it cannot be compared with another type that
+// has the same form.
+pub fn is_unsure(table: ref Pool[Row], t: Type) -> bool {
+    var at = t
+    for table.rows[i32(at)].form == form_array {
+        if table.rows[i32(at)].length == unknown {
+            return true
+        }
+        at = table.rows[i32(at)].element
+    }
+    return false
+}
+
 // Whether an array meets the limits of 5.6. They do not apply where something is unknown.
 pub fn array_fits(table: ref Pool[Row], element: Type, length: i32) -> bool {
     let row = table.rows[i32(element)]
@@ -340,6 +353,32 @@ pub fn round_up(n: i64, step: i64) -> i64 {
     return (n + step - 1) / step * step
 }
 
+// For a struct whose fields are not known yet, or that contains itself: whether it needs `copy` is
+// not known.
+pub fn forget_copied(table: mut Pool[Row], t: Type) {
+    table.rows[i32(t)].copied = copied_unknown
+}
+
+// Finds whether a struct needs `copy`, if that was not known. Gives whether it is new.
+pub fn find_copied(table: mut Pool[Row], fields: ref Pool[Field], t: Type) -> bool {
+    let row = table.rows[i32(t)]
+    if row.copied != copied_unknown {
+        return false
+    }
+    var copied = copied_no
+    for i in row.first..row.first + row.length {
+        let kind = fields.rows[i].kind
+        copied = add_copied(copied, select(is_known(kind), table.rows[i32(kind)].copied, copied_unknown))
+    }
+    table.rows[i32(t)].copied = copied
+    return copied != copied_unknown
+}
+
+// One field that needs `copy` is enough.
+fn add_copied(whole: Copied, field: Copied) -> Copied {
+    return select(field == copied_yes or whole == copied_no, field, whole)
+}
+
 // Finds what follows from the fields of a struct. Gives false if it breaks 5.6.
 pub fn finish_struct(
     table: mut Pool[Row],
@@ -359,9 +398,7 @@ pub fn finish_struct(
         let kind = fields.rows[i].kind
         let inner = table.rows[i32(kind)]
         let copied = select(is_known(kind), inner.copied, copied_unknown)
-        if copied == copied_yes or row.copied == copied_no {
-            row.copied = copied
-        }
+        row.copied = add_copied(row.copied, copied)
         complete = complete and inner.size != unknown
         if complete and fits {
             row.alignment = select(inner.alignment > row.alignment, inner.alignment, row.alignment)

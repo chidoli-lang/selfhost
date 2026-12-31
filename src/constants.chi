@@ -62,16 +62,16 @@ pub fn evaluate(
         if types.size_of(facts.types, facts.nodes.rows[i].kind) == i64(types.unknown) {
             return false
         }
+        if tree.nodes.rows[i].kind == parser.node_name and not facts.nodes.rows[facts.nodes.rows[i].symbol].known {
+            // A constant in it has no value because of an error. Then nothing in it is evaluated.
+            return false
+        }
     }
     var node = first
     for node <= root {
         let here = tree.nodes.rows[node]
         if here.kind == parser.node_name {
-            let declaration = facts.nodes.rows[node].symbol
-            if not facts.nodes.rows[declaration].known {
-                return false
-            }
-            let value = facts.nodes.rows[declaration]
+            let value = facts.nodes.rows[facts.nodes.rows[node].symbol]
             facts.nodes.rows[node].whole = value.whole
             facts.nodes.rows[node].number = value.number
         } else if types.is_scalar(facts.types, facts.nodes.rows[node].kind) {

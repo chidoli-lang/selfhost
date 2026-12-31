@@ -1,0 +1,33 @@
+// The second operand of a pair whose first one has no type. A literal in it is still checked, but it
+// is not compared with the first.
+let bad
+
+fn chosen() {
+    let a = select(bad, [1, [1][bad]], [1])
+}
+
+fn number() {
+    let a = select(true, bad, 1.5) + true
+}
+
+fn multiplied() {
+    let a: i64 = bad * 1.5
+}
+
+fn divided() {
+    let a: i64 = bad / true
+}
+
+fn added() {
+    let a: i64 = bad + 1.5
+}
+
+fn shifted() {
+    let a: i64 = 1 << (bad * 2)
+}
+
+fn compared() {
+    let a: i64 = bad == [1, true]
+}
+
+fn main() {}

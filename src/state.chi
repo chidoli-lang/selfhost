@@ -16,6 +16,8 @@ pub struct State {
     doubt: bool
     // Whether the expression has to be a constant one (6.9).
     constant: bool
+    // Whether it is the length of an array type.
+    length: bool
     // The number of errors found.
     errors: i32
     fault: program.Fault
@@ -27,6 +29,7 @@ pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
         result: types.type_none,
         doubt: doubt,
         constant: false,
+        length: false,
         errors: 0,
         fault: facts.declarations.rows[declaration].fault,
     }

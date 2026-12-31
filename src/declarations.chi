@@ -80,6 +80,9 @@ pub fn check_all(
             facts.nodes.rows[node].kind = types.type_unknown
             facts.nodes.rows[node].bad = false
             facts.nodes.rows[node].known = false
+        } else if tree.nodes.rows[node].kind == parser.node_struct {
+            // In a cycle with constants it is used before its fields are known.
+            types.forget_copied(mut facts.types, facts.declarations.rows[row].kind)
         }
         var s = state.begin(facts, row, doubt)
         check_name(tree, names, facts, mut s)
@@ -87,6 +90,15 @@ pub fn check_all(
             check_distinct(tree, names, mut facts, mut s)
         }
         facts.declarations.rows[row].fault = s.fault
+    }
+    for row in 0..count {
+        let declared = facts.declarations.rows[row]
+        if declared.cycle != parser.nothing and program.sort_of(tree, facts, row) == parser.node_const {
+            // Something in the cycle is checked before it, but can use its type (6.10).
+            let s = state.begin(facts, row, doubt)
+            let kind = written_type(tree, names, mut facts, declared.node, s)
+            facts.nodes.rows[declared.node].kind = kind
+        }
     }
     for i in 0..sorted.rows.len {
         let row = sorted.rows[i]
@@ -101,6 +113,7 @@ pub fn check_all(
         }
         facts.declarations.rows[row].fault = s.fault
     }
+    settle_copied(tree, mut facts, sorted)
     for row in 0..count {
         if program.sort_of(tree, facts, row) == parser.node_fn {
             var s = state.begin(facts, row, doubt)
@@ -119,6 +132,22 @@ pub fn check_all(
             var s = state.begin(facts, row, doubt)
             evaluate(source, tokens, tree, mut facts, mut s)
             facts.declarations.rows[row].fault = s.fault
+        }
+    }
+}
+
+// In a cycle with a constant a struct can be checked before the structs in it. Whether it needs `copy`
+// does not depend on the constant, so it is found now. Mostly one round does it.
+fn settle_copied(tree: ref parser.Tree, facts: mut program.Facts, sorted: ref Pool[i32]) {
+    var changed = true
+    for changed {
+        changed = false
+        for i in 0..sorted.rows.len {
+            let declared = facts.declarations.rows[sorted.rows[i]]
+            let is_struct = tree.nodes.rows[declared.node].kind == parser.node_struct
+            if is_struct and declared.cycle == parser.nothing and types.find_copied(mut facts.types, facts.fields, declared.kind) {
+                changed = true
+            }
         }
     }
 }
@@ -148,12 +177,11 @@ fn check_distinct(tree: ref parser.Tree, names: ref symbols.Names, facts: mut pr
     let child = tree.nodes.rows[declared.node].child
     var base = types.type_unknown
     if tree.nodes.rows[child].kind == parser.node_type {
+        let before = s.errors
         base = named_type(tree, names, facts, child, mut s)
         // What a declaration gives is no primitive type, whatever is wrong with it (17.2).
-        let id = facts.nodes.rows[child].id
-        let doubtful = state.meaning_of(tree, names, facts, id, s) == state.means_doubtful
-        let given = doubtful and names.list.rows[id].declaration != parser.nothing
-        if given or types.is_known(base) and not types.is_primitive(base) {
+        let given = names.list.rows[facts.nodes.rows[child].id].declaration != parser.nothing
+        if s.errors == before and (given or base == types.type_str) {
             state.report(mut s, 4020, tree.nodes.rows[child].first)
             base = types.type_unknown
         }
@@ -197,6 +225,9 @@ fn check_struct(
     if not types.finish_struct(mut facts.types, mut facts.finished, facts.fields, declared.kind) {
         state.report(mut s, 4012, here.name)
     }
+    if declared.cycle != parser.nothing {
+        types.forget_copied(mut facts.types, declared.kind)
+    }
 }
 
 fn check_constant(
@@ -214,6 +245,8 @@ fn check_constant(
     var kind = types.type_none
     if here.child != value {
         kind = check_type(source, tokens, tree, names, mut facts, here.child, false, mut s)
+        // The value may name the constant itself.
+        facts.nodes.rows[declared.node].kind = kind
     }
     if value == parser.nothing {
         state.report(mut s, 7002, here.name)
@@ -224,14 +257,18 @@ fn check_constant(
         expressions.check_expression(source, tokens, tree, names, mut facts, value, wish, mut s)
         s.constant = false
         if kind == types.type_none {
-            kind = facts.nodes.rows[value].kind
+            // In a cycle, nothing needs a type that is not written (6.10).
+            let circular = declared.cycle != parser.nothing
+            kind = select(circular, types.type_unknown, facts.nodes.rows[value].kind)
         }
     }
     if declared.cycle == s.declaration {
         state.report(mut s, 7003, here.name)
     }
     facts.nodes.rows[declared.node].kind = kind
-    facts.nodes.rows[declared.node].bad = s.errors > before or declared.cycle != parser.nothing
+    // Without the type that is written, the value would not be one of its type.
+    let wrong = s.errors > before or kind == types.type_unknown
+    facts.nodes.rows[declared.node].bad = wrong or declared.cycle != parser.nothing
 }
 
 // Finds the value of a constant whose expression has no error.
@@ -345,10 +382,43 @@ fn named_type(
         return types.type_i8 + types.Type(id)
     }
     if meaning == state.means_struct or meaning == state.means_distinct {
-        return facts.declarations.rows[names.list.rows[id].declaration].kind
+        let kind = facts.declarations.rows[names.list.rows[id].declaration].kind
+        // A distinct type without its base type is no type (13.3).
+        let whole = types.is_known(types.base_of(facts.types, kind))
+        return select(whole, kind, types.type_unknown)
     }
     state.report_role(meaning, tree.nodes.rows[node].name, mut s)
     return types.type_unknown
+}
+
+// The declared type of a constant, without a check and without the lengths in it, or an unknown
+// one.
+fn written_type(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    constant: i32,
+    s: state.State,
+) -> types.Type {
+    let child = tree.nodes.rows[constant].child
+    if child == program.initializer(tree, constant) {
+        return types.type_unknown
+    }
+    var depth: i32 = 0
+    var at = child
+    for tree.nodes.rows[at].kind == parser.node_array_type {
+        at = tree.nodes.rows[tree.nodes.rows[at].child].next
+        depth += 1
+    }
+    var unused = s
+    var kind = named_type(tree, names, facts, at, mut unused)
+    if not types.is_value(kind) {
+        return types.type_unknown
+    }
+    for i in 0..depth {
+        kind = types.array_of(mut facts.types, mut facts.found, mut facts.finished, kind, types.unknown)
+    }
+    return kind
 }
 
 // Checks a type and gives it, or an unknown one. `string_too` is whether it may be `str`
@@ -401,9 +471,11 @@ fn check_length(
 ) -> i32 {
     let before = s.errors
     s.constant = true
+    s.length = true
     let wish = expressions.no_type(program.role_operand)
     expressions.check_expression(source, tokens, tree, names, mut facts, node, wish, mut s)
     s.constant = false
+    s.length = false
     if not expressions.has_type(facts, node) {
         return types.unknown
     }
