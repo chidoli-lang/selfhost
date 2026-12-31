@@ -1719,3 +1719,484 @@ fn t(o: Option[[2]i32], od: Option[[n]i32]) {
     let x: [n]u8 = kl
 }
 fn main() {}
+=== defer_q10_a
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[p.f()]
+}
+=== defer_q10_b
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1
+}
+=== defer_q10_c
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[+].f()
+}
+=== defer_q10_d
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[p.f()].g()
+}
+=== defer_q10_e
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[0]
+}
+=== defer_q10_f
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(p.f())
+}
+=== defer_q11_q0
+fn main() {
+    let p: [1]i64 = [1]
+    defer p?.f()
+}
+=== defer_q11_q1
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1).f()
+}
+=== defer_q11_q2
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[p.f()]
+}
+=== defer_q11_q3
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[p.f()].g()
+}
+=== defer_q11_q4
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).f()
+}
+=== defer_q11_q5
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p.f())
+}
+=== defer_q11_q6
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p.f()).g()
+}
+=== defer_q11_q7
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0][p.f()].g()
+}
+=== defer_q11_q8
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a.f()
+}
+=== defer_q11_q9
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[+].f()
+}
+=== defer_q11_q10
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[+]
+}
+=== defer_q11_q11
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1.f()
+}
+=== defer_q11_q12
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1].f()
+}
+=== defer_q11_q13
+fn main() {
+    let p: [1]i64 = [1]
+    defer [p.f()]
+}
+=== defer_q11_q14
+fn main() {
+    let p: [1]i64 = [1]
+    defer -p.f()
+}
+=== defer_q11_q15
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[(1].f()
+}
+=== defer_q11_q16
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[
+1].f()
+}
+=== defer_q11_q17
+fn main() {
+    let p: [1]i64 = [1]
+    defer p{a: 1}.f()
+}
+=== defer_q11_q18
+fn main() {
+    let p: [1]i64 = [1]
+    defer p{a: p.f()}.g()
+}
+=== defer_q11_q19
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0]?.f()
+}
+=== defer_q11_q20
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.1.f()
+}
+=== defer_q11_q21
+fn main() {
+    let p: [1]i64 = [1]
+    defer p. f()
+}
+=== defer_q11_q22
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(+).f()
+}
+=== defer_q11_q23
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(+)
+}
+=== defer_q11_q24
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)(2)
+}
+=== defer_q11_q25
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)?(2).f()
+}
+=== defer_q11_q26
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1](+).f()
+}
+=== defer_q11_q27
+fn main() {
+    let p: [1]i64 = [1]
+    defer not p.f()
+}
+=== defer_q11_q28
+fn main() {
+    let p: [1]i64 = [1]
+    defer if a.f()
+}
+=== defer_q11_q29
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1] + p.f()
+}
+=== defer_q11_q30
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[{].f()
+}
+=== defer_q11_q31
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f(
+}
+=== defer_q11_q32
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f(+)
+}
+=== defer_q11_q33
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f() + 1
+}
+=== defer_q11_q34
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f()[+]
+}
+=== defer_q11_q35
+fn main() {
+    let p: [1]i64 = [1]
+    defer "a".f()
+}
+=== defer_q11_q36
+fn main() {
+    let p: [1]i64 = [1]
+    defer true.f()
+}
+=== defer_q11_q37
+fn main() {
+    let p: [1]i64 = [1]
+    defer Some(1).f()
+}
+=== defer_q11_q38
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[p[+].f()]
+}
+=== defer_q11_q39
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[if].f()
+}
+=== defer_q12_r0
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)? .f()
+}
+=== defer_q12_r1
+fn main() {
+    let p: [1]i64 = [1]
+    defer p? .f()
+}
+=== defer_q12_r2
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]? [2].f()
+}
+=== defer_q12_r3
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]? (2).f()
+}
+=== defer_q12_r4
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1](2).f()
+}
+=== defer_q12_r5
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[2](3).f()
+}
+=== defer_q12_r6
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)? [2].f()
+}
+=== defer_q12_r7
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]?
+}
+=== defer_q12_r8
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)?
+}
+=== defer_q12_r9
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1(2).f()
+}
+=== defer_q12_r10
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1](2).f()
+}
+=== defer_q12_r11
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)(2).f()
+}
+=== defer_q12_r12
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a(1)(2).f()
+}
+=== defer_q12_r13
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1](+)
+}
+=== defer_q12_r14
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)(2).f()
+}
+=== defer_q12_r15
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)(+).f()
+}
+=== defer_q12_r16
+fn main() {
+    let p: [1]i64 = [1]
+    defer 
+}
+=== defer_q12_r17
+fn main() {
+    let p: [1]i64 = [1]
+    defer (
+}
+=== defer_q12_r18
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1
+}
+=== defer_q12_r19
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]? + p.f()
+}
+=== defer_q12_r20
+fn main() {
+    let p: [1]i64 = [1]
+    defer p. a[1](3).f()
+}
+=== defer_q12_r21
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1] (3).f()
+}
+=== defer_q12_r22
+fn main() {
+    let p: [1]i64 = [1]
+    defer ok_or(1, 2)?
+}
+=== defer_q12_r23
+fn main() {
+    let p: [1]i64 = [1]
+    defer p{}.f()
+}
+=== defer_q12_r24
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]{}.f()
+}
+=== defer_q12_r25
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.f
+}
+=== defer_q12_r26
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a.b[1]
+}
+=== defer_q12_r27
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1].x[+].y[1].f()
+}
+=== defer_q12_r28
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1].x[+].y[1].f
+}
+=== defer_q13_s0
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[1](2)
+}
+=== defer_q13_s1
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[1](2).f()
+}
+=== defer_q13_s2
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[+](2)
+}
+=== defer_q13_s3
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[+].f()
+}
+=== defer_q13_s4
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1][+](2)
+}
+=== defer_q13_s5
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[+](2)
+}
+=== defer_q13_s6
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[+](2)
+}
+=== defer_q13_s7
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[+](2)
+}
+=== defer_q13_s8
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[1](2)
+}
+=== defer_q13_s9
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[+]
+}
+=== defer_q13_s10
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1).a[+](1)
+}
+=== defer_q13_s11
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).a[+](1)
+}
+=== defer_q13_s12
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).a[+](1).f()
+}
+=== defer_q13_s13
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).a[+][1](1).f()
+}
+=== defer_q13_s14
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[+]{}
+}
+=== defer_q13_s15
+fn main() {
+    let p: [1]i64 = [1]
+    defer (+).f()
+}
+=== defer_q13_s16
+fn main() {
+    let p: [1]i64 = [1]
+    defer (+)(1)
+}
+=== defer_q13_s17
+fn main() {
+    let p: [1]i64 = [1]
+    defer (+)[1](1)
+}
+=== defer_q13_s18
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1[+].f()
+}
+=== defer_q13_s19
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1[+](1)
+}
+=== defer_q13_s20
+fn main() {
+    let p: [1]i64 = [1]
+    defer "a"[+](1)
+}

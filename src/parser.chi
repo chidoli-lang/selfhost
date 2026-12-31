@@ -1086,43 +1086,88 @@ fn parse_return(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, le
     return Ok(add(mut tree, node_return, first, nothing, list))
 }
 
-// One call. For the errors, what is no call is still read as an operand: a method
-// call in it is E2002 (3.2, 3.19). Anything else is E2001 at the first token that
-// no call can have there. No token is read twice into nodes, since there is room
-// for one time only.
+// One call. For the errors, what is no call is read as an operand too. In front of a `(` it can be a
+// method call, which is E2002 (3.2, 3.19), or have an error before that. If it is right up to
+// the `(`, that is E2001 there. Anything else is E2001 at the first token that no call can have there.
+// No token is read twice into nodes, since there is room for one time only.
 fn parse_defer(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lexer.Fault] {
     let first = tree.state.at
     tree.state.at += 1
     let is_name = kind_at(tokens, first + 1) == lexer.kind_name
+    var wrong = first + 1
     if is_name {
         let name = parse_name(tokens, mut tree)?
+        wrong = tree.state.at
+        tree.state.at = first + 1
     }
-    var wrong = tree.state.at
-    tree.state.at = first + 1
-    let inside = tree.state.inside
-    var operand: Result[i32, lexer.Fault] = Ok(nothing)
+    var suffixes = after_group(tokens, first + 1)
+    var call = nothing
     if is_name and kind_at(tokens, wrong) == lexer.kind_open_paren {
-        let call = parse_primary(tokens, mut tree)?
+        call = parse_primary(tokens, mut tree)?
         wrong = tree.state.at
         let next = kind_at(tokens, wrong)
         if next != lexer.kind_dot and next != lexer.kind_open_bracket and next != lexer.kind_question {
             return Ok(add(mut tree, node_defer, first, nothing, one_child(call)))
         }
-        operand = parse_suffixes(tokens, mut tree, call)
-    } else {
-        operand = parse_postfix(tokens, mut tree)
+        suffixes = wrong
     }
-    match operand {
-        Ok(node) {}
-        Err(fault) {
-            if fault.code == 2002 {
-                return Err(fault)
+    let end = after_suffixes(tokens, suffixes)
+    if end > suffixes and kind_at(tokens, end) == lexer.kind_open_paren {
+        let inside = tree.state.inside
+        var operand: Result[i32, lexer.Fault] = Ok(nothing)
+        if call != nothing {
+            operand = parse_suffixes(tokens, mut tree, call)
+        } else {
+            operand = parse_postfix(tokens, mut tree)
+        }
+        match operand {
+            Ok(node) {
+                wrong = end
+            }
+            Err(fault) {
+                if kind_at(tokens, end - 1) == lexer.kind_name {
+                    return Err(fault)
+                }
             }
         }
+        tree.state.inside = inside
     }
     tree.state.at = wrong
-    tree.state.inside = inside
     return Err(unexpected(tokens, tree))
+}
+
+// The place after the token here, or after the brackets that it opens. The end of the file if
+// they stay open.
+fn after_group(tokens: ref Pool[lexer.Token], opening: i32) -> i32 {
+    var at = opening
+    var open: i32 = 0
+    for kind_at(tokens, at) != kind_end {
+        let kind = kind_at(tokens, at)
+        if kind == lexer.kind_open_paren or kind == lexer.kind_open_bracket or kind == lexer.kind_open_brace {
+            open += 1
+        } else if kind == lexer.kind_close_paren or kind == lexer.kind_close_bracket or kind == lexer.kind_close_brace {
+            open -= 1
+        }
+        at += 1
+        if open <= 0 {
+            break
+        }
+    }
+    return at
+}
+
+// The place after the fields and indices from here on. This only counts brackets.
+fn after_suffixes(tokens: ref Pool[lexer.Token], suffix: i32) -> i32 {
+    var at = suffix
+    for {
+        if kind_at(tokens, at) == lexer.kind_dot and kind_at(tokens, at + 1) == lexer.kind_name {
+            at += 2
+        } else if kind_at(tokens, at) == lexer.kind_open_bracket {
+            at = after_group(tokens, at)
+        } else {
+            return at
+        }
+    }
 }
 
 // Expressions.
