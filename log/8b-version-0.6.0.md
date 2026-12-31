@@ -156,8 +156,8 @@ More comparisons, all with the official compiler as the judge:
 | `test/grids_lost.sh`: each operand of `is` and `drop`, each kind of type, in each place | about 3,150 programs, 156 of them run with sanitizers | 0 |
 | All of `test/compile_edge.sh`, with these grids, stops, and frames to the byte | 4,252 programs | 0 |
 | `test/compile_stack.sh`, with a new shape for the forms of section 37 | 763 programs, twenty of the new shape | 0 over the limit |
-| `test/changed.sh`: tests in which one word was changed | 5,328 programs | 0 |
-| `test/parse_edge.sh`, `test/format_edge.sh` | 12,694 and 5,900 | 0 |
+| `test/changed.sh`: tests in which one word was changed | 5,328 programs when `src/` was changed, 444 at the end | 0 |
+| `test/parse_edge.sh`, `test/format_edge.sh` | 12,694 and 5,900 when the syntax was done, 6,694 and 5,900 at the end | 0 |
 
 ## Wrong versions of the compiler
 
@@ -190,7 +190,7 @@ argument is finished before the call begins, but exclusive access is decided for
 | Bug | Found by |
 | --- | --- |
 | The new check of a `drop` was also called for `break` and `continue`, and stopped the compiler with an index out of bounds | The official tests: 35 files |
-| `None(v)` for a type that must not be lost: E4007 in place of E4039 | The grid of `drop` and `is`; no official test |
+| `None(v)` for a type that must not be lost: E4007 in place of E4039. 13.3 allows either, but the places can be compared only if it is the same | The grid of `drop` and `is`; no official test |
 | A second arm for a case, with a wrong payload: E4007 in place of E4025. Older than this step, and 13.3 allows either | Changed test files |
 
 Mistakes in tests, which would have hidden bugs:
