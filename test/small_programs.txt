@@ -1,5 +1,6 @@
 Small programs for questions of step 7, compared by test/compile_edge.sh. Each begins with a line
-`=== q1_option_alone
+`=== <name>`. A function has one error at most, because of several any one may be reported (13.3).
+=== q1_option_alone
 fn f(a: Option) {}
 === q1_option_two
 fn f(a: Option[i32, i32]) {}

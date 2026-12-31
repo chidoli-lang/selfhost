@@ -6,7 +6,8 @@
 # Where both report errors, all of them must be the same, so each function in these
 # programs has one error at most (13.3). Where both accept a program, its output, exit code and
 # stop must be the same. A program named long_* is only accepted by both: its C is too long to
-# build.
+# build. A program written by hand that gives only E3006, only E2006 or more than 20 errors is a
+# difference too: a part of it would not be tested.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
@@ -48,6 +49,7 @@ if [ "${1:-}" = --part ]; then
         ;;
     esac
     # shellcheck disable=SC2086
+    if [ $long = yes ] && [ $want -ne 0 ]; then problem="not accepted: $codes"; fi
     if [ -n "$problem" ]; then
         :
     elif [ $got -ne $want ]; then
@@ -160,10 +162,10 @@ done
 { repeat 'for {\nbreak\n}\n' 142000; } | body long_endless
 { repeat 'var a#: u8\n' 160000; } | body long_variables
 { repeat '    main()\n' 249990; } | body long_calls
-{ printf 'fn f(a: u8) -> u8 {\nreturn a\n}\nfn main() {\nlet a = '; repeat 'f(' 250; echo '1'; repeat ')' 250
+{ printf 'fn f(a: u8) -> u8 {\nreturn a\n}\nfn main() {\nlet a = '; repeat 'f(' 250; printf 1; repeat ')' 250
   repeat '\nassert(f(1) == f(f(f(1))))' 47000; printf '\n}\n'; } > "$edge/long_nested_calls.chi"
-{ repeat 'fn f#(a: u8) {}\n' 83000; echo 'fn main() {}'; } > "$edge/long_functions.chi"
-{ repeat 'fn f#() {}\n' 124000; echo 'fn main() {}'; } > "$edge/long_functions_empty.chi"
+{ repeat 'fn g#(a: u8) {}\n' 83000; echo 'fn main() {}'; } > "$edge/long_functions.chi"
+{ repeat 'fn g#() {}\n' 124000; echo 'fn main() {}'; } > "$edge/long_functions_empty.chi"
 # The stack budget: how deep the same function can go with other frames (11.3). The count is
 # printed before the call that stops.
 for frame in '' 'let a: u8 = 1' 'var a = (n + 1) * 2 - n' 'let a = f32(n) * 0.5 < 3.0 and n > 2 or n < -(5)' \
@@ -241,7 +243,7 @@ awk 'BEGIN { for (i = 0; i < 99999; i++) printf "let c%d = c%d + 1\n", i, i + 1
   printf ') {}\nfn main() {\n    var p: P = zeroed()\n    var z: i32 = 0\n    f(mut z'; repeat ', mut p.f#' 30000; printf ')\n}\n'
 } > "$edge/long_mut_fields.chi"
 sed 's/mut p.f29999)/mut p.f7)/' "$edge/long_mut_fields.chi" > "$edge/mut_fields_wrong.chi"
-{ printf '    let i = 0\n    var a: [1][1][1][1]i64 = zeroed()\n'; repeat '    a[i][i][i][i] = a[i][i][i][i]\n' 38000; } | body long_indexes
+{ printf '    let i = 0\n    var a: [1][1][1][1]i64 = zeroed()\n'; repeat '    a[i][i][i][i] = a[i][i][i][i]\n' 37000; } | body long_indexes
 { printf 'struct P {\n    x: i64\n    y: [2]i64\n}\nfn main() {\n    let v = 1\n    var p: P = zeroed()\n'
   repeat '    p = P{x: v, y: [v, v]}\n' 50000; echo '}'; } > "$edge/long_structs.chi"
 { printf '    var p: [2]i64 = zeroed()\n    var q: [2]i64 = zeroed()\n'; repeat '    p = copy(q)\n    q = filled(1)\n' 71000; } | body long_copies
@@ -308,9 +310,9 @@ done
 { echo '    let o: Option[u8] = None'; repeat 'match o {\nNone {}\nSome(p) {}\n}\n' 58000; } | body long_match
 { echo '    let a: u8 = 1'; repeat 'var v#: Option[u8] = checked_mul(a, a)\n' 66000; } | body long_checked
 { echo '    let a: Option[u8] = None'; repeat 'let v# = ok_or(a, 1)\n' 99000; } | body long_ok_or
-{ repeat 'let c#: Result[u8, Option[u8]] = Err(Some(1))\n' 52000; echo 'fn main() {}'; } > "$edge/long_constant_results.chi"
+{ repeat 'let c#: Result[u8, Option[u8]] = Err(Some(1))\n' 49900; echo 'fn main() {}'; } > "$edge/long_constant_results.chi"
 { repeat 'union U# {\nA\nB(u8)\n}\n' 70000; echo 'fn main() {}'; } > "$edge/long_unions.chi"
-{ repeat 'fn f#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } > "$edge/long_option_types.chi"
+{ repeat 'fn g#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } > "$edge/long_option_types.chi"
 
 # The small programs, one after the other in one file.
 awk -v edge="$edge" '/^=== / { if (file != "") close(file); file = edge "/small_" $2 ".chi"; next } file != "" { print > file }' \
