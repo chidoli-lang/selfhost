@@ -1,0 +1,134 @@
+// As doubtful_parts.chi, with the names of the program and of types.
+let constant = nope
+
+fn function(a: Nope) -> i64 {
+    return 1
+}
+
+type Distinct = distinct Nope
+
+struct Twice {
+    a: i64
+}
+
+struct Twice {
+    a: i64
+}
+
+struct Loop {
+    a: Loop
+}
+
+let u8 = 1
+
+fn f64() {}
+
+struct i16 {
+    a: i64
+}
+
+struct Pair {
+    both: [2]i64
+}
+
+fn take(a: i64) -> i64 {
+    return a
+}
+
+let of_constant_field = Pair{both: constant}
+
+let of_constant_from_field: i64 = of_constant_field
+
+let of_constant_element = [constant, 1]
+
+let of_constant_from_element: bool = of_constant_element
+
+fn of_constant_argument() {
+    let a: bool = take(constant)
+}
+
+let of_function_field = Pair{both: function(1)}
+
+let of_function_from_field: i64 = of_function_field
+
+let of_function_element = [function(1), 1]
+
+let of_function_from_element: bool = of_function_element
+
+fn of_function_argument() {
+    let a: bool = take(function(1))
+}
+
+let of_distinct_type_field = Pair{both: Distinct(1)}
+
+let of_distinct_type_from_field: i64 = of_distinct_type_field
+
+let of_distinct_type_element = [Distinct(1), 1]
+
+let of_distinct_type_from_element: bool = of_distinct_type_element
+
+fn of_distinct_type_argument() {
+    let a: bool = take(Distinct(1))
+}
+
+let of_twice_field = Pair{both: Twice{a: 1}}
+
+let of_twice_from_field: i64 = of_twice_field
+
+let of_twice_element = [Twice{a: 1}, 1]
+
+let of_twice_from_element: bool = of_twice_element
+
+fn of_twice_argument() {
+    let a: bool = take(Twice{a: 1})
+}
+
+let of_repeated_field = Pair{both: Loop{a: 1}}
+
+let of_repeated_from_field: i64 = of_repeated_field
+
+let of_repeated_element = [Loop{a: 1}, 1]
+
+let of_repeated_from_element: bool = of_repeated_element
+
+fn of_repeated_argument() {
+    let a: bool = take(Loop{a: 1})
+}
+
+let of_u8_field = Pair{both: u8(1)}
+
+let of_u8_from_field: i64 = of_u8_field
+
+let of_u8_element = [u8(1), 1]
+
+let of_u8_from_element: bool = of_u8_element
+
+fn of_u8_argument() {
+    let a: bool = take(u8(1))
+}
+
+let of_f64_field = Pair{both: f64(1)}
+
+let of_f64_from_field: i64 = of_f64_field
+
+let of_f64_element = [f64(1), 1]
+
+let of_f64_from_element: bool = of_f64_element
+
+fn of_f64_argument() {
+    let a: bool = take(f64(1))
+}
+
+let of_i16_field = Pair{both: i16(1)}
+
+let of_i16_from_field: i64 = of_i16_field
+
+let of_i16_element = [i16(1), 1]
+
+let of_i16_from_element: bool = of_i16_element
+
+fn of_i16_argument() {
+    let a: bool = take(i16(1))
+}
+
+fn main() {}

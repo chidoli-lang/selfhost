@@ -9,28 +9,28 @@ access. The author had not written step 5 and had not seen that work. The lexer,
 
 | File | Lines | In step 5 | What |
 | --- | --- | --- | --- |
-| `expressions.chi` | 1,142 | in `check.chi` | Types of expressions, modes, copies |
+| `expressions.chi` | 1,291 | in `check.chi` | Types of expressions, modes, copies |
 | `emit.chi` | 930 | 937 | The C of functions |
 | `flow.chi` | 453 | 376 | First values and flow |
-| `declarations.chi` | 426 | new | Names, structs, constants, heads of functions |
+| `declarations.chi` | 498 | new | Names, structs, constants, heads of functions |
 | `data.chi` | 424 | new | The C of types, constants and literals |
 | `constants.chi` | 398 | new | The values of constants |
 | `numbers.chi` | 386 | 175 | Values of literals |
-| `types.chi` | 383 | 72 | The table of types |
+| `types.chi` | 420 | 72 | The table of types |
 | `check.chi` | 372 | 1,199 | Statements, and the order of the passes |
-| `program.chi` | 368 | 194 | The facts about nodes and declarations |
+| `program.chi` | 373 | 194 | The facts about nodes and declarations |
 | `runtime.chi` | 308 | 279 | The C that every program needs |
 | `symbols.chi` | 282 | 263 | Names as numbers |
 | `values.chi` | 254 | new | Names, places, literals and temporaries as C |
-| `order.chi` | 247 | new | What constants and structs need, cycles |
+| `order.chi` | 264 | new | What constants and structs need, cycles |
 | `subset.chi` | 233 | 294 | What is not taken in yet |
 | `compile_main.chi` | 171 | 152 | The exported functions |
 | `texts.chi` | 156 | new | Small pieces of C |
-| `state.chi` | 134 | new | What is known while one declaration is checked |
+| `state.chi` | 137 | new | What is known while one declaration is checked |
 | `borrows.chi` | 121 | new | Exclusive access in one statement |
 | `literals.chi` | 120 | new | Types of literals |
 | `pairs.chi`, `costs.chi`, `places.chi` | 158 | 41 | A table from two numbers to a row, frame costs, places |
-| Together | 7,466 | 3,982 | |
+| Together | 7,749 | 3,982 | |
 
 Runs of the compiler (`check`) on the new code, from the first whole module to the end: 34 are
 recorded, 18 were rejected. Six of these had only E3006: a module was checked alone, which has
@@ -60,7 +60,7 @@ More comparisons, all with the official compiler as the judge:
 | What | Number | Differences at the last run |
 | --- | --- | --- |
 | `test/compile.sh --sanitize` | 5,153 files | 0 |
-| `test/compile_edge.sh`: own programs, and long, deep and large ones | 134 | 0 |
+| `test/compile_edge.sh`: own programs, and long, deep and large ones | 146, of them 12 new after the review | 0 |
 | `test/compile_stack.sh`: real frames against costs | 1,264 functions in 771 programs, also built for x86-64 | None over the limit; the worst uses 0.25 of what is allowed |
 | Test files with random changes, not in this repository | 67,500, of them 16,000 with the last version | 0; 27 of the 16,000 report another error of the same declaration, which 13.3 allows |
 | Random programs with structs, arrays, constants, borrows and strings, not in this repository | 2,000 with the last version, 3,000 and 600 with sanitizers before | 0 |
@@ -163,7 +163,8 @@ In the tests:
 
 - With a doubtful global `a`, the official compiler gives no E4009 for `a / zeroed()` and `a / filled(1)`,
   but gives it for `zeroed() / a`, `a == zeroed()` and `wrapping_add(a, zeroed())`. This compiler gives it for
-  all, as 6.2 reads. It is the only known difference. It concerns wrong programs only, and has no official test.
+  all, as 6.2 reads. It concerns wrong programs only, and has no official test. Another known difference is in
+  "Independent checks and review".
 - `bad(mut x)` with an `x` that cannot change: no E5003 if `bad` is doubtful, but one if only the type of its
   parameter is. The text of 17.2 allows to find this out, but no test shows it.
 - 12.6 and 17.2 together: which E7001 are reported after the limit of 64 MiB is not said in 12.6. The
@@ -175,6 +176,12 @@ In the tests:
   change. The text is clear.
 - The rules for 8.2 are simple to build: a variable gets its first value as a whole, so its parts
   need no bits.
+
+- What has no type "because of an error" (13.3) is not said in full. In `f(f(bad))` with a doubtful `bad` the inner
+  call has no type, but the outer one has: `let a: i32 = f(f(bad))` is E4001 for a `f` that gives an `i64`. A field
+  of unknown type gives an unknown value, but `f(b.x)` still has the type of the result. And as the length of an
+  array, `[One{x: bad}]i32` is E4010: only the name of the struct counts there. Tests are proposed:
+  `unknown_arguments.chi`, `misplaced_literals.chi` and `lengths_wrong.chi` in `test/programs`.
 
 ## Hard to read
 
@@ -190,6 +197,83 @@ What the author, who had only the code of step 5 and its log, had to read twice:
 
 What helped: "Data" in the design, and the comments with the numbers of the rules. Nothing in the logic
 of step 5 had to be guessed.
+
+## Independent checks and review
+
+Two checks were made at the commit e7ef4e1 by others than the author, and one more by the author after them.
+
+**Random programs with many errors.** An independent checker made 4,290 programs with errors in several
+declarations. 30 of them had other errors than the official compiler reports. None of these was a right
+program, and the programs that ran did the same, also with sanitizers.
+
+**Review.** A reviewer proved two defects, both in programs that are wrong already:
+
+1. False E4001 after a doubtful name in a literal of an array or a struct: `let filled = 1`, then
+   `A{a: filled(1)}`.
+2. A missing E4001: a call lost the type of its result if the type of an argument was unknown.
+
+**GCC**, run by the coordinator: 618 programs do the same at `-O2`, and 617 with sanitizers. The one left,
+`stack_large_temporary_stop.chi`, has the right exit code and one more warning of the sanitizer. The
+largest frame uses 0.31 of what is allowed.
+
+The causes, each found by small programs:
+
+| Cause | Now | Test in `test/programs` |
+| --- | --- | --- |
+| "Has an error" and "type is not known" were one thing | Two facts of a node, `failed` and an unknown type | `unknown_arguments`, `misplaced_literals`, `doubtful_parts`, `doubtful_parts_more` |
+| Arrays of unknown length were compared as if the length were known | Neither equal nor different | `lengths_unknown` |
+| A distinct type with an unknown base, a constant with an unknown declared type | Unknown | `types_unknown` |
+| `copy` of something unknown, or of a struct with an unknown field | No report, and the type is unknown | `copies_unknown` |
+| Constants in a cycle | The written type can be used, one that is not written cannot (6.10) | `cycles_of_constants` |
+| A field that repeats a name took part in a cycle; the need for `copy` in a cycle depended on the order | It is no field; found after the walk | `cycles_of_structs`, `values_missing` |
+| A second operand was checked against a first one without type | It is checked alone | `second_operands_wrong` |
+| A struct as a length | Only its name counts | `lengths_wrong` |
+| A constant was evaluated though another one in it had an error | Not evaluated | `values_missing` |
+
+**Why the tests missed them.** The random changes of the author put one to three errors into programs that were
+right. So a value that follows from an error was hardly ever used by another declaration. The tests of doubtful
+names used them as operands and as arguments, but not in literals, and not every built-in name.
+
+**The advice of the reviewer** was one rule, "does this expression have an error", in place of exceptions for each
+kind of node. It is followed in part: `failed` is that rule, and it is found in one function, `has_failed`. The
+exceptions that are left in it are what the official compiler shows, such as a literal whose parts do not fit.
+
+**New comparisons**, with the last version unless something else is said:
+
+| What | Number | Differences |
+| --- | --- | --- |
+| The programs of the checker | The 30 that were different | 0 |
+| Random programs of many small declarations that use each other, most of them wrong | 12,000, of them about a tenth with errors of syntax only | 1 |
+| Each kind of doubtful name in 17 places and 10 uses | 2,880 programs | 0 |
+| One expression with a doubtful name in each place | 11,681 | 0 |
+| Test files with random changes, the old way | 6,000, and 300 with sanitizers | 0; 22 report another error of the same declaration |
+
+The random programs were run again after each repair, with new ones each time. The rounds before the last had 5
+in 1,500, 3 in 6,000, 0 in 8,000, 3 in 8,000 and 2 in 12,000.
+
+**Still different**, the one of the 12,000, reduced:
+
+```text
+let c0: S1
+let c1: [c2]b
+struct S1 {
+    x: [c1]i32
+}
+let c2: S1 = copy(copy(c2))
+```
+
+The official compiler reports E7002 at the inner `copy`, this one does not. `S1`, `c1` and `c2` are a cycle, and
+`b` is no type. It is not repaired: without the unknown `b` both report the same, and the rule behind it was not found.
+
+For the 1,612 official tests that are taken in, and for `big` below, the output is the same byte for byte as at e7ef4e1. The
+time for `big` is the same within the noise.
+
+**After the repairs**, at 54a69c7, the coordinator repeated the independent checks. The random checker made
+8,580 programs with four seeds, two of them those of the first run, and none was different. In 269 of them another
+error of the same declaration was reported, which 13.3 allows. GCC gave the same as before the repairs.
+
+The compiler was run 23 more times on its own code for these repairs, one of them with an error: E5009, a
+field of `facts` that was read in the statement that changes it.
 
 ## Speed and memory
 
@@ -245,7 +329,7 @@ with clang; `chidoli build` needs 40 s.
 
 ## What is not tested
 
-- Other machines and GCC: this step ran only with clang on an ARM Mac.
+- Other machines than an ARM Mac with clang and an x86-64 Linux machine with GCC.
 - Programs with a file of more than 2.4 MB.
 - Several errors in one declaration, where the order is free (13.3): such results are counted apart, as "the
   same declarations", and were read only in part.

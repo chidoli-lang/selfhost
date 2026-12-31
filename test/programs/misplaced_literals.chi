@@ -1,0 +1,59 @@
+// A literal in a literal whose parts do not fit its type. What is around it keeps its type, so that
+// the function that has it as a length is wrong too, and its call has no error of its own.
+struct One {
+    x: i32
+}
+
+struct Outer {
+    one: One
+}
+
+let array_in_array = [1, [2]]
+
+let array_in_struct = One{x: [1]}
+
+let struct_in_struct = Outer{one: One{}}
+
+let other_length = [[1], [1, 2]]
+
+let number_in_array = [1, true]
+
+let first = [One{}, One{x: 1}]
+
+fn a(v: [array_in_array]i32) {}
+
+fn b(v: [array_in_struct]i32) {}
+
+fn c(v: [struct_in_struct]i32) {}
+
+fn d(v: [other_length]i32) {}
+
+fn e(v: [number_in_array]i32) {}
+
+fn f(v: [first]i32) {}
+
+fn call_a() {
+    a()
+}
+
+fn call_b() {
+    b()
+}
+
+fn call_c() {
+    c()
+}
+
+fn call_d() {
+    d()
+}
+
+fn call_e() {
+    e()
+}
+
+fn call_f() {
+    f()
+}
+
+fn main() {}

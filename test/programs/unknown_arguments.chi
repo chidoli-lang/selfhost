@@ -1,0 +1,65 @@
+// A call keeps the type of its result if the type of an argument is only unknown. If the argument
+// has an error or a doubtful name itself, the call has no type.
+let bad
+
+struct Hole {
+    a: Nope
+}
+
+struct Around {
+    hole: Hole
+    empty: Empty
+    b: i64
+}
+
+struct Empty {}
+
+fn take(a: Hole) -> i64 {
+    return 1
+}
+
+fn look(a: ref Hole) -> i64 {
+    return 1
+}
+
+fn change(a: mut Empty) -> i64 {
+    return 1
+}
+
+fn pass(a: i64) -> i64 {
+    return a
+}
+
+fn literal() {
+    let v: i32 = take(Hole{a: 1})
+}
+
+fn nothing_known() {
+    let v: i32 = take(zeroed())
+}
+
+fn field(a: ref Around) {
+    let v: i32 = look(a.hole)
+}
+
+fn field_to_change(a: mut Around) {
+    let v: i32 = change(mut a.empty)
+}
+
+fn second_operand(a: mut Around) {
+    let v = select(true, 2 + change(mut a.empty), true)
+}
+
+fn doubtful() {
+    let v: i32 = pass(bad)
+}
+
+fn doubtful_inside() {
+    let v: i32 = pass(pass(bad))
+}
+
+fn copied(a: ref Around) {
+    let v: i32 = look(copy(a.hole))
+}
+
+fn main() {}

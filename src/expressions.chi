@@ -65,7 +65,10 @@ pub fn check_expression(
     var entering = true
     for {
         if entering {
+            let before = s.errors
             let child = enter(tokens, tree, names, mut facts, node, mut s)
+            let failed = s.errors > before and not is_misplaced(tree, names, facts, node, s)
+            facts.nodes.rows[node].failed = failed
             if child != parser.nothing {
                 node = child
                 continue
@@ -82,6 +85,21 @@ pub fn check_expression(
     }
 }
 
+// Whether an error of a literal of an array or a struct is that its parts do not fit its type.
+// What it is a part of keeps its type then: `[1, [2]]` is still an array.
+fn is_misplaced(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, node: i32, s: ref state.State) -> bool {
+    let fact = facts.nodes.rows[node]
+    if not fact.bad {
+        return false
+    }
+    let kind = tree.nodes.rows[node].kind
+    if kind == parser.node_struct_lit or kind == parser.node_value {
+        let expected = select(kind == parser.node_value, state.means_union, state.means_struct)
+        return state.meaning_of(tree, names, facts, fact.id, s) == expected
+    }
+    return kind == parser.node_array and fact.wanted != types.type_unknown
+}
+
 // A type that is only a default is for some expressions only, and is not passed down in
 // others (6.2): in `x << wrapping_add(1, 1)` the amount is an `i64`.
 fn expect(tree: ref parser.Tree, facts: mut program.Facts, node: i32, wish: Wish) {
@@ -91,6 +109,7 @@ fn expect(tree: ref parser.Tree, facts: mut program.Facts, node: i32, wish: Wish
     facts.nodes.rows[node].second = wish.second
     facts.nodes.rows[node].role = wish.role
     facts.nodes.rows[node].bad = false
+    facts.nodes.rows[node].failed = false
     facts.nodes.rows[node].place = false
 }
 
@@ -262,8 +281,15 @@ pub fn pair_type(
     if a.bad or b.bad or not types.is_known(a.kind) or not types.is_known(b.kind) {
         return types.type_unknown
     }
+    if b.wanted == types.type_unknown and a.wanted != types.type_unknown {
+        // See `follow`.
+        return types.type_unknown
+    }
     if types.differ(facts.types, a.kind, b.kind) {
         state.report(mut s, 4001, state.anchor(tokens, tree, second))
+        return types.type_unknown
+    }
+    if types.is_unsure(facts.types, a.kind) or types.is_unsure(facts.types, b.kind) {
         return types.type_unknown
     }
     return a.kind
@@ -685,16 +711,40 @@ fn follow_first_element(
     node: i32,
     s: mut state.State,
 ) {
-    var wish = want(facts.nodes.rows[node].kind, program.role_used)
-    if not use_part(tokens, tree, mut facts, node, tree.nodes.rows[parent].first, mut s) {
+    let kind = facts.nodes.rows[node].kind
+    var wish = want(kind, program.role_used)
+    // As a length an array of literals of structs is wrong in any case.
+    let decided = s.length and types.is_known(kind) and starts_with_struct(tree, node)
+    if types.is_known(kind) and not types.is_value(kind) {
+        state.report(mut s, 4020, tree.nodes.rows[parent].first)
+        facts.nodes.rows[parent].bad = true
+        facts.nodes.rows[parent].failed = true
+        wish = unknown_wish
+    } else if is_open(facts, kind) and not decided {
         facts.nodes.rows[parent].bad = true
         wish = unknown_wish
+    } else {
+        use_value(tokens, tree, mut facts, node, mut s)
     }
     expect_elements(tree, mut facts, tree.nodes.rows[node].next, wish)
 }
 
-// A value that was checked without an expected type becomes a part of an array, an `Option` or a
-// `Result`. Gives false for a type that cannot be in one, which is an error at this token.
+// Whether nobody knows if a type around this one is too large (5.6). A literal whose type is made from
+// such a part has no type.
+fn is_open(facts: ref program.Facts, part: types.Type) -> bool {
+    return types.size_of(facts.types, part) == i64(types.unknown)
+}
+
+fn starts_with_struct(tree: ref parser.Tree, node: i32) -> bool {
+    var at = program.inside(tree, node)
+    for tree.nodes.rows[at].kind == parser.node_array and tree.nodes.rows[at].child != parser.nothing {
+        at = program.inside(tree, tree.nodes.rows[at].child)
+    }
+    return tree.nodes.rows[at].kind == parser.node_struct_lit
+}
+
+// A value that was checked without an expected type becomes a part of an `Option` or a `Result`.
+// Gives false if there is no such type then. A type that cannot be in one is an error at this token.
 fn use_part(
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
@@ -709,7 +759,7 @@ fn use_part(
         return false
     }
     use_value(tokens, tree, mut facts, node, mut s)
-    return true
+    return not is_open(facts, kind)
 }
 
 // A value whose type is one that its place takes is used (9.3).
@@ -723,7 +773,7 @@ pub fn use_value(
     facts.nodes.rows[node].role = program.role_used
     let part = program.inside(tree, node)
     facts.nodes.rows[part].role = program.role_used
-    check_use(tokens, tree, facts, node, mut s)
+    check_use(tokens, tree, mut facts, node, mut s)
 }
 
 // The order of the operands.
@@ -778,8 +828,20 @@ fn follow(
     let right = tree.nodes.rows[left].next
     if node == first {
         let second = select(first == left, right, left)
-        let wanted = partner_type(facts, first, second, facts.nodes.rows[second].wanted)
-        facts.nodes.rows[second].wanted = wanted
+        let before = facts.nodes.rows[second].wanted
+        let kind = facts.nodes.rows[first].kind
+        facts.nodes.rows[second].wanted = partner_type(facts, first, second, before)
+        // What is on the right of `*` and `/` also depends on whether the left is a vector (22.4).
+        let operator = tokens.rows[whole.name].kind
+        let scales = whole.kind == parser.node_binary and (operator == lexer.kind_star or operator == lexer.kind_slash)
+        let required = facts.nodes.rows[second].required
+        let unsure = types.is_unsure(facts.types, before) or types.is_unsure(facts.types, kind)
+        if (required or scales) and not types.is_known(kind) or required and unsure {
+            // It would be compared with the first one if that has the expected type, and
+            // that is not known. So nothing is known about its type.
+            facts.nodes.rows[second].wanted = types.type_unknown
+            facts.nodes.rows[second].required = false
+        }
         return second
     }
     if node == left or node == right {
@@ -818,6 +880,7 @@ fn leave(
         let part = facts.nodes.rows[here.child]
         facts.nodes.rows[node].kind = part.kind
         facts.nodes.rows[node].bad = part.bad
+        facts.nodes.rows[node].failed = part.failed
         facts.nodes.rows[node].place = part.place
         let role = facts.nodes.rows[node].role
         // A call that is wrong itself, or whose function has an error, checks no argument (13.3).
@@ -827,12 +890,13 @@ fn leave(
         // The only name that is right and no place. Without a type it has an error, or has nothing to
         // do with the parameter.
         let is_none = id == symbols.name_none and state.meaning_of(tree, names, facts, id, s) == state.means_built_in
-        let wrong_none = is_none and types.is_known(part.kind)
+        let wrong_none = is_none and types.is_known(part.wanted) and not part.failed
         if changed and (wrong_none or not is_none and not places.can_change(tokens, tree, facts, here.child, false)) {
             state.report(mut s, 5003, state.anchor(tokens, tree, here.child))
         }
         return
     }
+    let before = s.errors
     var kind = types.type_unknown
     // Whether the operands have met the expected type for the whole (6.2).
     var passed = false
@@ -867,7 +931,6 @@ fn leave(
         if not facts.nodes.rows[node].bad {
             kind = facts.declarations.rows[facts.nodes.rows[node].symbol].kind
         }
-        facts.nodes.rows[node].bad = false
     } else if here.kind == parser.node_array {
         kind = array_type(tree, mut facts, node, mut s)
         passed = true
@@ -881,6 +944,16 @@ fn leave(
     if not facts.nodes.rows[node].literal and has_unknown_operand(tree, facts, node) {
         kind = types.type_unknown
     }
+    let failed = s.errors > before or has_failed(tree, names, facts, node, kind, s)
+    if here.kind == parser.node_struct_lit {
+        // Only its fields are not checked. As an operand it is as good as others.
+        facts.nodes.rows[node].bad = false
+    }
+    if failed {
+        facts.nodes.rows[node].failed = true
+        // A literal expression keeps its type.
+        kind = select(facts.nodes.rows[node].literal, kind, types.type_unknown)
+    }
     // A type that is not the required one is E4001 at one place only (6.2):
     // - `passed`: the operands had to have it too, so one of them has the error already;
     // - `second`: this is compared with the first operand of its pair, by `pair_type`;
@@ -892,12 +965,89 @@ fn leave(
             state.report(mut s, 4001, state.anchor(tokens, tree, node))
             kind = select(fact.literal, kind, types.type_unknown)
             facts.nodes.rows[node].bad = fact.literal
+            facts.nodes.rows[node].failed = true
         }
     }
     facts.nodes.rows[node].kind = kind
     if not fact.second {
-        check_use(tokens, tree, facts, node, mut s)
+        check_use(tokens, tree, mut facts, node, mut s)
     }
+    if fact.required and (types.is_unsure(facts.types, fact.wanted) or types.is_unsure(facts.types, kind)) {
+        // Whether it has the required type is not known, so its own is not known either: `-zeroed()` as an
+        // array of unknown length is no E4002.
+        facts.nodes.rows[node].kind = types.type_unknown
+    }
+}
+
+// Whether an expression whose type was found without an error of its own has none because of
+// what is in it. `kind` is what was found.
+fn has_failed(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: ref program.Facts,
+    node: i32,
+    kind: types.Type,
+    s: ref state.State,
+) -> bool {
+    let here = tree.nodes.rows[node]
+    let fact = facts.nodes.rows[node]
+    if fact.failed or fact.literal {
+        return fact.failed or fact.bad
+    }
+    if here.kind == parser.node_name {
+        return kind == types.type_unknown and fact.symbol == parser.nothing
+    }
+    if here.kind == parser.node_member and fact.symbol != parser.nothing {
+        // Only the type of the field is not known.
+        return false
+    }
+    // A name in doubt has an error where it stands (17.2), also that of a built-in. Only a struct
+    // literal is then of a type that is just unknown.
+    if here.kind == parser.node_call and state.meaning_of(tree, names, facts, fact.id, s) == state.means_doubtful {
+        return true
+    }
+    if here.kind == parser.node_call and fact.id == symbols.name_copy and has_type(facts, here.child) {
+        // Without an error, it is only not known whether the operand can be copied.
+        return facts.nodes.rows[here.child].failed
+    }
+    if is_misplaced(tree, names, facts, node, s) or here.kind == parser.node_struct_lit and s.length {
+        // The type of a struct literal in a length is that of its name, as the official compiler
+        // has it, whatever is wrong with its fields.
+        return false
+    }
+    let whole = here.kind == parser.node_struct_lit or here.kind == parser.node_value or here.kind == parser.node_array
+    if whole or here.kind == parser.node_call and is_like_literal(fact.id) {
+        // `None` and the other cases have failed too if their expected type is unknown. The official compiler shows
+        // it; `filled` and an array have not.
+        let is_case = here.kind == parser.node_call and fact.id != symbols.name_filled
+        return is_case and fact.wanted == types.type_unknown or has_failed_part(tree, facts, here.child)
+    }
+    if here.kind == parser.node_call and fact.id == symbols.name_zeroed {
+        return false
+    }
+    if here.kind == parser.node_call and fact.symbol != parser.nothing {
+        if program.sort_of(tree, facts, fact.symbol) == parser.node_fn {
+            return false
+        }
+    }
+    return kind == types.type_unknown
+}
+
+// Whether a call of this name is typed as a literal with this part is: by its expected type, whatever
+// is not known about the part. `ok_or` is none: it needs the type of its first argument.
+fn is_like_literal(id: i32) -> bool {
+    return id == symbols.name_filled or id >= symbols.name_some and id <= symbols.name_err
+}
+
+fn has_failed_part(tree: ref parser.Tree, facts: ref program.Facts, first: i32) -> bool {
+    var part = first
+    for part != parser.nothing {
+        if facts.nodes.rows[part].failed {
+            return true
+        }
+        part = tree.nodes.rows[part].next
+    }
+    return false
 }
 
 // Whether the type of an operand is unknown. Then that of the whole is unknown too (13.3), also
@@ -912,8 +1062,13 @@ fn has_unknown_operand(tree: ref parser.Tree, facts: ref program.Facts, node: i3
     var child = here.child
     if here.kind == parser.node_call {
         let id = facts.nodes.rows[node].id
-        if id == symbols.name_filled {
+        if is_like_literal(id) {
             return false
+        }
+        let symbol = facts.nodes.rows[node].symbol
+        if symbol != parser.nothing and program.sort_of(tree, facts, symbol) == parser.node_fn {
+            // The result has its type, whatever that of an argument is.
+            return has_failed_part(tree, facts, child)
         }
         if id == symbols.name_select and child != parser.nothing {
             child = tree.nodes.rows[child].next
@@ -933,7 +1088,7 @@ fn has_unknown_operand(tree: ref parser.Tree, facts: ref program.Facts, node: i3
 fn check_use(
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
-    facts: ref program.Facts,
+    facts: mut program.Facts,
     node: i32,
     s: mut state.State,
 ) {
@@ -941,15 +1096,20 @@ fn check_use(
     if fact.role != program.role_used or not fact.place or fact.wanted == types.type_unknown {
         return
     }
-    // With an unknown length in one of the types, nobody knows whether this value is right here.
-    let kind = select(types.is_known(fact.kind), fact.kind, types.type_none)
-    if types.is_known(fact.wanted) and (facts.types.rows[i32(fact.wanted)].vague or facts.types.rows[i32(kind)].vague) {
+    let compared = fact.required and types.is_known(fact.wanted) and types.is_known(fact.kind)
+    if compared and (types.is_unsure(facts.types, fact.wanted) or types.is_unsure(facts.types, fact.kind)) {
+        // Whether it fits its position is not known.
         return
     }
+    let before = s.errors
     if fact.kind == types.type_str {
         state.report(mut s, 6003, state.anchor(tokens, tree, node))
     } else if types.is_known(fact.kind) and facts.types.rows[i32(fact.kind)].copied == types.copied_yes {
         state.report(mut s, 6001, state.anchor(tokens, tree, node))
+    }
+    if s.errors > before {
+        // It keeps its type, but what it is a part of has none.
+        facts.nodes.rows[node].failed = true
     }
 }
 
@@ -1225,7 +1385,8 @@ fn call_type(
     if fact.symbol != parser.nothing {
         let kind = facts.declarations.rows[fact.symbol].kind
         let distinct_type = program.sort_of(tree, facts, fact.symbol) == parser.node_distinct
-        if distinct_type and not has_type(facts, here.child) {
+        let whole = types.is_known(types.base_of(facts.types, kind))
+        if distinct_type and not (whole and has_type(facts, here.child)) {
             return types.type_unknown
         }
         let lost = kind == types.type_none and not is_statement(tree, here)
@@ -1255,13 +1416,13 @@ fn call_type(
         return types.type_unknown
     }
     if fact.id >= symbols.name_checked_add {
-        let kind = built_in_type(tokens, tree, facts, node, mut s)
+        let kind = built_in_type(tokens, tree, mut facts, node, mut s)
         return with_brackets(mut facts, kind, types.type_none, here.name, mut s)
     }
     if fact.id >= symbols.name_some {
         return case_type(tokens, tree, mut facts, node, mut s)
     }
-    return built_in_type(tokens, tree, facts, node, mut s)
+    return built_in_type(tokens, tree, mut facts, node, mut s)
 }
 
 // The type of a call of `Some`, `Ok`, `Err` or `ok_or`.
@@ -1297,6 +1458,9 @@ fn case_type(
     if not use_part(tokens, tree, mut facts, last, here.name, mut s) {
         return types.type_unknown
     }
+    if is_open(facts, element) {
+        return types.type_unknown
+    }
     return with_brackets(mut facts, element, failure, here.name, mut s)
 }
 
@@ -1329,7 +1493,8 @@ fn copy_type(
     let here = tree.nodes.rows[node]
     let part = facts.nodes.rows[here.child]
     let inner = program.inside(tree, here.child)
-    if s.constant and s.errors == 0 and tree.nodes.rows[inner].kind != parser.node_name {
+    let right = types.is_known(part.kind) and not part.failed and s.errors == 0
+    if s.constant and right and tree.nodes.rows[inner].kind != parser.node_name {
         state.report(mut s, 7002, state.anchor(tokens, tree, here.child))
         return types.type_unknown
     }
@@ -1344,14 +1509,16 @@ fn copy_type(
         state.report(mut s, 6002, here.name)
         return types.type_unknown
     }
-    return part.kind
+    // With a field of unknown type it is not known whether `copy` is right.
+    let known = facts.types.rows[i32(part.kind)].copied != types.copied_unknown
+    return select(known, part.kind, types.type_unknown)
 }
 
 // The type of a call of one of the functions of numbers, a conversion or `select`.
 fn built_in_type(
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
-    facts: ref program.Facts,
+    facts: mut program.Facts,
     node: i32,
     s: mut state.State,
 ) -> types.Type {
@@ -1381,8 +1548,11 @@ fn built_in_type(
         let before = s.errors
         kind = pair_type(tokens, tree, facts, first, second, mut s)
         if id == symbols.name_select {
-            if s.errors == before {
-                check_use(tokens, tree, facts, second, mut s)
+            // Whether it fits its position is not known if it could not be compared with the first
+            // operand (13.3). One without a type asks for nothing.
+            let asked = types.is_known(facts.nodes.rows[first].kind)
+            if s.errors == before and (types.is_known(kind) or not asked) {
+                check_use(tokens, tree, mut facts, second, mut s)
             }
             let either = facts.nodes.rows[left].place or facts.nodes.rows[right].place
             if kind == types.type_str and not either {

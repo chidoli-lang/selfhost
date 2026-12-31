@@ -1,0 +1,62 @@
+// More of `required_unknown.chi`: at most 20 errors are reported for a file.
+let length = missing
+
+fn t19(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = wrapping_neg(zeroed())
+}
+
+fn t20(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = wrapping_neg(zeroed())
+}
+
+fn t21(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = wrapping_neg(zeroed())
+}
+
+fn t22(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = -None
+}
+
+fn t23(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = -None
+}
+
+fn t24(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = -None
+}
+
+fn t25(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = -Some(zeroed())
+}
+
+fn t26(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = -Some(zeroed())
+}
+
+fn t27(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = -Some(zeroed())
+}
+
+fn t28(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = filled(-open)
+}
+
+fn t29(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = filled(-open)
+}
+
+fn t30(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = filled(-open)
+}
+
+fn change(a: mut Option[[length]i32]) {}
+
+fn none() {
+    change(mut None)
+}
+
+fn alone(open: [length]i32) {
+    let x = -open
+}
+
+fn main() {}

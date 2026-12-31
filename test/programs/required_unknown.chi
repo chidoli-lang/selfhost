@@ -1,0 +1,77 @@
+// Whether a value has the type that is asked for is not known if a length is not known. Then the value has
+// no type, and what is around it reports nothing (13.3): `-zeroed()` as an array of unknown length.
+let length = missing
+
+fn t1(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = -zeroed()
+}
+
+fn t2(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = -zeroed()
+}
+
+fn t3(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = -zeroed()
+}
+
+fn t4(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = -[]
+}
+
+fn t5(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = -[]
+}
+
+fn t6(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = -[]
+}
+
+fn t7(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = -open
+}
+
+fn t8(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = -open
+}
+
+fn t9(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = -open
+}
+
+fn t10(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = -flags
+}
+
+fn t11(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = -flags
+}
+
+fn t12(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = -flags
+}
+
+fn t13(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = (zeroed() << 1)
+}
+
+fn t14(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = (zeroed() << 1)
+}
+
+fn t15(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = (zeroed() << 1)
+}
+
+fn t16(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [length]i32 = -filled(1)
+}
+
+fn t17(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: Option[[length]i32] = -filled(1)
+}
+
+fn t18(b: i32, open: [length]i32, flags: [length]bool, h: Option[[length]i32]) {
+    let y: [2]i32 = -filled(1)
+}
+
+fn main() {}

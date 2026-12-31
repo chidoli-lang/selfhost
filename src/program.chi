@@ -81,6 +81,10 @@ pub struct Fact {
     //   its parts are not checked against anything;
     // - the declaration of a constant: it has an error, or is in a cycle.
     bad: bool
+    // An error in this expression itself, or a doubtful name (17.2), leaves it without a type.
+    // The type of one that is only unknown, such as a local without a type, does not take away
+    // the type of the literal or the call that it is a part of.
+    failed: bool
     role: Role
     // 9.2.
     place: bool
@@ -162,6 +166,7 @@ pub fn begin(
             float: false,
             plain: is_plain(tokens, tree, facts, node),
             bad: false,
+            failed: false,
             role: role_operand,
             place: false,
             constant: false,

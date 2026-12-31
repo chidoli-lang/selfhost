@@ -1,0 +1,18 @@
+// `distinct Option[T]` is E4020. If `Option` itself is doubtful, only the errors in the brackets are left.
+struct Option {
+    a: i32
+}
+
+type OfString = distinct Option[str]
+
+type OfNumber = distinct Option[i32]
+
+type OfMissing = distinct Option[Missing]
+
+type OfLength = distinct Option[[missing]i32]
+
+type OfOption = distinct Result[Option[i32], i32]
+
+type OfText = distinct str
+
+fn main() {}

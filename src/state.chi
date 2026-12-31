@@ -18,6 +18,8 @@ pub struct State {
     constant: bool
     // Whether the expression is the call of a `defer` (7.12).
     deferred: bool
+    // Whether it is the length of an array type.
+    length: bool
     // The number of errors found.
     errors: i32
     fault: program.Fault
@@ -30,6 +32,7 @@ pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
         doubt: doubt,
         constant: false,
         deferred: false,
+        length: false,
         errors: 0,
         fault: facts.declarations.rows[declaration].fault,
     }

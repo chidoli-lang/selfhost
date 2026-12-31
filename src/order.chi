@@ -16,6 +16,8 @@ pub struct Mark {
     low: i32
     // The node that is looked at next.
     next: i32
+    // Of a struct or a union, the field or case that this node is in, or `nothing`.
+    field: i32
     // The declaration that needed this one first.
     from: i32
     // The one that was opened before it, or `nothing`.
@@ -32,7 +34,7 @@ pub struct Order {
 }
 
 pub fn pool_bytes(length: i64) -> i64 {
-    return program.declaration_capacity(length) * (24 + 12 + 4 + 12) + 32
+    return program.declaration_capacity(length) * (28 + 12 + 4 + 12) + 32
 }
 
 // Fills `order`, finds the cycles, and which constants an array length outside of a body
@@ -43,6 +45,7 @@ pub fn find(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.
             number: 0,
             low: 0,
             next: 0,
+            field: parser.nothing,
             from: parser.nothing,
             under: parser.nothing,
             open: false,
@@ -89,7 +92,7 @@ fn walk(
 ) {
     var top = parser.nothing
     var at = start
-    open(facts, mut order, at, parser.nothing, mut top, mut count)
+    open(tree, facts, mut order, at, parser.nothing, mut top, mut count)
     for {
         let needed = next_needed(tree, names, facts, mut order, at, types_only)
         if needed != parser.nothing {
@@ -98,7 +101,7 @@ fn walk(
             }
             let mark = order.marks.rows[needed]
             if mark.number == 0 {
-                open(facts, mut order, needed, at, mut top, mut count)
+                open(tree, facts, mut order, needed, at, mut top, mut count)
                 at = needed
             } else if mark.open {
                 lower(mut order, at, mark.number)
@@ -117,12 +120,14 @@ fn walk(
     }
 }
 
-fn open(facts: ref program.Facts, order: mut Order, row: i32, from: i32, top: mut i32, count: mut i32) {
+fn open(tree: ref parser.Tree, facts: ref program.Facts, order: mut Order, row: i32, from: i32, top: mut i32, count: mut i32) {
     count += 1
+    let whole = program.has_parts(program.sort_of(tree, facts, row))
     order.marks.rows[row] = Mark{
         number: count,
         low: count,
         next: facts.declarations.rows[row].first,
+        field: select(whole, tree.nodes.rows[facts.declarations.rows[row].node].child, parser.nothing),
         from: from,
         under: top,
         open: true,
@@ -187,16 +192,35 @@ fn next_needed(
     let end = facts.declarations.rows[row].node
     for order.marks.rows[row].next < end {
         let node = order.marks.rows[row].next
+        let field = order.marks.rows[row].field
+        if field != parser.nothing {
+            if node > field {
+                order.marks.rows[row].field = tree.nodes.rows[field].next
+                continue
+            }
+            if facts.nodes.rows[field].symbol == parser.nothing {
+                // It repeats a name, so it is no field or case, and the type does not need it.
+                order.marks.rows[row].next = field + 1
+                continue
+            }
+        }
         order.marks.rows[row].next += 1
         let kind = tree.nodes.rows[node].kind
         let is_value = kind == parser.node_name and not types_only
-        let is_literal = kind == parser.node_struct_lit or kind == parser.node_value
-        let is_type = kind == parser.node_type or is_literal and is_const
-        if is_value or is_type {
+        // A name in a literal only means what it can be there: `S.A(1)` does not use the struct `S`.
+        let makes_struct = is_const and kind == parser.node_struct_lit
+        let makes_union = is_const and kind == parser.node_value
+        if is_value or kind == parser.node_type or makes_struct or makes_union {
             let needed = names.list.rows[facts.nodes.rows[node].id].declaration
             if needed != parser.nothing {
                 let sort = program.sort_of(tree, facts, needed)
-                if is_type and program.has_parts(sort) or is_value and sort == parser.node_const {
+                var uses = is_value and sort == parser.node_const
+                if kind == parser.node_type {
+                    uses = program.has_parts(sort)
+                } else if makes_struct or makes_union {
+                    uses = sort == select(makes_union, parser.node_union, parser.node_struct)
+                }
+                if uses {
                     return needed
                 }
             }

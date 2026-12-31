@@ -1,0 +1,162 @@
+// A name in doubt (17.2) as a part of a literal or as an argument: what is around it has no type then,
+// so nothing more is wrong here than the names themselves.
+
+let copy = 1
+
+let filled = 1
+
+let zeroed = 1
+
+let select = 1
+
+let wrapping_add = 1
+
+let wrapping_neg = 1
+
+let wrapping_shl = 1
+
+let print = 1
+
+let assert = 1
+
+struct Pair {
+    both: [2]i64
+}
+
+fn take(a: i64) -> i64 {
+    return a
+}
+
+let copy_field = Pair{both: copy(1)}
+
+let copy_from_field: i64 = copy_field
+
+let copy_element = [copy(1), 1]
+
+let copy_from_element: bool = copy_element
+
+let filled_field = Pair{both: filled(1)}
+
+let filled_from_field: i64 = filled_field
+
+let filled_element = [filled(1), 1]
+
+let filled_from_element: bool = filled_element
+
+let zeroed_field = Pair{both: zeroed()}
+
+let zeroed_from_field: i64 = zeroed_field
+
+let zeroed_element = [zeroed(), 1]
+
+let zeroed_from_element: bool = zeroed_element
+
+fn copy_field_used() {
+    let a: bool = Pair{both: copy(1)}
+}
+
+fn copy_element_used() {
+    let a: bool = [copy(1), 1]
+}
+
+fn copy_argument() {
+    let a: bool = take(copy(1))
+}
+
+fn filled_field_used() {
+    let a: bool = Pair{both: filled(1)}
+}
+
+fn filled_element_used() {
+    let a: bool = [filled(1), 1]
+}
+
+fn filled_argument() {
+    let a: bool = take(filled(1))
+}
+
+fn zeroed_field_used() {
+    let a: bool = Pair{both: zeroed()}
+}
+
+fn zeroed_element_used() {
+    let a: bool = [zeroed(), 1]
+}
+
+fn zeroed_argument() {
+    let a: bool = take(zeroed())
+}
+
+fn select_field_used() {
+    let a: bool = Pair{both: select(true, 1, 2)}
+}
+
+fn select_element_used() {
+    let a: bool = [select(true, 1, 2), 1]
+}
+
+fn select_argument() {
+    let a: bool = take(select(true, 1, 2))
+}
+
+fn wrapping_add_field_used() {
+    let a: bool = Pair{both: wrapping_add(1, 2)}
+}
+
+fn wrapping_add_element_used() {
+    let a: bool = [wrapping_add(1, 2), 1]
+}
+
+fn wrapping_add_argument() {
+    let a: bool = take(wrapping_add(1, 2))
+}
+
+fn wrapping_neg_field_used() {
+    let a: bool = Pair{both: wrapping_neg(1)}
+}
+
+fn wrapping_neg_element_used() {
+    let a: bool = [wrapping_neg(1), 1]
+}
+
+fn wrapping_neg_argument() {
+    let a: bool = take(wrapping_neg(1))
+}
+
+fn wrapping_shl_field_used() {
+    let a: bool = Pair{both: wrapping_shl(1, 2)}
+}
+
+fn wrapping_shl_element_used() {
+    let a: bool = [wrapping_shl(1, 2), 1]
+}
+
+fn wrapping_shl_argument() {
+    let a: bool = take(wrapping_shl(1, 2))
+}
+
+fn print_field_used() {
+    let a: bool = Pair{both: print(1)}
+}
+
+fn print_element_used() {
+    let a: bool = [print(1), 1]
+}
+
+fn print_argument() {
+    let a: bool = take(print(1))
+}
+
+fn assert_field_used() {
+    let a: bool = Pair{both: assert(true)}
+}
+
+fn assert_element_used() {
+    let a: bool = [assert(true), 1]
+}
+
+fn assert_argument() {
+    let a: bool = take(assert(true))
+}
+
+fn main() {}
