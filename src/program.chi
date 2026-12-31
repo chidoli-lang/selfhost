@@ -42,6 +42,9 @@ pub let role_ref: Role = 6
 // An argument without the `mut` that its parameter needs.
 pub let role_unmarked: Role = 7
 
+// See `Fact.symbol`. No row has this number, and `nothing` is another one.
+pub let symbol_rows: i32 = -2
+
 // About a node of the tree, in the same row.
 pub struct Fact {
     // The value of a number or a `bool` in a constant expression. A negative number has the bits
@@ -59,7 +62,8 @@ pub struct Fact {
     //   built-in;
     // - a pattern: the number of the name of its union, or `nothing` without one;
     // - a field access, the field in a struct or in a struct literal, the case in a union: a row of
-    //   the fields, or `nothing` for a length and for a field or a case that repeats a name;
+    //   the fields, or `nothing` for a length and for a field or a case that repeats a name, or
+    //   `symbol_rows` for the rows of a pool;
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
     symbol: i32
@@ -82,7 +86,8 @@ pub struct Fact {
     // - a part of a literal expression: it has an error, but keeps its type (13.3);
     // - a call, a struct or an array literal, before its type is known: its shape is wrong, so
     //   its parts are not checked against anything;
-    // - the declaration of a constant: it has an error, or is in a cycle.
+    // - the declaration of a constant: it has an error, or is in a cycle;
+    // - a type: it is in the brackets of a `Pool` or a `Handle` (order.chi).
     bad: bool
     // An error in this expression itself, or a doubtful name (17.2), leaves it without a type.
     // The type of one that is only unknown, such as a local without a type, does not take away
@@ -275,6 +280,32 @@ pub fn is_type(kind: parser.NodeKind) -> bool {
     return kind >= parser.node_type and kind <= parser.node_soa_type
 }
 
+// The types in the type `top`, each one before those in it: the one after `node`, or `nothing`. Their rows have no
+// such order: the parser makes an array before its elements, and a type with brackets after them.
+pub fn next_type(tree: ref parser.Tree, node: i32, top: i32) -> i32 {
+    var at = tree.nodes.rows[node].child
+    if at != parser.nothing and tree.nodes.rows[node].kind == parser.node_array_type {
+        // Its first child is the length.
+        at = tree.nodes.rows[at].next
+    }
+    if at != parser.nothing {
+        return at
+    }
+    at = node
+    for at != top {
+        if tree.nodes.rows[at].next != parser.nothing {
+            return tree.nodes.rows[at].next
+        }
+        at = tree.nodes.rows[at].parent
+    }
+    return parser.nothing
+}
+
+// Whether this is the name of a type that has the type of its elements in brackets, but no element.
+pub fn is_of_pool(id: i32) -> bool {
+    return id == symbols.name_pool or id == symbols.name_handle
+}
+
 // The value of a `let` or `var`, or `nothing`.
 pub fn initializer(tree: ref parser.Tree, declaration: i32) -> i32 {
     let child = tree.nodes.rows[declaration].child
@@ -369,6 +400,12 @@ pub fn is_step(kind: parser.NodeKind) -> bool {
     return kind == parser.node_member or kind == parser.node_index
 }
 
+// The value or the place that an argument passes: `mut` stands before it.
+pub fn passed(tree: ref parser.Tree, argument: i32) -> i32 {
+    let marked = tree.nodes.rows[argument].kind == parser.node_mut
+    return select(marked, tree.nodes.rows[argument].child, argument)
+}
+
 // The node inside of all parentheses.
 pub fn inside(tree: ref parser.Tree, expression: i32) -> i32 {
     var node = expression
@@ -408,7 +445,7 @@ pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
     return parser.nothing
 }
 
-// Whether a step is the length of an array or a string. Only for a right program.
+// Whether a step is the length of an array, a string and so on. Only for a right program.
 pub fn is_length(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
     return tree.nodes.rows[node].kind == parser.node_member and facts.nodes.rows[node].symbol == parser.nothing
 }

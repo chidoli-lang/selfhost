@@ -2,9 +2,11 @@
 struct E {
     z: [0]i32
 }
+
 fn f(e: ref E, n: i64) -> i32 {
     return e.z[n]
 }
+
 fn main() {
     print(f(zeroed(), 0))
 }

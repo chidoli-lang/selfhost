@@ -56,6 +56,8 @@ fn check_block(
             check_for(source, tokens, tree, mut names, mut facts, node, mut s)
         } else if kind == parser.node_return {
             check_return(source, tokens, tree, names, mut facts, node, mut s)
+        } else if kind == parser.node_arena {
+            check_arena(source, tokens, tree, mut names, mut facts, node, mut s)
         } else if kind == parser.node_match {
             check_match(source, tokens, tree, mut names, mut facts, node, mut s)
         } else if kind == parser.node_defer {
@@ -108,9 +110,9 @@ fn check_let(
     let value = program.initializer(tree, node)
     var kind = types.type_none
     if child != value {
-        // A string has no value that could be there before the first one (7.1).
-        kind = declarations.check_type(source, tokens, tree, names, mut facts, child, true, mut s)
-        if kind == types.type_str and value == parser.nothing {
+        // A view or a pool has no value that could be there before the first one (7.1).
+        kind = declarations.check_type(source, tokens, tree, names, mut facts, child, declarations.at_local, mut s)
+        if types.is_no_value(facts.types, kind) and value == parser.nothing {
             state.report(mut s, 4022, tree.nodes.rows[node].name)
         }
     }
@@ -142,7 +144,7 @@ fn check_assign(
     let value = tree.nodes.rows[target].next
     let changed = expressions.no_type(program.role_target)
     expressions.check_expression(source, tokens, tree, names, mut facts, target, changed, mut s)
-    if not places.can_change(tokens, tree, facts, target, sign == lexer.kind_assign) {
+    if not places.can_change(tokens, tree, facts, target, sign) {
         state.report(mut s, 5003, tree.nodes.rows[target].first)
     }
     let kind = facts.nodes.rows[target].kind
@@ -163,7 +165,7 @@ fn check_assign(
     if not types.is_known(kind) or not expressions.has_type(facts, value) {
         return
     }
-    if not literals.takes(operator_of(sign), types.base_of(facts.types, kind)) {
+    if not literals.takes(facts.types, operator_of(sign), types.base_of(facts.types, kind)) {
         state.report(mut s, 4002, operator)
     }
 }
@@ -198,6 +200,24 @@ fn check_if(
         check_block(source, tokens, tree, mut names, mut facts, body, mut s)
         part = tree.nodes.rows[body].next
     }
+}
+
+// 7.9. The arena is not visible in its own capacity.
+fn check_arena(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: mut program.Facts,
+    node: i32,
+    s: mut state.State,
+) {
+    let capacity = tree.nodes.rows[node].child
+    check_expression(source, tokens, tree, names, mut facts, capacity, types.type_i64, mut s)
+    facts.nodes.rows[node].kind = types.type_arena
+    state.bind(tree, mut names, facts, node, mut s)
+    check_block(source, tokens, tree, mut names, mut facts, tree.nodes.rows[capacity].next, mut s)
+    state.unbind(mut names, facts, node)
 }
 
 fn check_match(

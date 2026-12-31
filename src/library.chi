@@ -1,0 +1,47 @@
+// The predeclared functions: how many arguments each one has, and which of them change the first one
+// (10). The checks, the costs and the C all ask here.
+
+import symbols
+
+// Those that make something in an arena, the first argument, with a type that the place of the call
+// asks for (10.2).
+pub fn allocates(id: i32) -> bool {
+    let first = id == symbols.name_alloc_zeroed or id == symbols.name_alloc_filled
+    return first or id == symbols.name_alloc_list or id == symbols.name_alloc_pool
+}
+
+// Those of a list: they give nothing.
+pub fn is_of_list(id: i32) -> bool {
+    return id == symbols.name_append or id == symbols.name_clear
+}
+
+pub fn is_of_pool(id: i32) -> bool {
+    return id >= symbols.name_insert and id <= symbols.name_handle_at
+}
+
+// Whether an argument can have a mode. All others take only values.
+pub fn has_modes(id: i32) -> bool {
+    return id >= symbols.name_alloc_zeroed and id < symbols.name_known_end
+}
+
+pub fn argument_count(id: i32) -> i32 {
+    if id == symbols.name_zeroed {
+        return 0
+    }
+    if id == symbols.name_select or id == symbols.name_alloc_filled or id == symbols.name_set {
+        return 3
+    }
+    if id == symbols.name_clear or id == symbols.name_is_utf8 {
+        return 1
+    }
+    if id >= symbols.name_wrapping_shl and id < symbols.name_pairs_end or id >= symbols.name_ok_or {
+        return 2
+    }
+    return 1
+}
+
+// Whether this function changes its first argument, which then has a `mut`. No other one has.
+pub fn changes_first(id: i32) -> bool {
+    let only_reads = id == symbols.name_get or id == symbols.name_handle_at or id == symbols.name_is_utf8
+    return has_modes(id) and not only_reads
+}

@@ -1,6 +1,9 @@
 // `second` has an error only because of `first`, which is declared twice. It is doubtful all the
 // same, so the use of it as a type has no error of its own (17.2).
 fn first(a: second) {}
+
 fn first() {}
+
 fn second(a: first) {}
+
 fn main() {}

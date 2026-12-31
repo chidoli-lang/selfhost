@@ -1,5 +1,5 @@
-// Initialization and flow: the errors of phase 6 (8.1, 8.2, 8.4 to 8.6, 7.7). Those of 8.7 and
-// 11.5 are of this phase too, so they are asked for here.
+// Initialization and flow: the errors of phase 6 (8.1, 8.2, 8.4 to 8.6, 7.7). Those of 8.7, 8.8
+// and 11.5 are of this phase too, so they are asked for here.
 //
 // Conditions are not evaluated, so the paths follow from the statements alone. A
 // variable declared without a value is followed: the others always have one. For each
@@ -18,8 +18,6 @@ import types
 let sets_for_each = 2
 
 struct Flow {
-    // Of the source.
-    length: i64
     // How many variables are followed.
     count: i32
     // How many loops are around this point.
@@ -29,6 +27,11 @@ struct Flow {
     // Of the innermost loop: its place in the sets, and whether a `break` is reached.
     loop_depth: i64
     left: bool
+    // The number of pools whose rows a loop holds here (8.8).
+    held: i32
+    // The literal of a struct with pools that is the whole value of the `let` or `var` that is
+    // looked at, or `nothing`.
+    literal: i32
     fault: program.Fault
 }
 
@@ -97,7 +100,6 @@ pub fn check_flow(
     facts: mut program.Facts,
     sets: mut Sets,
     paths: mut borrows.Paths,
-    length: i64,
     faults: mut Pool[program.Fault],
 ) {
     let count = facts.declarations.rows.len
@@ -107,12 +109,13 @@ pub fn check_flow(
             continue
         }
         var s = Flow{
-            length: length,
             count: 0,
             loops: 0,
             reached: true,
             loop_depth: 0,
             left: false,
+            held: 0,
+            literal: parser.nothing,
             fault: program.no_fault,
         }
         if function.cost > costs.budget {
@@ -228,6 +231,10 @@ fn follow_block(
             follow_if(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_for {
             follow_for(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
+        } else if here.kind == parser.node_arena {
+            // Every way that comes to it goes through its body once, so it needs no sets of its own.
+            read(tree, facts, program.first_part(tree, here.child), here.child, sets, mut paths, mut s)
+            follow_block(tokens, tree, facts, tree.nodes.rows[here.child].next, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_match {
             follow_match(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_return {
@@ -282,9 +289,15 @@ fn read(
         }
     }
     if has_mut {
-        let wrong = borrows.find_wrong(tree, facts, first, last + 1, s.length, mut paths)
+        let wrong = borrows.find_wrong(tree, facts, first, last + 1, s.literal, mut paths)
         if wrong != parser.nothing {
             report(mut s.fault, 5009, tree.nodes.rows[wrong].first)
+        }
+        if s.held > 0 {
+            let changed = borrows.find_held(tree, facts, first, last + 1, paths)
+            if changed != parser.nothing {
+                report(mut s.fault, 5011, tree.nodes.rows[changed].first)
+            }
         }
     }
 }
@@ -330,7 +343,10 @@ fn follow_let(
 ) {
     let value = program.initializer(tree, node)
     if value != parser.nothing {
+        let whole = program.inside(tree, value)
+        s.literal = select(tree.nodes.rows[whole].kind == parser.node_struct_lit, whole, parser.nothing)
         read(tree, facts, program.first_part(tree, value), value, sets, mut paths, mut s)
+        s.literal = parser.nothing
         return
     }
     // In a loop, it starts again without a value each time.
@@ -481,6 +497,8 @@ fn follow_for(
     copy_sets(mut sets, s, 0, place_before(depth))
     var body = tree.nodes.rows[node].child
     var endless = true
+    // The end of a range.
+    var end = parser.nothing
     if tree.nodes.rows[body].kind != parser.node_block {
         // A condition, or both ends of a range.
         endless = false
@@ -489,6 +507,7 @@ fn follow_for(
         if tree.nodes.rows[node].name != parser.nothing {
             last = body
             body = tree.nodes.rows[last].next
+            end = last
         }
         let first = program.first_part(tree, tree.nodes.rows[node].child)
         read(tree, facts, first, last, sets, mut paths, mut s)
@@ -496,7 +515,13 @@ fn follow_for(
     // Once through the body is enough. The way back to its start has every value that the way
     // into the loop has, so it takes none away. And a `let` from outside is an error at its
     // first assignment in the body already.
+    if end != parser.nothing {
+        s.held += borrows.hold(tree, facts, end, 1, mut paths)
+    }
     follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut paths, mut s)
+    if end != parser.nothing {
+        s.held -= borrows.hold(tree, facts, end, -1, mut paths)
+    }
     s.loops -= 1
     if endless {
         s.reached = s.left

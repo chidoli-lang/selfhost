@@ -1,0 +1,74 @@
+# Bodies of `main` for test/compile_edge.sh, one in each line. They tell in which order an expression is evaluated
+# and checked, with what it stops, and what an arena, a list and a pool hold then (sections 9, 10 and 20).
+arena a(100) {\nlet l: []i64 = alloc_filled(mut a, note(-1), note(7))\n}
+arena a(100) {\nlet l: []i64 = alloc_filled(mut a, note(-1), stopper(0))\n}
+arena a(100) {\nlet l: []i64 = alloc_filled(mut a, note(0), note(7))\nprint(l.len)\n}
+arena a(100) {\nlet l: []i64 = alloc_filled(mut a, note(13), stopper(0))\n}
+arena a(100) {\nlet l: []i64 = alloc_filled(mut a, note(13), note(8))\n}
+arena a(note(-5)) {\nprint(1)\n}
+arena a(1073741824) {\nprint(1)\narena b(note(0)) {\nprint(2)\narena c(note(1)) {\n}\n}\n}
+arena a(1073741824) {\narena b(note(-1)) {\n}\n}
+arena a(1073741820) {\narena b(4) {\narena c(0) {\nlet s: []u8 = alloc_zeroed(mut b, 4)\nlet t: []u8 = alloc_zeroed(mut c, 1)\n}\n}\n}
+arena a(9223372036854775807) {\n}
+arena a(1) {\narena b(9223372036854775807) {\n}\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 1)\nappend(mut l, 1)\nappend(mut l, stopper(0))\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 1)\nappend(mut l, 1)\nappend(mut l, note(3))\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 0)\nclear(mut l)\nprint(l.len)\nappend(mut l, note(3))\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 3)\nfill(mut l, 4)\nprint(total(l))\nclear(mut l)\nprint(l.len)\nfill(mut l, 8)\nprint(total(l))\nfill(mut l, 1)\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 3)\nappend(mut l, 3)\nclear(mut l)\nprint(l[0])\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 3)\nprint(first_of(l))\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 3)\nput_at(mut l, 0, 1)\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 1)\nlet h = insert(mut p, 1)\nlet g = insert(mut p, note(2))\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 1)\nlet h = insert(mut p, 1)\nlet g = insert(mut p, stopper(0))\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 2)\nlet h = insert(mut p, 1)\nshow(set(mut p, note_h(h, 5), note(9)))\nshow(get(p, note_h(h, 6)))\nshow(remove(mut p, note_h(h, 7)))\nshow(set(mut p, note_h(h, 5), note(9)))\nshow(set(mut p, note_h(h, 5), stopper(0)))\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 2)\nlet h = insert(mut p, 1)\nlet g = handle_at(p, note(0))\nprint(g == h)\nlet k = handle_at(p, note(1))\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 2)\nlet k = handle_at(p, note(-1))\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 2)\nlet h = insert(mut p, 1)\nlet n: u64 = 18446744073709551615\nlet k = handle_at(p, n)\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 2)\nlet h = insert(mut p, 1)\nlet n: u64 = 9223372036854775808\nlet k = handle_at(p, n)\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 2)\nlet h = insert(mut p, 1)\nlet n: i8 = 0\nprint(handle_at(p, n) == h)\nlet m: i8 = -128\nprint(handle_at(p, m) == h)\n}
+arena a(100) {\nlet p: Pool[i64] = alloc_pool(mut a, note(-1))\n}
+arena a(100) {\nlet s: []i64 = alloc_filled(mut a, 3, 1)\nprint(s[note(3)])\n}
+arena a(100) {\nvar s: []i64 = alloc_filled(mut a, 3, 1)\ns[note(3)] = note(4)\n}
+arena a(100) {\nvar s: []i64 = alloc_filled(mut a, 3, 1)\ns[note(2)] = stopper(0)\n}
+arena a(100) {\nvar s: []i64 = alloc_filled(mut a, 3, 1)\ns[note(2)] += note(4)\nprint(total(s))\n}
+arena a(100) {\nvar s: []i64 = alloc_filled(mut a, 3, 9223372036854775807)\ns[note(2)] += note(4)\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 3)\np.rows[note(0)] = note(4)\n}
+arena a(200) {\nvar p: Pool[T] = alloc_pool(mut a, 3)\nlet h = insert(mut p, T{a: 1, b: 2})\np.rows[0].b += 254\n}
+arena a(200) {\nvar p: Pool[i64] = alloc_pool(mut a, 3)\nlet h = insert(mut p, 1)\nlet g = insert(mut p, 2)\nput_at(mut p.rows, 1, 7)\nprint(total(p.rows))\nput_at(mut p.rows, 2, 7)\n}
+arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(2)), q: alloc_pool(mut a, note(2)), n: note(3)}\nprint(w.n)\nw.n = 4\nlet h = insert(mut w.q, w.n)\nprint(w.q.rows[0])\n}
+arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(2)), q: alloc_pool(mut a, note(-2)), n: note(3)}\n}
+arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(6)), q: alloc_pool(mut a, stopper(0)), n: note(3)}\n}
+arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(60)), q: alloc_pool(mut a, stopper(0)), n: note(3)}\n}
+for i in 0..3 {\narena a(100) {\nlet s: []u8 = alloc_zeroed(mut a, 90)\nvar n = 0\nfor k in 0..90 {\nn += i64(s[k])\n}\nprint(n)\nvar t: []u8 = alloc_filled(mut a, 10, 255)\n}\narena b(100) {\nlet f: []u8 = alloc_filled(mut b, 100, 77)\n}\n}
+arena a(100) {\nlet s: []T = alloc_zeroed(mut a, 3)\nprint(s[2].a)\nprint(s[2].b)\n}
+arena a(100) {\nvar h: Handle[i64] = zeroed()\narena b(100) {\nvar p: Pool[i64] = alloc_pool(mut b, 2)\nh = insert(mut p, 4)\nshow(get(p, h))\n}\narena c(100) {\nvar q: Pool[i64] = alloc_pool(mut c, 2)\nlet g = insert(mut q, 5)\nshow(get(q, h))\nshow(set(mut q, h, 9))\nshow(remove(mut q, h))\nprint(g == h)\nshow(get(q, g))\n}\n}
+arena a(300) {\nvar p: Pool[i64] = alloc_pool(mut a, 4)\nlet h1 = insert(mut p, 1)\nlet h2 = insert(mut p, 2)\nlet h3 = insert(mut p, 3)\nshow(remove(mut p, h1))\nprint(total(p.rows))\nlet h4 = insert(mut p, 4)\nprint(total(p.rows))\nshow(remove(mut p, h3))\nshow(remove(mut p, h2))\nprint(total(p.rows))\nlet h5 = insert(mut p, 5)\nlet h6 = insert(mut p, 6)\nlet h7 = insert(mut p, 7)\nprint(total(p.rows))\nshow(get(p, h1))\nshow(get(p, h2))\nshow(get(p, h3))\nshow(get(p, h4))\nshow(get(p, h5))\nshow(get(p, h6))\nshow(get(p, h7))\nlet h8 = insert(mut p, 8)\n}
+arena a(100) {\nlet k: [2]u8 = [200, 65]\nlet s = copy_string(mut a, k)\n}
+arena a(1) {\nlet k: [2]u8 = [200, 65]\nlet s = copy_string(mut a, k)\n}
+arena a(1) {\nlet k: [2]u8 = [66, 65]\nlet s = copy_string(mut a, k)\n}
+arena a(2) {\nvar k: [2]u8 = [66, 65]\nlet s = copy_string(mut a, k)\nk[0] = 1\nprint(s)\nprint(s[0])\nlet e = copy_string(mut a, [])\nprint(e)\nprint(e.len)\nprint(e[0])\n}
+print(total([]))\nprint(first_of([]))
+let e: [0]i64 = []\nprint(total(e))\nprint(first_of(e))
+arena a(100) {\nlet s: []i64 = alloc_filled(mut a, 0, 1)\nprint(total(s))\nprint(first_of(s))\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 5)\nappend(mut l, 1)\nfor i in 0..l.len + 2 {\nappend(mut l, i)\nprint(l.len)\n}\nfor i in 0..l.len {\nif i == 0 {\nappend(mut l, 5)\n}\nprint(l[i])\n}\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 5)\ndefer show_all(l)\ndefer append(mut l, note(4))\nappend(mut l, 9)\nprint(l.len)\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 1)\ndefer show_all(l)\ndefer append(mut l, note(4))\nappend(mut l, 9)\nprint(l.len)\n}
+arena a(100) {\nvar l: List[i64] = alloc_list(mut a, 1)\nappend(mut l, 9)\ndefer show_all(l)\ndefer clear(mut l)\nprint(l.len)\n}
+arena a(100) {\nvar l: List[Option[i64]] = alloc_list(mut a, 1)\nappend(mut l, Some(5))\nmatch l[0] {\nSome(x) {\nclear(mut l)\nappend(mut l, None)\nprint(x)\nshow(l[0])\n}\nNone {}\n}\n}
+arena a(200) {\nvar p: Pool[Option[i64]] = alloc_pool(mut a, 2)\nlet h = insert(mut p, Some(5))\nmatch p.rows[0] {\nSome(x) {\nlet o = remove(mut p, h)\nprint(x)\nprint(p.rows.len)\n}\nNone {}\n}\n}
+arena a(200) {\nvar p: Pool[Option[i64]] = alloc_pool(mut a, 2)\nlet h = insert(mut p, None)\nmatch get(p, h) {\nSome(x) {\nshow(x)\n}\nNone {\nprint("stale")\n}\n}\n}
+arena a(200) {\nvar p: Pool[Handle[i64]] = alloc_pool(mut a, 2)\nlet h = insert(mut p, zeroed())\nmatch get(p, h) {\nSome(x) {\nlet z: Handle[i64] = zeroed()\nprint(x == z)\n}\nNone {}\n}\n}
+arena a(64) {\nprint(grow(mut a, 3))\nprint(grow(mut a, 5))\nprint(grow(mut a, 0))\nprint(grow(mut a, 1))\n}
+arena a(64) {\narena b(64) {\nprint(grow(mut a, 8))\nprint(grow(mut b, 8))\nprint(grow(mut b, 0))\nprint(grow(mut b, 1))\n}\n}
+arena a(64) {\nlet s: []i64 = alloc_filled(mut a, 2, 1)\nlet n = s[0] + note(1) + s[note(1)]\nprint(n)\n}
+arena a(64) {\nvar s: []bool = alloc_filled(mut a, 2, true)\ns[1] = false\nif s[0] and not s[1] {\nprint(s[0])\n}\n}
+arena a(64) {\nvar s: []f32 = alloc_filled(mut a, 2, 0.1)\ns[1] *= 2.0\nprint(s[1])\nvar t: []f64 = alloc_filled(mut a, 2, 0.1)\nprint(t[1])\n}
+arena a(16) {\nlet b: []u8 = alloc_filled(mut a, 1, 1)\nlet s: []i64 = alloc_filled(mut a, 1, 2)\nprint(s[0])\nlet c: []u8 = alloc_filled(mut a, 1, 1)\n}
+arena a(15) {\nlet b: []u8 = alloc_filled(mut a, 1, 1)\nlet s: []i64 = alloc_filled(mut a, 1, 2)\n}
+arena a(100) {\nlet s: []i64 = alloc_filled(mut a, 2305843009213693952, 1)\nprint(s.len)\n}
+arena a(100) {\nlet s: List[T] = alloc_list(mut a, 2305843009213693953)\nprint(s.len)\n}
+arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 1537228672809129302)\nprint(p.rows.len)\n}
+arena a(1) {\narena b(8) {\nvar s: []i64 = alloc_filled(mut b, 1, 2)\ns[0] += 1\nprint(s[0])\n}\narena c(25) {\nvar p: Pool[f64] = alloc_pool(mut c, 1)\nlet h = insert(mut p, 0.5)\nprint(p.rows[0])\n}\n}
+arena a(80) {\nlet s: []i32 = alloc_filled(mut a, 20, -2)\nprint(s[0])\n}\narena b(80) {\nvar p: Pool[i64] = alloc_pool(mut b, 1)\nlet h = insert(mut p, 1)\nshow(remove(mut p, h))\nlet g = insert(mut p, 2)\nshow(get(p, h))\nshow(get(p, g))\n}
+arena a(17) {\nvar p: Pool[u8] = alloc_pool(mut a, 1)\nlet h = insert(mut p, 7)\nprint(p.rows[0])\n}
+arena a(16) {\nvar p: Pool[u8] = alloc_pool(mut a, 1)\nprint(p.rows.len)\n}

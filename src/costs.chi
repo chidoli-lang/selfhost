@@ -34,7 +34,8 @@ fn cost_of(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref prog
         return select(program.has_mode(tokens, tree, node), address_cost, size)
     }
     // The type of a `for` is that of its variable, or none.
-    let declares = kind == parser.node_let or kind == parser.node_var or kind == parser.node_for
+    let has_name = kind == parser.node_let or kind == parser.node_var or kind == parser.node_arena
+    let declares = has_name or kind == parser.node_for
     // The same is right for a pattern and the name of its payload.
     if declares or kind == parser.node_pattern {
         return size

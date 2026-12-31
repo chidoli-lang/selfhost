@@ -192,7 +192,12 @@ whole() {
             print "    let x = large(n + 1, mut b, v, a[0])"
             print "    let y = large(n + 1, mut a, w, v.rows[0])"
             print "    a[0] = b[0]"
-            print "    return x + y\n}"
+            print "    let z = passed(mut w.others, mut w.rows, w.n, b)"
+            print "    return x + y + z\n}"
+            print "fn passed(p: mut Pool[" array "], q: mut Pool[Row], n: i64, s: ref []" type ") -> i64 {"
+            print "    let h = handle_at(q, n)\n    let k = insert(mut q, Row{a: filled(s[0]), h: h})"
+            print "    let c = copy(p.rows[0])\n    let d = copy(q.rows[n].a)"
+            print "    let x = passed(mut p, mut q, n + 1, c)\n    let y = passed(mut p, mut q, n + 2, d)\n    return x + y\n}"
             print "fn main() {\n    var a: " array " = filled(" one ")"
             print "    print(large(0, mut a, zeroed(), " one "))\n}"
         } else if (shape == "parts") {
@@ -295,9 +300,101 @@ for type in u8 i32 i64; do
     }' > "$STACK_TEMP/made/scalars_$type.chi"
 done
 
+# stored <element> <length> <shape>: large elements in arenas, in functions that call themselves.
+#   pools:   `insert`, `set`, `remove`, `get` with large results that are needed after a call
+#   lists:   lists and slices of large elements, read and written
+#   arenas:  an arena in each round, with several ways out
+#   borrow:  slices, lists, pools, strings and pool structs passed on, and literals made for a slice
+stored() {
+    awk -v type="$1" -v length_="$2" -v shape="$3" 'BEGIN {
+        array = "[" length_ "]" type
+        one = "1"
+        if (type ~ /^f/) one = "1.5"
+        if (type == "bool") one = "true"
+        print "struct Row {\n    a: " array "\n    h: Handle[Row]\n}"
+        print "struct World {\n    rows: Pool[Row]\n    others: Pool[" array "]\n    n: i64\n}"
+        if (shape == "pools") {
+            print "fn large(n: i64, w: mut World, h: Handle[Row]) -> Option[Row] {"
+            print "    let k = insert(mut w.rows, Row{a: filled(" one "), h: h})"
+            print "    let old = set(mut w.rows, k, Row{a: filled(" one "), h: k})"
+            print "    let gone = remove(mut w.rows, k)"
+            print "    let found = get(w.rows, k)"
+            print "    let first = large(n + 1, mut w, k)?"
+            print "    match copy(old) {\n        Some(x) {\n            let c = large(n + 2, mut w, x.h)?"
+            print "            let last = insert(mut w.others, copy(x.a))"
+            print "            match remove(mut w.others, last) {\n                Some(y) {\n                    return Some(Row{a: copy(y), h: c.h})\n                }\n                None {}\n            }\n        }\n        None {}\n    }"
+            print "    match copy(gone) {\n        Some(x) {\n            return Some(copy(x))\n        }\n        None {}\n    }"
+            print "    if n == 7 {\n        return copy(found)\n    }\n    return Some(copy(first))\n}"
+        } else if (shape == "lists") {
+            print "fn large(n: i64, l: mut List[" array "], s: mut [][3]" array ", b: ref " array ") -> " array " {"
+            print "    let i = n % l.len"
+            print "    let a = copy(l[i])"
+            print "    let e = large(n + 1, mut l, mut s, a)\n    append(mut l, copy(e))"
+            print "    s[i][n % 3] = copy(l[l.len - 1])"
+            print "    let c = copy(s[i])"
+            print "    let part = copy(s[i][1])\n    let d = large(n + 2, mut l, mut s, part)"
+            print "    l[i] = copy(c[n % 3])"
+            print "    if n % 2 == 0 {\n        clear(mut l)\n        append(mut l, copy(a))\n    }"
+            print "    return copy(d)\n}"
+        } else if (shape == "arenas") {
+            print "fn large(n: i64, b: ref " array ") -> Option[" array "] {"
+            print "    arena a(n % 3) {"
+            print "        let s: []u8 = alloc_filled(mut a, n % 3, 7)"
+            print "        let x = large(n + 1, b)?"
+            print "        arena c(1) {\n            let t: []u8 = alloc_zeroed(mut c, 1)"
+            print "            if t[0] == 1 {\n                return Some(copy(x))\n            }"
+            print "            for i in 0..2 {\n                arena d(0) {\n                    let y = large(n + 1, x)?\n                    if i == n % 2 {\n                        break\n                    }\n                    return Some(copy(y))\n                }\n            }\n        }"
+            print "        if s.len == 5 {\n            return None\n        }\n    }"
+            print "    return large(n + 3, b)\n}"
+        } else {
+            print "fn large(n: i64, s: ref []" type ", p: mut Pool[" array "], w: mut World, t: ref str, a: mut Arena) -> i64 {"
+            print "    var b: " array " = filled(" one ")"
+            print "    b[n % " length_ "] = s[0]"
+            print "    let made = copy_string(mut a, [])\n    let x = large(n + 1, b, mut p, mut w, made, mut a)"
+            print "    let y = large(n + 1, [" one ", b[0], s[0]], mut p, mut w, t, mut a)"
+            print "    let z = passed(mut w.others, mut w.rows, w.n, b)"
+            print "    return x + y + z\n}"
+            print "fn passed(p: mut Pool[" array "], q: mut Pool[Row], n: i64, s: ref []" type ") -> i64 {"
+            print "    let h = handle_at(q, n)\n    let k = insert(mut q, Row{a: filled(s[0]), h: h})"
+            print "    let c = copy(p.rows[0])\n    let d = copy(q.rows[n].a)"
+            print "    let x = passed(mut p, mut q, n + 1, c)\n    let y = passed(mut p, mut q, n + 2, d)\n    return x + y\n}"
+        }
+        print "fn main() {\n    arena a(500000000) {"
+        print "        var w = World{rows: alloc_pool(mut a, 9), others: alloc_pool(mut a, 9), n: 0}"
+        if (shape == "pools") print "        let x = large(0, mut w, zeroed())"
+        else if (shape == "lists") {
+            print "        var l: List[" array "] = alloc_list(mut a, 9)\n        append(mut l, filled(" one "))"
+            print "        var s: [][3]" array " = alloc_zeroed(mut a, 9)\n        let x = large(0, mut l, mut s, filled(" one "))"
+        } else if (shape == "arenas") print "        let x = large(0, filled(" one "))"
+        else {
+            print "        var p: Pool[" array "] = alloc_pool(mut a, 9)\n        let h = insert(mut p, filled(" one "))"
+            print "        let x = large(0, [" one "], mut p, mut w, \"t\", mut a)"
+        }
+        print "    }\n}"
+    }' > "$STACK_TEMP/made/$3_$1_$2.chi"
+}
+for type in bool u8 i32 f64; do
+    for length in 1 3 100 5000 200000; do
+        for shape in pools lists arenas borrow; do stored $type $length $shape; done
+    done
+done
+# Many handles, lengths and rows that are all needed at the same time.
+awk 'BEGIN {
+    print "fn large(n: i64, p: mut Pool[i64], q: mut Pool[Handle[i64]], l: mut List[u8]) -> i64 {"
+    for (i = 0; i < 80; i++) {
+        printf "    let a%d = handle_at(p, (n + %d) %% p.rows.len)\n    let b%d = p.rows[(p.rows.len + n) %% (l.len + %d)] + i64(l[n %% l.len])\n", i, i, i, i + 1
+        printf "    let c%d = get(q, handle_at(q, 0))\n", i
+    }
+    print "    var sum = large(n + 1, mut p, mut q, mut l)"
+    for (i = 0; i < 80; i++) printf "    if a%d == q.rows[0] {\n        sum += b%d\n    }\n    match c%d {\n        Some(x) {\n            if x == a%d {\n                sum += 1\n            }\n        }\n        None {}\n    }\n", i, i, i, i
+    print "    return sum\n}\nfn main() {\n    arena a(100000) {\n        var p: Pool[i64] = alloc_pool(mut a, 900)\n        var q: Pool[Handle[i64]] = alloc_pool(mut a, 9)"
+    print "        var l: List[u8] = alloc_list(mut a, 90)\n        append(mut l, 0)\n        for i in 0..900 {\n            let h = insert(mut p, i)\n        }\n        let h = insert(mut q, handle_at(p, 8))"
+    print "        print(large(0, mut p, mut q, mut l))\n    }\n}"
+}' > "$STACK_TEMP/made/handles.chi"
+
 { cat test/compile.txt; find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/all"
 test/share.sh "$share" < "$STACK_TEMP/all" > "$STACK_TEMP/files" || exit 2
-tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 5 test/compile_stack.sh --part > "$STACK_TEMP/results"
+tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 4 test/compile_stack.sh --part > "$STACK_TEMP/results"
 grep '^DIFFERS' "$STACK_TEMP/results" | sort
 files=$(wc -l < "$STACK_TEMP/files")
 done=$(grep -c '^program' "$STACK_TEMP/results")

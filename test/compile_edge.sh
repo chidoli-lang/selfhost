@@ -7,7 +7,8 @@
 # programs has one error at most (13.3). Where both accept a program, its output, exit code and
 # stop must be the same. A program named long_* is only accepted by both: its C is too long to
 # build. A program written by hand that gives only E3006, only E2006 or more than 20 errors is a
-# difference too: a part of it would not be tested.
+# difference too: a part of it would not be tested. The programs in test/programs and those of test/stops.txt
+# run a second time with sanitizers.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
@@ -39,8 +40,11 @@ if [ "${1:-}" = --part ]; then
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
     case $file in
-    test/programs/* | */small_*)
-        # These are written by hand. With only a missing `main`, only a statement in a wrong place, or errors
+    */stops_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
+    esac
+    case $file in
+    test/programs/* | */small_* | */grid_*)
+        # With only a missing `main`, only a statement in a wrong place, or errors
         # after the 20th, a part of what they are for is not tested.
         case $codes in
         "E3006 " | "E2006 ") problem="only $codes: it does not test its subject" ;;
@@ -63,14 +67,29 @@ if [ "${1:-}" = --part ]; then
     elif [ -s "$part/message" ]; then
         problem="a warning for the C: $(head -n 1 "$part/message")"
     else
-        for name in official a; do
+        compared=a
+        # What sanitizers see is not always seen in a result: a pointer that is not aligned, for example.
+        case $file in
+        test/programs/* | */stops_*)
+            # shellcheck disable=SC2086
+            if $EDGE_CC $EDGE_FLAGS -g -fsanitize=undefined,address,float-cast-overflow -fno-sanitize-recover=all \
+                "$part/a.c" -o "$part/sanitized" -lm 2> "$part/message"; then
+                compared="a sanitized"
+            else
+                problem="C with sanitizers: $(head -n 1 "$part/message")"
+            fi
+            ;;
+        esac
+        for name in official $compared; do
             "$part/$name" > "$part/$name.out" 2> "$part/message"
             echo "exit $?" > "$part/$name.end"
             places "$part/message" >> "$part/$name.end"
         done
-        cmp -s "$part/official.out" "$part/a.out" || problem="other output"
-        cmp -s "$part/official.end" "$part/a.end" ||
-            problem="$problem end: $(cat "$part/a.end") official: $(cat "$part/official.end")"
+        for name in $compared; do
+            cmp -s "$part/official.out" "$part/$name.out" || problem="other output ($name)"
+            cmp -s "$part/official.end" "$part/$name.end" ||
+                problem="$problem end: $(cat "$part/$name.end") official: $(cat "$part/official.end")"
+        done
     fi
     rm -rf "${part:?}"
     if [ -n "$problem" ]; then
@@ -334,9 +353,165 @@ union|let u = U.B(filled(3))\nmatch copy(u) {\nU.A {\ndefer s(1)\n}\nU.B(p) {\nl
 zeroed|let u: Result[U, Option[u8]] = zeroed()
 END
 
+# The same for arenas, lists, pools and handles, each below the budget and one byte above it.
+{
+    printf '%s\n' 'struct T {' '    a: i32' '    b: u8' '}' 'struct W {' '    p: Pool[T]' '    q: Pool[i64]' '    n: i64' '}' \
+        'fn fs(a: ref []i64) {}' 'fn fm(a: mut []i64) {}' 'fn fl(a: mut List[i64]) {}' 'fn fp(a: mut Pool[T]) {}' 'fn fw(a: mut W) {}' \
+        'fn fa(a: mut Arena) {}' 'fn ft(a: mut T) {}' 'fn fst(a: ref str) {}' 'fn fh(a: Handle[T]) -> Handle[T] {' '    return a' '}'
+} > "$EDGE_TEMP/frames"
+awk -v before="$EDGE_TEMP/frames" -v folder="$edge" -F '|' '
+    BEGIN { while ((getline line < before) > 0) head = head line "\n" }
+    /^#/ { next }
+    {
+        for (more = 0; more < 2; more++) {
+            file = folder "/" (more ? "small_" : "long_") "frames_" int(count / 15) ".chi"
+            if (count % 15 == 0) printf "%sfn main() {}\n", head > file
+            left = 67108864 - $1 + more
+            printf "fn q%d() {\n", count % 15 > file
+            for (i = 0; left > 0; i++) { n = left > 16777216 ? 16777216 : left; printf "var z%d: [%d]u8\n", i, n > file; left -= n }
+            text = $2; gsub(/\\n/, "\n", text)
+            print "arena m(1000) {\nvar s: []i64 = alloc_zeroed(mut m, 3)\nvar l: List[i64] = alloc_list(mut m, 3)" > file
+            print "var p: Pool[T] = alloc_pool(mut m, 3)\nvar w = W{p: alloc_pool(mut m, 3), q: alloc_pool(mut m, 3), n: 1}" > file
+            print "var h: Handle[T] = zeroed()\nvar t: T = zeroed()\n" text "\n}\n}" > file
+        }
+        count++
+    }' test/frames.txt
+# Close to 1,000,000 tokens again, and long programs that run.
+few() { printf 'fn f(a: mut Arena, l: mut List[u8], p: mut Pool[u8], h: Handle[u8]) {\n'; cat; printf '}\nfn main() {}\n'; }
+repeat 'append(mut l, 1)\n' 142000 | few > "$edge/long_append.chi"
+repeat 'clear(mut l)\n' 166000 | few > "$edge/long_clear.chi"
+repeat 'let a# = insert(mut p, 1)\n' 99000 | few > "$edge/long_insert.chi"
+repeat 'let a# = set(mut p, h, 1)\n' 83000 | few > "$edge/long_set.chi"
+repeat 'let a# = get(p, h)\n' 110000 | few > "$edge/long_get.chi"
+repeat 'let a# = handle_at(p, 0) == h\n' 90000 | few > "$edge/long_handles.chi"
+repeat 'p.rows[0] = l[0]\n' 80000 | few > "$edge/long_rows.chi"
+repeat 'arena a#(1) {}\n' 125000 | few > "$edge/long_arenas.chi"
+repeat 'if true {\narena b(1) {\nreturn\n}\n}\n' 71000 | few > "$edge/long_arenas_left.chi"
+repeat 'let a#: []u8 = alloc_filled(mut a, 1, 1)\n' 58000 | few > "$edge/long_filled.chi"
+repeat 'let a#: Pool[Pool2] = alloc_pool(mut a, 1)\n' 58000 | sed 's/Pool2/u8/' | few > "$edge/long_pools.chi"
+{ repeat 'fn g#(a: ref []u8) {}\n' 71000; echo 'fn main() {}'; } > "$edge/long_slices.chi"
+{ repeat 'fn g#(a: ref [][#]u8, b: ref Pool[[#]u8]) {}\n' 38000; echo 'fn main() {}'; } > "$edge/long_slice_types.chi"
+{ repeat 'arena a#(#) {\n' 250; echo 'let s: []u8 = alloc_filled(mut a200, 200, 7)'; echo 'print(s[199])'; repeat '}\n' 250; } | body arenas_250
+{ printf 'arena a(1000) {\nvar p: Pool[i64] = alloc_pool(mut a, 9)\nlet h = insert(mut p, 5)\nprint(p.rows[0]'
+  repeat ' + p.rows[p.rows.len - 1]' 5000; printf ')\n}\n'; } | body rows_chain
+
+# A slot is not used again after its last generation (10.10). This runs for 9 seconds with each compiler.
+cat > "$edge/slot_retired.chi" << 'END'
+fn main() {
+    arena a(1000) {
+        var p: Pool[u8] = alloc_pool(mut a, 2)
+        let first = insert(mut p, 1)
+        let gone = remove(mut p, first)
+        var last = first
+        for i in 0..4294967292 {
+            last = insert(mut p, 2)
+            let more = remove(mut p, last)
+        }
+        // The slot has the generation 4,294,967,294 now.
+        let h = insert(mut p, 3)
+        assert(h != last)
+        assert(h == handle_at(p, 0))
+        match remove(mut p, h) {
+            Some(x) {
+                print(x)
+            }
+            None {
+                print("none")
+            }
+        }
+        // Retired: the next one is the other slot, and then there is none.
+        let k = insert(mut p, 4)
+        match get(p, h) {
+            Some(x) {
+                print(x)
+            }
+            None {
+                print("none")
+            }
+        }
+        match get(p, first) {
+            Some(x) {
+                print(x)
+            }
+            None {
+                print("none")
+            }
+        }
+        print(p.rows.len)
+        let n = insert(mut p, 5)
+    }
+}
+END
+
+# What stops first, and what was done before: each line of test/stops.txt is the body of a program.
+cat > "$EDGE_TEMP/stops" << 'END'
+struct T {
+    a: i32
+    b: u8
+}
+struct W {
+    p: Pool[T]
+    q: Pool[i64]
+    n: i64
+}
+fn note(x: i64) -> i64 {
+    print(x)
+    return x
+}
+fn note_h(x: Handle[i64], n: i64) -> Handle[i64] {
+    print(n)
+    return x
+}
+fn stopper(x: i64) -> i64 {
+    print("stopper")
+    return 1 / x
+}
+fn show(o: Option[i64]) {
+    match o {
+        Some(v) {
+            print(v)
+        }
+        None {
+            print("none")
+        }
+    }
+}
+fn total(s: ref []i64) -> i64 {
+    var n = 0
+    for i in 0..s.len {
+        n = n * 10 + s[i]
+    }
+    return n
+}
+fn put_at(s: mut []i64, i: i64, v: i64) {
+    s[i] = v
+}
+fn fill(l: mut List[i64], v: i64) {
+    append(mut l, v)
+    let last = l[l.len - 1]
+    append(mut l, last + 1)
+}
+fn first_of(s: ref []i64) -> i64 {
+    return s[0]
+}
+fn grow(a: mut Arena, n: i64) -> i64 {
+    let s: []i64 = alloc_filled(mut a, n, 5)
+    return s.len
+}
+fn show_all(s: ref []i64) {
+    print(total(s))
+}
+END
+awk -v before="$EDGE_TEMP/stops" -v folder="$edge" '
+    BEGIN { while ((getline line < before) > 0) head = head line "\n" }
+    /^#/ { next }
+    { gsub(/\\n/, "\n"); file = folder "/stops_" count++ ".chi"; printf "%sfn main() {\n%s\n}\n", head, $0 > file; close(file) }
+' test/stops.txt
+
+test/grids.sh "$edge"
 { find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
-tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 5 test/compile_edge.sh --part > "$EDGE_TEMP/results"
+tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 4 test/compile_edge.sh --part > "$EDGE_TEMP/results"
 grep '^DIFFERS' "$EDGE_TEMP/results" | sort
 grep -v '^DIFFERS' "$EDGE_TEMP/results" | sort | uniq -c
 files=$(wc -l < "$EDGE_TEMP/files")

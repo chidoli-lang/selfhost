@@ -1,4 +1,4 @@
-Small programs for questions of step 7, compared by test/compile_edge.sh. Each begins with a line
+Small programs for questions of steps 7 and 8 (`s8_*`), compared by test/compile_edge.sh. Each begins with a line
 `=== <name>`. A function has one error at most, because of several any one may be reported (13.3).
 === q1_option_alone
 fn f(a: Option) {}
@@ -2684,4 +2684,4254 @@ fn f16(d: f64, b: bool, p: ref P) {
     var v = 1.5
     let x = select(true, "s", "s")
 }
+fn main() {}
+=== s8_0
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    insert(mut p, 1)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(p, "x")
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(p, d) == h
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut p, d)
+    print(q)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut p, d)
+    print(q)
+    let r = q.x
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut p, d.x)
+    print(q)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut p, n.b)
+    print(q)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut p, n.b.x)
+    print(q)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut d, 1)
+    print(q)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut n.b, 1)
+    print(q)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut n, 1)
+    print(q)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = get(d, h)
+    print(q)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = get(p, d)
+    print(q)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = get(p, n.b)
+    print(q)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = set(mut p, d, 1)
+    print(q)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = set(mut p, n.b, 1)
+    print(q)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = set(mut p, d, "x")
+    print(q)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = set(mut p, n.b, "x")
+    print(q)
+}
+=== s8_1
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = set(mut d, 1, "x")
+    print(q)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = handle_at(d, 1)
+    print(q)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = handle_at(p, d)
+    print(q)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = handle_at(p, n.b)
+    print(q)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = handle_at(d, 1.5)
+    print(q)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(mut d, 1)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(mut l, d)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(mut l, "x")
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(l, "x")
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(s, 1)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(mut s, 1)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    clear(mut s)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    clear(mut p)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    clear(l)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = clear(mut l)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = append(mut l, 1)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, d)
+    print(q)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, n.b)
+    print(q)
+}
+=== s8_2
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, n)
+    print(q)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, [n])
+    print(q)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, d, 1)
+    print(q)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, n.b, 1)
+    print(q)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut d, 1, 1)
+    print(q)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(a, 1, "x")
+    print(q)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, "x")
+    print(q)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, s)
+    print(q)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1.5, s)
+    print(q)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut p, 1, s)
+    print(q)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_zeroed(mut a, d)
+    print(q)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_zeroed(mut a, 1.5)
+    print(q)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_zeroed(mut p, 1)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = alloc_zeroed(mut p, 1)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = alloc_zeroed(p, 1)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = alloc_list(mut p, 1)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = alloc_list(p, 1)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = alloc_filled(mut a, 1, "x")
+}
+=== s8_3
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: str = copy_string(mut a, d)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, d)
+    print(q[0].x)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, n.b)
+    print(q[0].x)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut d, n.b)
+    print(q[0].x)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut d, s)
+    print(q[0].x)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, s)
+    print(q[0].x)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, p.rows)
+    print(q[0].x)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8(d)
+    print(q + 1)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8(n.b)
+    print(q + 1)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8(p.rows)
+    print(q + 1)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8("Hi")
+    print(q + 1)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8([1, 2])
+    print(q + 1)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8([1, 300])
+    print(q + 1)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8([])
+    print(q + 1)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p.rows = p.rows
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p.rows = 1
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p.rows.len = 1
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p.rows.x = 1
+}
+=== s8_4
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p.rows += 1
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    s += 1
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    s = s
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    s = 1
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    a = 1
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    a = a
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p = p
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p = 1
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    w.p = w.p
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    w.n = 1
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    w = w
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    w.p.rows[0] = 1.5
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change(mut p.rows.len)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change(mut p.rows)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change(mut w.p.rows)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change(p.rows)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change_pool(mut p.rows)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = p.rows == p.rows
+}
+=== s8_5
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = Some(p.rows)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = [p.rows]
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total(p.rows.x)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total((p.rows))
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total(p)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total(l)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total(w)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total([1, 2.0])
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total(select(true, s, s))
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = select(true, s, s)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = select(true, l, s)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = select(true, p, p)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = select(true, a, a)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = [s]
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = [p]
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = [a]
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = Some(a)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = Some(p)
+}
+=== s8_6
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = a.x
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = a[0]
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = p[0]
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = h[0]
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = s.x
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = l.cap
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = p.len
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = p.keys
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = s == s
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = a == a
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = h == h
+    print(x + 1)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = h < h
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = h == 0
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = h == d
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = zeroed() == h
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = h == zeroed()
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = s?
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    match s {}
+}
+=== s8_7
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    match p.rows {}
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    if p.rows {}
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    for p.rows {}
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    for i in 0..p.rows {}
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    for i in p.rows..p.rows {}
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = s[p.rows]
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = s[s]
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(s)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(p)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(a)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(h)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = World{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: 1}.n
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = [World{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: 1}]
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: i32 = World{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: 1}
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = World{p: alloc_pool(mut a, 1), n: 1}
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = nope(World{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: 1})
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = d.f(1)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = total(World{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: "x"})
+}
+=== s8_8
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(World{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: 1})
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = World{p: w.p, q: alloc_pool(mut a, 1), n: 1}
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = World{p: zeroed(), q: alloc_pool(mut a, 1), n: 1}
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(w)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(w.p)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(w.n)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(a)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(l)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(p.rows)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(p.rows[0])
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = copy(s[0])
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: World
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: []i64
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Pool[i64]
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Arena
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: List[i64] = zeroed()
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: List[i64] = filled(1)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: List[i64] = [1]
+}
+=== s8_9
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: []i64 = [1]
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: []i64 = s
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: []i64 = l
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: []i64 = p.rows
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: []i64 = select(true, alloc_zeroed(mut a, 1), alloc_zeroed(mut a, 1))
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = select(true, alloc_filled(mut a, 1, 1), alloc_filled(mut a, 1, 1))
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = (alloc_filled(mut a, 1, 1))[0]
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = alloc_filled(mut a, 1, 1).len
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = alloc_filled(mut a, 1, 1).x
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: List[i64] = alloc_list(mut (a), 1)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    arena b(1.5) {}
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    arena b(b) {}
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    arena p(1) {}
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    arena B(1) {}
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    arena b(1) {}
+    arena b(1) {}
+    print(b)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    arena b(d) {
+    print(b)
+    }
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    arena s(1) {}
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    defer append(mut l, 1)
+}
+=== s8_10
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    defer insert(mut p, 1)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    defer get(p, h)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    get(p, h)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    handle_at(p, 1)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    alloc_zeroed(mut a, 1)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    is_utf8(s)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    copy_string(mut a, s)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    p.insert(1)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = append
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = Pool
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = Pool(1)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = Arena(1)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = List(1)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x = List[i32]
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: List = 1
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Pool = 1
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Handle = 1
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Arena[i32] = 1
+}
+=== s8_11
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Handle[Arena] = 1
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Pool[World] = 1
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Handle[World] = 1
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: [2]World = 1
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: [2]Pool[i32] = 1
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Option[Pool[i32]] = 1
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Option[str] = 1
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: [][]i32 = 1
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Pool[In] = 1
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let x: Pool[Bad] = 1
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_list(p, 1)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_list(1)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = alloc_list(1)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = alloc_filled(1)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = alloc_filled(a, 1, 1)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_pool(mut a)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = alloc_filled(a, 1, 1)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: [2]i64 = select(1)
+}
+=== s8_12
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = filled(1, 2)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = filled(1, 2)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = filled(mut p)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = filled(mut p)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []i64 = select(true, mut p, 1)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = p.rows
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(is_utf8(p.rows))
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = get(p, p.rows)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = get(p.rows, h)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = p.rows + 1
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    total(p.rows)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(total(n))
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(total(w.p))
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(mut p.rows, 1)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(p.rows, 1)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(total(zeroed()))
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(total(([1, 2])))
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(total((l)))
+}
+=== s8_13
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(total((p.rows)))
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(total((p).rows))
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print((p.rows)[0])
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print((p.rows).len)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, w.p.rows)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, copy(p.rows))
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, s)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, [1])
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8("abc")
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8([])
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8([1, 2])
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = is_utf8([1, "a"])
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total([1, "a"])
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total([1.5])
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total([])
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total([d])
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total([d, "x"])
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total([n.b])
+}
+=== s8_14
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total(d)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total(filled(1))
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = total(select(true, s, s))
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change(mut l)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change(mut s)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let c = w
+    let q = insert(mut c.p, 1)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    insert(mut w.p, 1)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    append(mut w.p, 1)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    clear(mut n)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    clear(mut d)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    clear(mut w)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut w, 1)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = insert(mut a, 1)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, s)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, p.rows)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, w)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, "a")
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, None)
+}
+=== s8_15
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, [])
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, zeroed())
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, p)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = alloc_filled(mut a, 1, a)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: [][]i64 = alloc_filled(mut a, 1, s)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = f(World{})
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(World{})
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(World{n: 1})
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = [World{}]
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: d = alloc_pool(mut a, 1.5)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = alloc_pool(mut a, 1.5)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = alloc_pool(mut p, 1)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = alloc_pool(p, 1)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = alloc_filled(mut a, 1, "x")
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = alloc_filled(mut a, 1, p)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = alloc_filled(mut a, 1, d)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = alloc_filled(mut a, 1, [])
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = insert(mut p, "x")
+}
+=== s8_16
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = p.rows
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = World{n: 1}
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []Bad = alloc_filled(mut a, 1, "x")
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: []Bad = alloc_list(mut a, 1)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: List[Bad] = [1]
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Pool[Bad] = alloc_pool(mut a, 1.5)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Pool[Bad] = alloc_pool(mut a, 1)
+    let r = get(q, 1)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Pool[Bad] = alloc_pool(mut a, 1)
+    let r = insert(mut q, 1)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Pool[Bad] = alloc_pool(mut a, 1)
+    print(q.rows.len + 1.5)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Pool[Bad] = alloc_pool(mut a, 1)
+    print(q.len + 1.5)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: List[Bad] = alloc_list(mut a, 1)
+    q = 1
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: List[Bad] = alloc_list(mut a, 1)
+    append(mut q, 1)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Handle[Bad] = zeroed()
+    print(q == 1)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = wrapping_add(mut p, 1)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = wrapping_neg(mut p)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = wrapping_shl(mut p, 1)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = select(true, mut p, 1)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = select(mut p, 1, 1)
+}
+=== s8_17
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = copy(mut p)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = ok_or(mut p, 1)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = Ok(mut p)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = Err(mut p)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = i32(mut p)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = is_utf8(mut p)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = copy_string(p, 1)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = get(mut p, h)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = checked_div(1, mut p)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = checked_div(1, "a")
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = checked_div(1.5, 1.5)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = checked_div(d.x, y)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = Some(checked_div(mut p, 1))
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = checked_div(checked_div(mut p, 1), 1)
+}
+=== s8_18
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+
+fn change_list(l: mut List[i64]) {}
+
+fn read_list(l: ref List[i64]) {}
+
+fn read_str(l: ref str) {}
+
+fn read_arena(l: mut Arena) {}
+
+fn read_world(l: ref World) {}
+
+fn read_handle(l: ref Handle[i64]) {}
+
+fn read_pool(l: ref Pool[i64]) {}
+
+fn read_n(l: ref In) {}
+
+fn read_i(l: ref i64) {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = Some(mut p)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = Some(mut p)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = Ok(mut p)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = Ok(mut p)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = ok_or(mut p, 1)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = ok_or(mut p, 1)
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: i64 = checked_add(mut p, 1)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = checked_add(mut p, 1)
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = checked_add(mut p, 1)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = Some(mut p)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: Bad = filled(mut p)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: str = wrapping_add(mut p, 1)
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: str = copy(mut p)
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = i32(mut p)
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    print(mut p)
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    assert(mut p)
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q: str = zeroed()
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change_list(mut p.rows)
+}
+=== s8_19
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+
+fn change_list(l: mut List[i64]) {}
+
+fn read_list(l: ref List[i64]) {}
+
+fn read_str(l: ref str) {}
+
+fn read_arena(l: mut Arena) {}
+
+fn read_world(l: ref World) {}
+
+fn read_handle(l: ref Handle[i64]) {}
+
+fn read_pool(l: ref Pool[i64]) {}
+
+fn read_n(l: ref In) {}
+
+fn read_i(l: ref i64) {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change_list(mut l)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change_list(mut s)
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    change_list(l)
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_list(p.rows)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_list(p)
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_list([1])
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_list(l)
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_list(copy(l))
+}
+fn f8(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_str(p.rows)
+}
+fn f9(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_str(l)
+}
+fn f10(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_str(s)
+}
+fn f11(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_str([1])
+}
+fn f12(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_str("a")
+}
+fn f13(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, [1])
+}
+fn f14(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, [])
+}
+fn f15(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    let q = copy_string(mut a, (["a"]))
+}
+fn f16(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_arena(mut a)
+}
+fn f17(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_arena(a)
+}
+=== s8_20
+struct Bad {
+    n: Nope
+}
+
+struct In {
+    b: Bad
+    k: i32
+}
+
+struct World {
+    p: Pool[i32]
+    q: Pool[f32]
+    n: i64
+}
+
+fn total(xs: ref []i64) -> i64 {
+    return xs.len
+}
+
+fn change(xs: mut []i64) {}
+
+fn bad(b: Bad) -> Bad {
+    return b
+}
+
+fn change_pool(p: mut Pool[i64]) {}
+
+fn main() {}
+
+fn change_list(l: mut List[i64]) {}
+
+fn read_list(l: ref List[i64]) {}
+
+fn read_str(l: ref str) {}
+
+fn read_arena(l: mut Arena) {}
+
+fn read_world(l: ref World) {}
+
+fn read_handle(l: ref Handle[i64]) {}
+
+fn read_pool(l: ref Pool[i64]) {}
+
+fn read_n(l: ref In) {}
+
+fn read_i(l: ref i64) {}
+fn f0(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_arena(mut p)
+}
+fn f1(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_arena([1])
+}
+fn f2(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_world([1])
+}
+fn f3(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_world(w)
+}
+fn f4(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_handle([1])
+}
+fn f5(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_pool([1])
+}
+fn f6(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_n([1])
+}
+fn f7(a: mut Arena, p: mut Pool[i64], l: mut List[i64], s: mut []i64, h: Handle[i64], w: mut World, d: Bad, n: In) {
+    read_i([1])
+}
+=== s8_literals_0
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, 1), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, dd), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_filled(mut a, 1, badf()), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: dd, n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: insert(mut q, dd), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: get(q, zeroed()), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: q.rows, n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S4{e: alloc_pool(mut a, 1), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S4{e: alloc_pool(mut a, dd), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S4{e: alloc_filled(mut a, 1, badf()), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S4{e: dd, n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S4{e: insert(mut q, dd), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S4{e: get(q, zeroed()), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S4{e: q.rows, n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S5{e: alloc_pool(mut a, 1), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S5{e: alloc_pool(mut a, dd), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S5{e: alloc_filled(mut a, 1, badf()), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S5{e: dd, n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn main() {}
+=== s8_literals_1
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S5{e: insert(mut q, dd), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S5{e: get(q, zeroed()), n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S5{e: q.rows, n: 1}
+    let x = v.n + "a"
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, 1), n: 1}
+    let x = v.e.rows.len + "a"
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, dd), n: 1}
+    let x = v.e.rows.len + "a"
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_filled(mut a, 1, badf()), n: 1}
+    let x = v.e.rows.len + "a"
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: dd, n: 1}
+    let x = v.e.rows.len + "a"
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: insert(mut q, dd), n: 1}
+    let x = v.e.rows.len + "a"
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: get(q, zeroed()), n: 1}
+    let x = v.e.rows.len + "a"
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: q.rows, n: 1}
+    let x = v.e.rows.len + "a"
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, 1), n: 1}
+    let x = v.e.len + 1
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, dd), n: 1}
+    let x = v.e.len + 1
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_filled(mut a, 1, badf()), n: 1}
+    let x = v.e.len + 1
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: dd, n: 1}
+    let x = v.e.len + 1
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: insert(mut q, dd), n: 1}
+    let x = v.e.len + 1
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: get(q, zeroed()), n: 1}
+    let x = v.e.len + 1
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: q.rows, n: 1}
+    let x = v.e.len + 1
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    var v = S3{e: alloc_pool(mut a, 1), n: 1}
+    v = v
+    return 0
+}
+fn main() {}
+=== s8_literals_2
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    var v = S3{e: alloc_pool(mut a, dd), n: 1}
+    v = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    var v = S3{e: alloc_filled(mut a, 1, badf()), n: 1}
+    v = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    var v = S3{e: dd, n: 1}
+    v = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    var v = S3{e: insert(mut q, dd), n: 1}
+    v = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    var v = S3{e: get(q, zeroed()), n: 1}
+    v = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    var v = S3{e: q.rows, n: 1}
+    v = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let x: i64 = S3{e: alloc_pool(mut a, 1), n: 1}
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let x: i64 = S3{e: alloc_pool(mut a, dd), n: 1}
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let x: i64 = S3{e: alloc_filled(mut a, 1, badf()), n: 1}
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let x: i64 = S3{e: dd, n: 1}
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let x: i64 = S3{e: insert(mut q, dd), n: 1}
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let x: i64 = S3{e: get(q, zeroed()), n: 1}
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let x: i64 = S3{e: q.rows, n: 1}
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, 1), n: "a"}
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_pool(mut a, dd), n: "a"}
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: alloc_filled(mut a, 1, badf()), n: "a"}
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: dd, n: "a"}
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: insert(mut q, dd), n: "a"}
+    return 0
+}
+fn main() {}
+=== s8_literals_3
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: get(q, zeroed()), n: "a"}
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = S3{e: q.rows, n: "a"}
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1)
+    let x: i64 = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd)
+    let x: i64 = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf())
+    let x: i64 = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd
+    let x: i64 = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd)
+    let x: i64 = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed())
+    let x: i64 = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows
+    let x: i64 = v
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1)
+    let x: str = v
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd)
+    let x: str = v
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf())
+    let x: str = v
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd
+    let x: str = v
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd)
+    let x: str = v
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed())
+    let x: str = v
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows
+    let x: str = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1)
+    print(v.rows.len + "a")
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd)
+    print(v.rows.len + "a")
+    return 0
+}
+fn main() {}
+=== s8_literals_4
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf())
+    print(v.rows.len + "a")
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd
+    print(v.rows.len + "a")
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd)
+    print(v.rows.len + "a")
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed())
+    print(v.rows.len + "a")
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows
+    print(v.rows.len + "a")
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1)
+    print(v.zork)
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd)
+    print(v.zork)
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf())
+    print(v.zork)
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd
+    print(v.zork)
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd)
+    print(v.zork)
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed())
+    print(v.zork)
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows
+    print(v.zork)
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1)
+    print(v[0] + "a")
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd)
+    print(v[0] + "a")
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf())
+    print(v[0] + "a")
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd
+    print(v[0] + "a")
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd)
+    print(v[0] + "a")
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed())
+    print(v[0] + "a")
+    return 0
+}
+fn main() {}
+=== s8_literals_5
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows
+    print(v[0] + "a")
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1)
+    let w = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd)
+    let w = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf())
+    let w = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd
+    let w = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd)
+    let w = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed())
+    let w = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows
+    let w = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [alloc_pool(mut a, 1)]
+    let x: i64 = v
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [alloc_pool(mut a, dd)]
+    let x: i64 = v
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [alloc_filled(mut a, 1, badf())]
+    let x: i64 = v
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [dd]
+    let x: i64 = v
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [insert(mut q, dd)]
+    let x: i64 = v
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [get(q, zeroed())]
+    let x: i64 = v
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [q.rows]
+    let x: i64 = v
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = Some(alloc_pool(mut a, 1))
+    let x: i64 = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = Some(alloc_pool(mut a, dd))
+    let x: i64 = v
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = Some(alloc_filled(mut a, 1, badf()))
+    let x: i64 = v
+    return 0
+}
+fn main() {}
+=== s8_literals_6
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = Some(dd)
+    let x: i64 = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = Some(insert(mut q, dd))
+    let x: i64 = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = Some(get(q, zeroed()))
+    let x: i64 = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = Some(q.rows)
+    let x: i64 = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = -alloc_pool(mut a, 1)
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = -alloc_pool(mut a, dd)
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = -alloc_filled(mut a, 1, badf())
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = -dd
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = -insert(mut q, dd)
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = -get(q, zeroed())
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = -q.rows
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1) == 1
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd) == 1
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf()) == 1
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd == 1
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd) == 1
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed()) == 1
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows == 1
+    return 0
+}
+fn main() {}
+=== s8_literals_7
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = 1 + alloc_pool(mut a, 1)
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = 1 + alloc_pool(mut a, dd)
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = 1 + alloc_filled(mut a, 1, badf())
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = 1 + dd
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = 1 + insert(mut q, dd)
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = 1 + get(q, zeroed())
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = 1 + q.rows
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [alloc_pool(mut a, 1), "a", 1]
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [alloc_pool(mut a, dd), "a", 1]
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [alloc_filled(mut a, 1, badf()), "a", 1]
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [dd, "a", 1]
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [insert(mut q, dd), "a", 1]
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [get(q, zeroed()), "a", 1]
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = [q.rows, "a", 1]
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    print(alloc_pool(mut a, 1))
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    print(alloc_pool(mut a, dd))
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    print(alloc_filled(mut a, 1, badf()))
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    print(dd)
+    return 0
+}
+fn main() {}
+=== s8_literals_8
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    print(insert(mut q, dd))
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    print(get(q, zeroed()))
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    print(q.rows)
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []Bad = alloc_pool(mut a, 1)
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []Bad = alloc_pool(mut a, dd)
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []Bad = alloc_filled(mut a, 1, badf())
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []Bad = dd
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []Bad = insert(mut q, dd)
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []Bad = get(q, zeroed())
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []Bad = q.rows
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []i64 = alloc_pool(mut a, 1)
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []i64 = alloc_pool(mut a, dd)
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []i64 = alloc_filled(mut a, 1, badf())
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []i64 = dd
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []i64 = insert(mut q, dd)
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []i64 = get(q, zeroed())
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: []i64 = q.rows
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: Pool[Bad] = alloc_pool(mut a, 1)
+    let w: i64 = v
+    return 0
+}
+fn main() {}
+=== s8_literals_9
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: Pool[Bad] = alloc_pool(mut a, dd)
+    let w: i64 = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: Pool[Bad] = alloc_filled(mut a, 1, badf())
+    let w: i64 = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: Pool[Bad] = dd
+    let w: i64 = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: Pool[Bad] = insert(mut q, dd)
+    let w: i64 = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: Pool[Bad] = get(q, zeroed())
+    let w: i64 = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: Pool[Bad] = q.rows
+    let w: i64 = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Zork] = alloc_pool(mut a, 1)
+    let w: i64 = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Zork] = alloc_pool(mut a, dd)
+    let w: i64 = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Zork] = alloc_filled(mut a, 1, badf())
+    let w: i64 = v
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Zork] = dd
+    let w: i64 = v
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Zork] = insert(mut q, dd)
+    let w: i64 = v
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Zork] = get(q, zeroed())
+    let w: i64 = v
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Zork] = q.rows
+    let w: i64 = v
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Bad] = alloc_pool(mut a, 1)
+    let w: i64 = v
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Bad] = alloc_pool(mut a, dd)
+    let w: i64 = v
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Bad] = alloc_filled(mut a, 1, badf())
+    let w: i64 = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Bad] = dd
+    let w: i64 = v
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Bad] = insert(mut q, dd)
+    let w: i64 = v
+    return 0
+}
+fn main() {}
+=== s8_literals_10
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Bad] = get(q, zeroed())
+    let w: i64 = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v: List[Bad] = q.rows
+    let w: i64 = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, alloc_pool(mut a, 1), 1)
+    let x: str = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, alloc_pool(mut a, dd), 1)
+    let x: str = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, alloc_filled(mut a, 1, badf()), 1)
+    let x: str = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, dd, 1)
+    let x: str = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, insert(mut q, dd), 1)
+    let x: str = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, get(q, zeroed()), 1)
+    let x: str = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, q.rows, 1)
+    let x: str = v
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, 1, alloc_pool(mut a, 1))
+    let x: str = v
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, 1, alloc_pool(mut a, dd))
+    let x: str = v
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, 1, alloc_filled(mut a, 1, badf()))
+    let x: str = v
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, 1, dd)
+    let x: str = v
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, 1, insert(mut q, dd))
+    let x: str = v
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, 1, get(q, zeroed()))
+    let x: str = v
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = select(true, 1, q.rows)
+    let x: str = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    alloc_pool(mut a, 1)
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    alloc_pool(mut a, dd)
+    return 0
+}
+fn main() {}
+=== s8_literals_11
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    alloc_filled(mut a, 1, badf())
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    dd
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    insert(mut q, dd)
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    get(q, zeroed())
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    q.rows
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    match alloc_pool(mut a, 1) {
+    Some(x) {}
+    }
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    match alloc_pool(mut a, dd) {
+    Some(x) {}
+    }
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    match alloc_filled(mut a, 1, badf()) {
+    Some(x) {}
+    }
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    match dd {
+    Some(x) {}
+    }
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    match insert(mut q, dd) {
+    Some(x) {}
+    }
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    match get(q, zeroed()) {
+    Some(x) {}
+    }
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    match q.rows {
+    Some(x) {}
+    }
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1) + dd
+    let x: str = v
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd) + dd
+    let x: str = v
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf()) + dd
+    let x: str = v
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd + dd
+    let x: str = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd) + dd
+    let x: str = v
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed()) + dd
+    let x: str = v
+    return 0
+}
+fn main() {}
+=== s8_literals_12
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows + dd
+    let x: str = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = copy(alloc_pool(mut a, 1))
+    let x: str = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = copy(alloc_pool(mut a, dd))
+    let x: str = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = copy(alloc_filled(mut a, 1, badf()))
+    let x: str = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = copy(dd)
+    let x: str = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = copy(insert(mut q, dd))
+    let x: str = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = copy(get(q, zeroed()))
+    let x: str = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = copy(q.rows)
+    let x: str = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, 1)?
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_pool(mut a, dd)?
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, 1, badf())?
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = dd?
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut q, dd)?
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, zeroed())?
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = q.rows?
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badh(alloc_pool(mut a, 1))
+    let x: str = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badh(alloc_pool(mut a, dd))
+    let x: str = v
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badh(alloc_filled(mut a, 1, badf()))
+    let x: str = v
+    return 0
+}
+fn main() {}
+=== s8_literals_13
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badh(dd)
+    let x: str = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badh(insert(mut q, dd))
+    let x: str = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badh(get(q, zeroed()))
+    let x: str = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badh(q.rows)
+    let x: str = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = ok_or(alloc_pool(mut a, 1), 1)
+    let x: str = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = ok_or(alloc_pool(mut a, dd), 1)
+    let x: str = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = ok_or(alloc_filled(mut a, 1, badf()), 1)
+    let x: str = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = ok_or(dd, 1)
+    let x: str = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = ok_or(insert(mut q, dd), 1)
+    let x: str = v
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = ok_or(get(q, zeroed()), 1)
+    let x: str = v
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = ok_or(q.rows, 1)
+    let x: str = v
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, alloc_pool(mut a, 1), "s")
+    let x: i64 = v
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, alloc_pool(mut a, dd), "s")
+    let x: i64 = v
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, alloc_filled(mut a, 1, badf()), "s")
+    let x: i64 = v
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, dd, "s")
+    let x: i64 = v
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, insert(mut q, dd), "s")
+    let x: i64 = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, get(q, zeroed()), "s")
+    let x: i64 = v
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = alloc_filled(mut a, q.rows, "s")
+    let x: i64 = v
+    return 0
+}
+fn main() {}
+=== s8_literals_14
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut p, alloc_pool(mut a, 1))
+    let x: i64 = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut p, alloc_pool(mut a, dd))
+    let x: i64 = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut p, alloc_filled(mut a, 1, badf()))
+    let x: i64 = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut p, dd)
+    let x: i64 = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut p, insert(mut q, dd))
+    let x: i64 = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut p, get(q, zeroed()))
+    let x: i64 = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = insert(mut p, q.rows)
+    let x: i64 = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(p, alloc_pool(mut a, 1))
+    let x: i64 = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(p, alloc_pool(mut a, dd))
+    let x: i64 = v
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(p, alloc_filled(mut a, 1, badf()))
+    let x: i64 = v
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(p, dd)
+    let x: i64 = v
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(p, insert(mut q, dd))
+    let x: i64 = v
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(p, get(q, zeroed()))
+    let x: i64 = v
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(p, q.rows)
+    let x: i64 = v
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, alloc_pool(mut a, 1))
+    let x: i64 = v
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, alloc_pool(mut a, dd))
+    let x: i64 = v
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, alloc_filled(mut a, 1, badf()))
+    let x: i64 = v
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, dd)
+    let x: i64 = v
+    return 0
+}
+fn main() {}
+=== s8_literals_15
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, insert(mut q, dd))
+    let x: i64 = v
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, get(q, zeroed()))
+    let x: i64 = v
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = get(q, q.rows)
+    let x: i64 = v
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badf(alloc_pool(mut a, 1))
+    let x: i64 = v
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badf(alloc_pool(mut a, dd))
+    let x: i64 = v
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badf(alloc_filled(mut a, 1, badf()))
+    let x: i64 = v
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badf(dd)
+    let x: i64 = v
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badf(insert(mut q, dd))
+    let x: i64 = v
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badf(get(q, zeroed()))
+    let x: i64 = v
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    let v = badf(q.rows)
+    let x: i64 = v
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    for i in 0..alloc_pool(mut a, 1) {
+    let x: str = i
+    }
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    for i in 0..alloc_pool(mut a, dd) {
+    let x: str = i
+    }
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    for i in 0..alloc_filled(mut a, 1, badf()) {
+    let x: str = i
+    }
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    for i in 0..dd {
+    let x: str = i
+    }
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    for i in 0..insert(mut q, dd) {
+    let x: str = i
+    }
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    for i in 0..get(q, zeroed()) {
+    let x: str = i
+    }
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    for i in 0..q.rows {
+    let x: str = i
+    }
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    arena z(alloc_pool(mut a, 1)) {}
+    return 0
+}
+fn main() {}
+=== s8_literals_16
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    arena z(alloc_pool(mut a, dd)) {}
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    arena z(alloc_filled(mut a, 1, badf())) {}
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    arena z(dd) {}
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    arena z(insert(mut q, dd)) {}
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    arena z(get(q, zeroed())) {}
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    arena z(q.rows) {}
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[alloc_pool(mut a, 1)] = 1
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[alloc_pool(mut a, dd)] = 1
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[alloc_filled(mut a, 1, badf())] = 1
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[dd] = 1
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[insert(mut q, dd)] = 1
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[get(q, zeroed())] = 1
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[q.rows] = 1
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[0] = alloc_pool(mut a, 1)
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[0] = alloc_pool(mut a, dd)
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[0] = alloc_filled(mut a, 1, badf())
+    return 0
+}
+fn q16(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[0] = dd
+    return 0
+}
+fn q17(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[0] = insert(mut q, dd)
+    return 0
+}
+fn main() {}
+=== s8_literals_17
+struct Bad {
+}
+fn dd() {}
+fn dd() {}
+struct S3 {
+    e: Pool[Bad]
+    n: i64
+}
+struct S4 {
+    e: Pool[i64]
+    n: i64
+}
+struct S5 {
+    e: Pool[Zork]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn badh(h: Handle[Bad]) -> i64 {
+    return 1
+}
+fn q0(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[0] = get(q, zeroed())
+    return 0
+}
+fn q1(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    l[0] = q.rows
+    return 0
+}
+fn q2(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    append(mut l, alloc_pool(mut a, 1))
+    return 0
+}
+fn q3(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    append(mut l, alloc_pool(mut a, dd))
+    return 0
+}
+fn q4(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    append(mut l, alloc_filled(mut a, 1, badf()))
+    return 0
+}
+fn q5(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    append(mut l, dd)
+    return 0
+}
+fn q6(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    append(mut l, insert(mut q, dd))
+    return 0
+}
+fn q7(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    append(mut l, get(q, zeroed()))
+    return 0
+}
+fn q8(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    append(mut l, q.rows)
+    return 0
+}
+fn q9(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    return alloc_pool(mut a, 1)
+    return 0
+}
+fn q10(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    return alloc_pool(mut a, dd)
+    return 0
+}
+fn q11(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    return alloc_filled(mut a, 1, badf())
+    return 0
+}
+fn q12(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    return dd
+    return 0
+}
+fn q13(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    return insert(mut q, dd)
+    return 0
+}
+fn q14(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    return get(q, zeroed())
+    return 0
+}
+fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i64 {
+    return q.rows
+    return 0
+}
+fn main() {}
+=== s8_slice_of_result
+struct H {
+    e: [3]i64
+}
+fn made() -> [3]i64 {
+    return [1, 2, 3]
+}
+fn held() -> H {
+    return H{e: [1, 2, 3]}
+}
+fn total(s: ref []i64) -> i64 {
+    return s.len
+}
+fn change(s: mut []i64) {}
+fn f0() {
+    print(total(made()))
+}
+fn f1(a: [3]i64) {
+    print(total(copy(a)))
+}
+fn f2(a: [3]i64) {
+    print(total(a))
+}
+fn f3(a: [3]i64) {
+    print(total((a)))
+}
+fn f4() {
+    print(total([1, 2]))
+}
+fn f5() {
+    print(total(([1, 2])))
+}
+fn f6() {
+    print(total(filled(1)))
+}
+fn f7() {
+    print(total(zeroed()))
+}
+fn f8() {
+    print(total(held().e))
+}
+fn f9(h: ref H) {
+    print(total(h.e))
+}
+fn f10(h: ref H) {
+    change(mut h.e)
+}
+fn f13(a: [3]i64) {
+    change(mut a)
+}
+fn f14(o: ref Option[[3]i64]) {
+    match o {
+        Some(x) {
+            print(total(x))
+        }
+        None {}
+    }
+}
+fn f15(o: Option[[3]i64]) -> Option[i64] {
+    print(total(o?))
+    return None
+}
+fn main() {}
+=== s8_held_twice
+struct W {
+    p: Pool[i64]
+    q: Pool[i64]
+}
+fn f0(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in 0..p.rows.len + q.rows.len {
+        let h = insert(mut p, 1)
+    }
+}
+fn f1(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in 0..p.rows.len + q.rows.len {
+        let h = insert(mut q, 1)
+    }
+}
+fn f2(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in p.rows.len..q.rows.len {
+        let h = insert(mut p, 1)
+    }
+}
+fn f3(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in p.rows.len..q.rows.len {
+        let h = insert(mut q, 1)
+    }
+}
+fn f4(w: mut W) {
+    for i in 0..w.p.rows.len + w.q.rows.len {
+        let h = insert(mut w.q, 1)
+    }
+}
+fn f5(w: mut W) {
+    for i in 0..w.p.rows.len {
+        let h = insert(mut w.q, 1)
+    }
+}
+fn f6(p: mut Pool[i64]) {
+    for i in 0..select(true, p.rows.len, p.rows.len) {
+        let h = insert(mut p, 1)
+    }
+}
+fn f7(p: mut Pool[i64]) {
+    let n = p.rows.len
+    for i in 0..n {
+        let h = insert(mut p, 1)
+    }
+}
+fn f8(p: mut Pool[i64], a: ref [3]i64) {
+    for i in 0..a[p.rows.len] {
+        let h = insert(mut p, 1)
+    }
+}
+fn f9(p: mut Pool[i64]) {
+    for i in 0..p.rows[p.rows.len - 1] {
+        let h = insert(mut p, 1)
+    }
+}
+fn f10(p: mut Pool[i64]) {
+    for i in 0..p.rows[0] {
+        let h = insert(mut p, 1)
+    }
+}
+fn main() {}
+=== s8_one_arena_twice
+struct W {
+    p: Pool[i64]
+    q: Pool[i64]
+    n: i64
+}
+fn size(a: mut Arena) -> i64 {
+    return 1
+}
+fn f0(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: 1}
+}
+fn f1(a: mut Arena) {
+    let w = (W{p: (alloc_pool(mut a, 1)), q: alloc_pool(mut a, 1), n: 1})
+}
+fn f2(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, size(mut a)), q: alloc_pool(mut a, 1), n: 1}
+}
+fn f3(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: size(mut a)}
+}
+fn f4(a: mut Arena, b: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut b, 1), n: 1}
+}
+fn f5(a: mut Arena, b: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: size(mut b)}
+}
+fn main() {}
+=== s8_pools_wrong_places
+struct W {
+    p: Pool[i64]
+    n: i64
+}
+struct Two {
+    p: Pool[i64]
+    q: Pool[i64]
+}
+fn use(w: ref W) {}
+fn f0(a: mut Arena) {
+    use(W{p: alloc_pool(mut a, 1), n: 1})
+}
+fn f1(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), n: 1}
+    w = W{p: alloc_pool(mut a, 1), n: 1}
+}
+fn f2(a: mut Arena) {
+    let n = W{p: alloc_pool(mut a, 1), n: 1}.n
+}
+fn f3(a: mut Arena) {
+    let n = [W{p: alloc_pool(mut a, 1), n: 1}]
+}
+fn f4(a: mut Arena) {
+    let n = Some(W{p: alloc_pool(mut a, 1), n: 1})
+}
+fn f5(a: mut Arena) {
+    let w = W{n: 1, p: alloc_pool(mut a, 1)}
+}
+fn f6(a: mut Arena) {
+    let w = W{p: alloc_list(mut a, 1), n: 1}
+}
+fn f7(a: mut Arena) {
+    let q: Pool[i64] = alloc_pool(mut a, 1)
+    let w = W{p: q, n: 1}
+}
+fn f8(a: mut Arena) {
+    let w = W{p: zeroed(), n: 1}
+}
+fn f9(a: mut Arena) {
+    let w: W = zeroed()
+}
+fn f10(a: mut Arena) {
+    var w: W
+}
+fn f11(a: mut Arena) {
+    let w = W{p: select(true, 1, 2), n: 1}
+}
+fn main() {}
+=== s8_elements_are_no_cycle
+union U {
+    X(D)
+    Y
+}
+struct D {
+    f0: Handle[Option[U]]
+    f1: Handle[[n]Option[D]]
+}
+let n = 2
+fn main() {
+    let d: D = zeroed()
+    let u = U.X(d)
+    let e: Handle[Option[U]] = zeroed()
+    print(d.f0 == e)
+    match u {
+        U.X(g) {
+            print(g.f1 == d.f1)
+        }
+        U.Y {
+            print(0)
+        }
+    }
+}
+=== s8_view_elements_are_no_cycle
+let c = "s"
+union U {
+    X(D)
+}
+struct D {
+    f1: []Option[U]
+}
+fn main() {}
+=== s8_list_elements_are_no_cycle
+struct D {
+    f1: List[[n]Option[D]]
+}
+let n = 2
+fn main() {}
+=== s8_type_finished_late
+struct Node {
+    next: Result[u8, Handle[Option[Node]]]
+    around: Option[Handle[[2]Leaf]]
+}
+union Leaf {
+    X(i64)
+    Y
+}
+fn main() {
+    arena a(1000) {
+        var p: Pool[Option[Node]] = alloc_pool(mut a, 2)
+        let first = insert(mut p, None)
+        let node = Node{next: Err(first), around: None}
+        let second = insert(mut p, Some(node))
+        print(first == second)
+        match node.next {
+            Ok(e) {
+                print(e)
+            }
+            Err(h) {
+                print(h == first)
+            }
+        }
+    }
+}
+=== s8_pool_struct_later
+struct D {
+    f1: [n]C
+}
+let n = 3
+struct C {
+    f0: Handle[[n]D]
+    f1: Pool[i64]
+}
+fn main() {}
+=== s8_count_of_unknown_type
+struct Bad {
+}
+struct P {
+    e: Pool[i64]
+    n: i64
+}
+struct V {
+    e: Pool[Bad]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn good() -> i64 {
+    return 1
+}
+fn f1(a: mut Arena) {
+    let v = P{e: alloc_zeroed(mut a, badf()), n: 1}
+    let x = v.n + "a"
+}
+fn f2(a: mut Arena) {
+    let v = P{e: alloc_pool(mut a, good()), n: 1}
+    let x = v.n + "a"
+}
+fn f3(a: mut Arena) {
+    var v = V{e: alloc_pool(mut a, badf()), n: 1}
+    v = v
+}
+fn f4(a: mut Arena) {
+    var v = V{e: alloc_pool(mut a, good()), n: 1}
+    v = v
+}
+fn f5(a: mut Arena) {
+    let x: i64 = P{e: alloc_pool(mut a, badf()), n: 1}
+}
+fn f6(a: mut Arena) {
+    let x: i64 = P{e: alloc_pool(mut a, good()), n: 1}
+}
+fn main() {}
+=== s8_repeated_field_is_no_pool
+struct P {
+    x: i64
+}
+struct S {
+    a: i64
+    a: Pool[P]
+}
+struct T {
+    s: S
+    z: bool
+}
+fn f(t: ref T) {
+    let q: i64 = t.z
+}
+fn main() {}
+=== s8_repeated_field_after_a_pool
+struct P {
+    x: i64
+}
+struct S {
+    a: Pool[P]
+    a: i64
+}
+struct T {
+    s: S
+    z: bool
+}
+struct U {
+    b: Pool[P]
+    a: i64
+}
+struct W {
+    s: U
+    z: bool
+}
+fn f(t: ref T) {
+    let q: i64 = t.z
+}
+fn main() {}
+=== s8_repeated_field_in_a_cycle
+struct P {
+    x: i64
+}
+struct B {
+    f0: Option[B]
+    f0: Pool[P]
+}
+fn main() {}
+=== s8_rows_held_in_a_defer
+struct P {
+    x: i64
+}
+fn empty(p: mut Pool[P]) {}
+fn show(p: ref Pool[P]) {}
+fn f1(p: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        defer empty(mut p)
+    }
+}
+fn f2(p: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        defer show(p)
+    }
+}
+fn f3(p: mut Pool[P], n: i64) {
+    for i in 0..n {
+        defer empty(mut p)
+    }
+}
+fn f4(p: mut Pool[P], q: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        defer empty(mut q)
+    }
+}
+fn f5(p: mut Pool[P]) {
+    defer empty(mut p)
+    for i in 0..p.rows.len {
+        print(i)
+    }
+}
+fn f6(p: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        for k in 0..2 {
+            defer empty(mut p)
+        }
+    }
+}
+fn main() {}
+=== s8_value_of_a_constant_with_a_wrong_name
+let Bad: i32 = 16777217
+let Low: i32 = -1
+let good: i32 = 2
+struct N {
+    s: [Bad]u8
+    b: i64
+}
+struct L {
+    s: [Low]u8
+    b: i64
+}
+struct G {
+    s: [good]u8
+    b: i64
+}
+fn f1(h: ref N) {
+    let x: bool = h.b
+}
+fn f2(h: ref L) {
+    let x: bool = h.b
+}
+fn f3(h: ref G) {
+    let x: bool = h.b
+}
+fn f4(h: Handle[N]) {
+    print(u64(h))
+}
+fn main() {}
+=== s8_payload_of_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+union U {
+    A([c + 1]u64)
+}
+let d: U = U.A([1, true])
+fn main() {}
+=== s8_copy_in_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+union U {
+    A([c + 1]u64)
+}
+let d: U = U.A([1, copy(d)])
+fn main() {}
+=== s8_field_of_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+struct U {
+    a: [c + 1]u64
+}
+let d: U = U{a: [1, true]}
+fn main() {}
+=== s8_right_payload_of_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+union U {
+    A([c + 1]u64)
+}
+let d: U = U.A([1, 2])
+fn main() {}
+=== s8_circle_with_a_wrong_type
+let c2: V3 = zeroed()
+struct S1 {
+    x: [c1]i32
+}
+union V3 {
+    A(S1)
+}
+let c1: [c2]zork = [c4]
+let c4 = V3.A(1)
 fn main() {}

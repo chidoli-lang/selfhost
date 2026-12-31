@@ -6,17 +6,19 @@ import program
 import symbols
 import types
 
-// Whether an assignment or a function may change this place (7.3, 6.20, 8.3).
-// `initializes` is whether it would give a `let` its value. A name with an error is no
-// error of the place.
+// Whether an assignment or a function may change this place (7.3, 6.20, 8.3). `sign` is the operator
+// of the assignment, or `mut`. A name with an error is no error of the place.
 pub fn can_change(
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     place: i32,
-    initializes: bool,
+    sign: lexer.Kind,
 ) -> bool {
-    if facts.nodes.rows[place].kind == types.type_str {
+    let whole = facts.nodes.rows[place].kind
+    // Only what is in a view or a pool can change. What it is itself stays, but a function may change
+    // all of them except a string, which nothing changes.
+    if whole == types.type_str or sign != lexer.kind_mut and types.is_no_value(facts.types, whole) {
         return false
     }
     var node = place
@@ -37,10 +39,11 @@ pub fn can_change(
     }
     let kind = tree.nodes.rows[declaration].kind
     if kind == parser.node_let {
-        return initializes and node == place and program.initializer(tree, declaration) == parser.nothing
+        let initializes = sign == lexer.kind_assign and node == place
+        return initializes and program.initializer(tree, declaration) == parser.nothing
     }
     if kind == parser.node_param {
         return program.mode_of(tokens, tree, declaration) == lexer.kind_mut
     }
-    return kind == parser.node_var
+    return kind == parser.node_var or kind == parser.node_arena
 }

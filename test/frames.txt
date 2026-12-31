@@ -1,0 +1,72 @@
+# The cost of the frame (11.3) of a function that has the locals of test/compile_edge.sh and this statement.
+# It was found with the official compiler: with so much of the budget left it accepts the function, with one byte less not.
+888|fs(s)
+888|fs(l)
+920|fs([1, 2])
+889|fs([])
+888|fs(w.q.rows)
+888|fs((w.q).rows)
+888|fm(mut s)
+888|fm(mut l)
+888|fm(mut w.q.rows)
+888|fl(mut l)
+888|fp(mut p)
+888|fp(mut w.p)
+888|fw(mut w)
+888|fa(mut m)
+896|ft(mut p.rows[0])
+896|append(mut l, 3)
+904|append(mut l, s[0])
+888|clear(mut l)
+925|let k = insert(mut p, T{a: 1, b: 2})
+920|let k = insert(mut w.q, 4)
+924|let k = get(p, h)
+936|let k = get(w.p, fh(h))
+937|let k = set(mut p, h, T{a: 1, b: 2})
+924|let k = remove(mut p, h)
+948|let k = remove(mut w.p, handle_at(p, 0))
+920|let k = handle_at(p, 0)
+920|let k = handle_at(p, p.rows.len)
+888|let k = p.rows.len
+888|let k = w.p.rows.len
+896|let k = p.rows[0]
+882|let k = p.rows[0].b
+888|let k = w.p.rows[1].a
+896|let k = s[1]
+904|let k = l[s[1]]
+888|let k = l.len
+888|let k = s.len
+893|p.rows[0] = T{a: 1, b: 2}
+881|p.rows[0].b += 1
+896|s[1] = l[2]
+896|s[s[0]] = 3
+894|let k = is_utf8([1, 2])
+896|let k: [2]u8 = [1, 2]\nlet j = is_utf8(k)
+942|let k: [2]u8 = [1, 2]\nlet j = copy_string(mut m, k)
+942|let k: [2]u8 = [1, 2]\nfst(copy_string(mut m, k))
+942|let k: [2]u8 = [1, 2]\nlet j = copy_string(mut m, k).len
+935|let k: [2]u8 = [1, 2]\nprint(copy_string(mut m, k)[1])
+941|let k: []T = alloc_filled(mut m, 3, T{a: 1, b: 2})
+936|let k: []T = alloc_zeroed(mut m, s[0])
+929|let k: []u8 = alloc_filled(mut m, 3, 7)
+929|let k = alloc_filled(mut m, 3, t.b)
+944|let k: List[T] = alloc_list(mut m, 3)
+976|let k: Pool[Handle[T]] = alloc_pool(mut m, 3)
+904|arena y(3) {\n}
+928|arena y(s[0]) {\nlet z = 1\n}
+976|arena y(s[0] + 1) {\narena x(3) {\nfa(mut x)\n}\n}
+906|for i in 0..p.rows.len {\nlet b = p.rows[i].b\n}
+896|for i in 0..s.len {\n}
+898|let k = h == h
+910|let k = h != fh(h)
+956|let k: [3]Handle[T] = filled(h)
+896|let k: Handle[Handle[T]] = zeroed()
+924|match get(p, h) {\nSome(x) {\nprint(x.a)\n}\nNone {\n}\n}
+916|let k: Option[Handle[T]] = Some(h)
+896|defer append(mut l, 3)
+888|defer clear(mut l)
+888|defer fs(l)
+920|defer fs([1, 2])
+888|defer fp(mut w.p)
+891|assert(is_utf8([3]))
+920|fs(([1, 2]))

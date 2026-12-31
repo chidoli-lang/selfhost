@@ -1,0 +1,120 @@
+// Every way out of an arena gives its bytes back (14.13). `whole` can only open if all others are closed.
+let gib = 1073741824
+
+fn whole() {
+    arena all(gib) {
+        var a: []u8 = alloc_filled(mut all, 3, 200)
+        a[2] = 9
+    }
+}
+
+fn note(n: i64) {
+    print(n)
+}
+
+fn by_return(n: i64) -> i64 {
+    arena a(gib / 2) {
+        let s: []i64 = alloc_filled(mut a, 2, n)
+        if n > 3 {
+            arena b(gib / 2) {
+                let t: []i64 = alloc_filled(mut b, 2, 100)
+                return s[1] + t[0]
+            }
+        }
+        return s[0]
+    }
+}
+
+fn by_question(o: Option[i64]) -> Option[i64] {
+    arena a(gib / 2) {
+        defer note(1)
+        arena b(gib / 2) {
+            var l: List[i64] = alloc_list(mut b, 4)
+            defer note(2)
+            append(mut l, o?)
+            defer note(l[0])
+            let more = checked_add(l[0], 1)?
+            append(mut l, more)
+            return Some(l[1])
+        }
+    }
+}
+
+fn by_loops() -> i64 {
+    var sum = 0
+    for i in 0..6 {
+        arena a(gib / 2) {
+            let s: []i64 = alloc_filled(mut a, 2, i)
+            defer note(s[1])
+            if i == 1 {
+                continue
+            }
+            for {
+                arena b(gib / 2) {
+                    let t: []i64 = alloc_filled(mut b, 1, i * 10)
+                    sum += t[0]
+                    if i == 2 {
+                        break
+                    }
+                    if i == 4 {
+                        return sum
+                    }
+                }
+                break
+            }
+            if i == 3 {
+                sum += s[0]
+            }
+        }
+        whole()
+    }
+    return -1
+}
+
+fn by_match(o: Option[i64]) -> i64 {
+    for {
+        arena a(gib) {
+            match o {
+                Some(x) {
+                    if x == 1 {
+                        break
+                    }
+                    return x
+                }
+                None {
+                    return -5
+                }
+            }
+        }
+    }
+    return 11
+}
+
+fn main() {
+    whole()
+    print(by_return(1))
+    whole()
+    print(by_return(4))
+    whole()
+    print(by_loops())
+    whole()
+    print(by_match(Some(1)))
+    whole()
+    print(by_match(Some(2)))
+    print(by_match(None))
+    whole()
+    match by_question(Some(5)) {
+        Some(x) {
+            print(x)
+        }
+        None {}
+    }
+    whole()
+    match by_question(None) {
+        Some(x) {}
+        None {
+            print("none")
+        }
+    }
+    whole()
+}

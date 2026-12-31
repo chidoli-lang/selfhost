@@ -10,41 +10,33 @@ pub type Feature = distinct u8
 
 pub let feature_none: Feature = 0
 
-let feature_arena: Feature = 1
+let feature_module: Feature = 1
 
-let feature_slice: Feature = 2
+let feature_export: Feature = 2
 
-let feature_list: Feature = 3
+let feature_generic: Feature = 3
 
-let feature_pool: Feature = 4
+let feature_map: Feature = 4
 
-let feature_module: Feature = 5
+let feature_lanes: Feature = 5
 
-let feature_export: Feature = 6
+let feature_math: Feature = 6
 
-let feature_generic: Feature = 7
+let feature_column: Feature = 7
 
-let feature_map: Feature = 8
+let feature_resource: Feature = 8
 
-let feature_lanes: Feature = 9
+let feature_extern: Feature = 9
 
-let feature_math: Feature = 10
+let feature_saves: Feature = 10
 
-let feature_column: Feature = 11
+let feature_bytes: Feature = 11
 
-let feature_resource: Feature = 12
+let feature_attempt: Feature = 12
 
-let feature_extern: Feature = 13
+let feature_noalloc: Feature = 13
 
-let feature_saves: Feature = 14
-
-let feature_bytes: Feature = 15
-
-let feature_attempt: Feature = 16
-
-let feature_noalloc: Feature = 17
-
-let feature_clock: Feature = 18
+let feature_clock: Feature = 14
 
 pub struct Missing {
     feature: Feature
@@ -70,7 +62,8 @@ pub fn first_missing(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts
             let has_types = node.kind == parser.node_type and node.child != parser.nothing
             // The predeclared names that are no types are errors with brackets too.
             let id = facts.nodes.rows[i].id
-            let known = id > symbols.name_bool and id < symbols.name_known_end and id != symbols.name_str
+            let named = id == symbols.name_str or id == symbols.name_arena
+            let known = id > symbols.name_bool and id < symbols.name_known_end and not named
             if here.feature == feature_none and has_types and not known {
                 here.feature = feature_generic
             }
@@ -106,34 +99,13 @@ fn of_node(kind: parser.NodeKind) -> Feature {
     if kind == parser.node_type_param {
         return feature_generic
     }
-    if kind == parser.node_slice_type {
-        return feature_slice
-    }
-    if kind == parser.node_soa_type {
-        return feature_column
-    }
-    if kind == parser.node_arena {
-        return feature_arena
-    }
-    return feature_none
+    return select(kind == parser.node_soa_type, feature_column, feature_none)
 }
 
 // A name that the program declares has none.
 fn of_name(id: i32) -> Feature {
     if id < symbols.name_known_end or id >= symbols.name_clock_end {
         return feature_none
-    }
-    if id < symbols.name_arena_end {
-        return feature_arena
-    }
-    if id < symbols.name_slice_end {
-        return feature_slice
-    }
-    if id < symbols.name_list_end {
-        return feature_list
-    }
-    if id < symbols.name_pool_end {
-        return feature_pool
     }
     if id < symbols.name_map_end {
         return feature_map
@@ -155,15 +127,7 @@ fn of_name(id: i32) -> Feature {
 
 // The names in test/features.txt.
 pub fn write_feature(feature: Feature, out: mut []u8, used: mut i64) {
-    if feature == feature_arena {
-        output.write_text("arena", mut out, mut used)
-    } else if feature == feature_slice {
-        output.write_text("slice", mut out, mut used)
-    } else if feature == feature_list {
-        output.write_text("list", mut out, mut used)
-    } else if feature == feature_pool {
-        output.write_text("pool", mut out, mut used)
-    } else if feature == feature_module {
+    if feature == feature_module {
         output.write_text("module", mut out, mut used)
     } else if feature == feature_export {
         output.write_text("export", mut out, mut used)

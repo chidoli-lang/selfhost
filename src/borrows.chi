@@ -1,58 +1,68 @@
-// Exclusive borrows (8.7): what is passed as `mut` may appear nowhere else in its statement.
+// Exclusive borrows (8.7): what is passed as `mut` may appear nowhere else in its statement. And
+// the pools whose rows a loop holds (8.8).
 //
 // The paths of all places of a statement are put into a tree of steps, so that a statement with
 // 100,000 of them takes no longer than the sum of their lengths. A field is one step, and all
-// indices are the same step.
+// indices are the same step. The pools that are held at this point are in a tree of their own.
 
 import pairs
 import parser
 import program
+import symbols
 
 pub struct Row {
     // How many places end here, and how many end here or go on from here.
     ends: i32
     through: i32
+    // How many of those that end here are the arenas of one literal of a struct with pools, which may be
+    // the same one.
+    shared: i32
 }
 
 pub struct Paths {
+    // The first row is the top of the tree of what is held.
     rows: Pool[Row]
     // From a row and a step to the next row.
     found: Pool[pairs.Pair]
 }
 
-// A name or a step gives at most one row, a statement with a `mut` one more.
+// A name or a step gives at most one row, a statement with a `mut` one more. What a loop holds
+// stands in its head too.
 pub fn capacity(length: i64) -> i64 {
-    return parser.node_capacity(length)
+    return parser.node_capacity(length) * 2 + 1
 }
 
 pub fn pool_bytes(length: i64) -> i64 {
-    return capacity(length) * (8 + 12) + pairs.pool_bytes(capacity(length)) + 16
+    return capacity(length) * (12 + 12) + pairs.pool_bytes(capacity(length)) + 16
+}
+
+pub fn begin(paths: mut Paths, length: i64) {
+    pairs.begin(mut paths.found, capacity(length))
+    let top = add_row(mut paths)
 }
 
 // Gives the first `mut` of a statement whose place is used elsewhere in it, as a node, or
-// `nothing`. `first` to before `end` are the nodes of its expressions.
+// `nothing`. `first` to before `end` are the nodes of its expressions. `literal` is the literal of a
+// struct with pools that a local starts with, or `nothing`.
 pub fn find_wrong(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     first: i32,
     end: i32,
-    length: i64,
+    literal: i32,
     paths: mut Paths,
 ) -> i32 {
-    if paths.found.rows.len == 0 {
-        pairs.begin(mut paths.found, capacity(length))
-    }
     let top = add_row(mut paths)
     for node in first..end {
         // `None` is no place.
         if tree.nodes.rows[node].kind == parser.node_name and facts.nodes.rows[node].place {
-            add_path(tree, facts, top, node, mut paths)
+            add_path(tree, facts, top, node, literal, mut paths)
         }
     }
     for node in first..end {
         let borrowed = facts.nodes.rows[node].role == program.role_mut
         if borrowed and tree.nodes.rows[node].kind == parser.node_name {
-            let wrong = check_path(tree, facts, top, node, paths)
+            let wrong = check_path(tree, facts, top, node, literal, paths)
             if wrong != parser.nothing {
                 return wrong
             }
@@ -63,7 +73,7 @@ pub fn find_wrong(
 
 fn add_row(paths: mut Paths) -> i32 {
     let row = i32(paths.rows.rows.len)
-    let h = insert(mut paths.rows, Row{ends: 0, through: 0})
+    let h = insert(mut paths.rows, Row{ends: 0, through: 0, shared: 0})
     return row
 }
 
@@ -84,25 +94,51 @@ fn next_of_path(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i
     return next
 }
 
-fn add_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32, paths: mut Paths) {
+// The row after this one for the step of a node. It is made if it is not there.
+fn go_on(tree: ref parser.Tree, facts: ref program.Facts, row: i32, node: i32, paths: mut Paths) -> i32 {
+    let step = step_of(tree, facts, node)
+    let next = pairs.find(paths.found, row, step)
+    if next != parser.nothing {
+        return next
+    }
+    let made = add_row(mut paths)
+    pairs.add(mut paths.found, row, step, made)
+    return made
+}
+
+fn add_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32, literal: i32, paths: mut Paths) {
     var row = top
     var node = name
     for node != parser.nothing {
-        let step = step_of(tree, facts, node)
-        var next = pairs.find(paths.found, row, step)
-        if next == parser.nothing {
-            next = add_row(mut paths)
-            pairs.add(mut paths.found, row, step, next)
-        }
-        row = next
+        row = go_on(tree, facts, row, node, mut paths)
         paths.rows.rows[row].through += 1
         node = next_of_path(tree, facts, node)
     }
     paths.rows.rows[row].ends += 1
+    if is_shared(tree, facts, name, literal) {
+        paths.rows.rows[row].shared += 1
+    }
+}
+
+// Whether this is the arena of an `alloc_pool` that is the whole value of a field of this literal.
+fn is_shared(tree: ref parser.Tree, facts: ref program.Facts, name: i32, literal: i32) -> bool {
+    let around = tree.nodes.rows[name].parent
+    if literal == parser.nothing or tree.nodes.rows[around].kind != parser.node_mut {
+        return false
+    }
+    let call = tree.nodes.rows[around].parent
+    if tree.nodes.rows[call].kind != parser.node_call or facts.nodes.rows[call].id != symbols.name_alloc_pool {
+        return false
+    }
+    var part = tree.nodes.rows[call].parent
+    for tree.nodes.rows[part].kind == parser.node_paren {
+        part = tree.nodes.rows[part].parent
+    }
+    return tree.nodes.rows[part].kind == parser.node_init and tree.nodes.rows[part].parent == literal
 }
 
 // Gives the `mut` at the end of this path if another path overlaps it.
-fn check_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32, paths: ref Paths) -> i32 {
+fn check_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32, literal: i32, paths: ref Paths) -> i32 {
     var row = top
     var node = name
     var above = false
@@ -115,8 +151,71 @@ fn check_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i
         above = above or paths.rows.rows[row].ends > 0
         node = next
     }
-    if above or paths.rows.rows[row].through > 1 {
+    let last = paths.rows.rows[row]
+    let allowed = select(is_shared(tree, facts, name, literal), last.shared, 1)
+    if above or last.through > allowed {
         return tree.nodes.rows[node].parent
     }
     return parser.nothing
+}
+
+// Rows held by a loop.
+//
+// Adds the pools whose number of rows is read in the end of a range, or takes them away again after the
+// loop: `change` is 1 or -1. Gives how many there are.
+pub fn hold(tree: ref parser.Tree, facts: ref program.Facts, end: i32, change: i32, paths: mut Paths) -> i32 {
+    var count: i32 = 0
+    for node in program.first_part(tree, end)..end + 1 {
+        if tree.nodes.rows[node].kind != parser.node_member or facts.nodes.rows[node].symbol != program.symbol_rows {
+            continue
+        }
+        let step = program.next_step(tree, node)
+        if step != parser.nothing and program.is_length(tree, facts, step) {
+            var row: i32 = 0
+            var at = program.root_of(tree, node)
+            for at != node {
+                row = go_on(tree, facts, row, at, mut paths)
+                paths.rows.rows[row].through += change
+                at = program.next_step(tree, at)
+            }
+            paths.rows.rows[row].ends += change
+            count += 1
+        }
+    }
+    return count
+}
+
+// Gives the first `mut` in these nodes with which a function could add or remove rows that a loop
+// holds, or `nothing`.
+pub fn find_held(tree: ref parser.Tree, facts: ref program.Facts, first: i32, end: i32, paths: ref Paths) -> i32 {
+    for name in first..end {
+        let borrowed = facts.nodes.rows[name].role == program.role_mut
+        if borrowed and tree.nodes.rows[name].kind == parser.node_name {
+            var row: i32 = 0
+            var node = name
+            for row != parser.nothing {
+                row = pairs.find(paths.found, row, step_of(tree, facts, node))
+                let next = program.next_step(tree, node)
+                if next == parser.nothing {
+                    break
+                }
+                node = next
+            }
+            let marked = tree.nodes.rows[node].parent
+            if row != parser.nothing and may_change(facts, tree.nodes.rows[marked].parent, paths.rows.rows[row]) {
+                return marked
+            }
+        }
+    }
+    return parser.nothing
+}
+
+// Whether a call may add or remove rows, if its `mut` argument is what `row` says.
+fn may_change(facts: ref program.Facts, call: i32, row: Row) -> bool {
+    let id = facts.nodes.rows[call].id
+    if id == symbols.name_insert or id == symbols.name_remove {
+        return row.ends > 0
+    }
+    // A function of the program can do it with the pool, and with all that it is a part of.
+    return facts.nodes.rows[call].symbol != parser.nothing and row.through > 0
 }

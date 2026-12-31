@@ -10,9 +10,10 @@ import types
 
 // Whether a binary operator other than a shift, `and` and `or` has operands with this base
 // type.
-pub fn takes(operator: lexer.Kind, base: types.Type) -> bool {
+pub fn takes(table: ref Pool[types.Row], operator: lexer.Kind, base: types.Type) -> bool {
     if operator == lexer.kind_equal or operator == lexer.kind_not_equal {
-        return types.is_primitive(base)
+        // Handles can be compared, but have no order (5.17).
+        return types.is_primitive(base) or types.has_form(table, base, types.form_handle)
     }
     if operator >= lexer.kind_percent and operator <= lexer.kind_caret {
         return types.is_integer(base)
@@ -63,7 +64,7 @@ pub fn type_literal(
         } else {
             let next = tree.nodes.rows[here.child].next
             bad = facts.nodes.rows[here.child].bad or next != parser.nothing and facts.nodes.rows[next].bad
-            if not bad and here.kind != parser.node_paren and not operates(tokens, tree, node, base) {
+            if not bad and here.kind != parser.node_paren and not operates(tokens, tree, facts, node, base) {
                 code = 4002
                 token = here.name
             }
@@ -88,11 +89,17 @@ pub fn type_literal(
 }
 
 // Whether the operator of a part of a literal expression has operands with this base type.
-fn operates(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32, base: types.Type) -> bool {
+fn operates(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    base: types.Type,
+) -> bool {
     let here = tree.nodes.rows[node]
     let operator = tokens.rows[here.name].kind
     if here.kind == parser.node_binary {
-        return takes(operator, base)
+        return takes(facts.types, operator, base)
     }
     return takes_unary(operator, base)
 }

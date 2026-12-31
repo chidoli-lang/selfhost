@@ -59,7 +59,7 @@ pub let means_doubtful: Meaning = 1
 
 pub let means_local: Meaning = 2
 
-// A primitive type, `str`, `Option` or `Result`.
+// A primitive type, `str`, `Arena`, or a name that has types in brackets, such as `Option`.
 pub let means_built_in_type: Meaning = 3
 
 pub let means_built_in: Meaning = 4
@@ -83,8 +83,10 @@ pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
         return means_doubtful
     }
     if id < symbols.name_clock_end {
-        let with_brackets = id == symbols.name_option or id == symbols.name_result
-        let is_type = id <= symbols.name_bool or id == symbols.name_str or with_brackets
+        let unions = id == symbols.name_option or id == symbols.name_result
+        let pools = id == symbols.name_pool or id == symbols.name_handle
+        let named = id <= symbols.name_bool or id == symbols.name_str or id == symbols.name_arena
+        let is_type = named or unions or pools or id == symbols.name_list
         return select(is_type, means_built_in_type, means_built_in)
     }
     if name.declaration == parser.nothing {

@@ -14,12 +14,24 @@ pub fn write_label(letter: ref str, row: i32, out: mut []u8, used: mut i64) {
 // base type.
 pub fn write_type(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
     let kind = types.base_of(facts.types, t)
+    let form = facts.types.rows[i32(kind)].form
     if kind == types.type_none {
         output.write_text("void", mut out, mut used)
     } else if kind == types.type_bool {
         output.write_text("bool", mut out, mut used)
     } else if kind == types.type_str {
         output.write_text("chd_str", mut out, mut used)
+    } else if form == types.form_slice {
+        // These are the same for all elements.
+        output.write_text("chd_slice", mut out, mut used)
+    } else if form == types.form_list {
+        output.write_text("chd_list", mut out, mut used)
+    } else if form == types.form_pool {
+        output.write_text("chd_pool", mut out, mut used)
+    } else if form == types.form_handle {
+        output.write_text("chd_handle", mut out, mut used)
+    } else if form == types.form_arena {
+        output.write_text("chd_arena", mut out, mut used)
     } else if not types.is_primitive(kind) {
         write_label("y", i32(kind), mut out, mut used)
     } else {

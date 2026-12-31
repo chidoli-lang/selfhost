@@ -1,0 +1,49 @@
+// `is_utf8` for each way to begin and to go on with up to four bytes: the bytes at which the answer changes (10.7).
+let edges: [16]u8 = [0, 65, 127, 128, 143, 144, 159, 160, 191, 192, 224, 237, 240, 244, 245, 255]
+
+fn main() {
+    var bytes: [4]u8 = [0, 0, 0, 0]
+    var seen = 0
+    for first in 0..256 {
+        bytes[0] = u8(first)
+        var good = 0
+        for i in 0..16 {
+            bytes[1] = edges[i]
+            for j in 0..16 {
+                bytes[2] = edges[j]
+                for k in 0..16 {
+                    bytes[3] = edges[k]
+                    if is_utf8(bytes) {
+                        good += 1
+                        seen = (seen * 31 + first * 4096 + i * 256 + j * 16 + k) % 1_000_003
+                    }
+                }
+            }
+        }
+        if good > 0 {
+            print(good)
+        }
+    }
+    print(seen)
+    arena a(8) {
+        // What is cut off at the end.
+        for first in 0..256 {
+            var short: []u8 = alloc_filled(mut a, 0, 0)
+            var good = 0
+            for i in 0..16 {
+                let two = [u8(first), edges[i]]
+                if is_utf8(two) {
+                    good += 1
+                }
+                let three = [u8(first), edges[i], 128]
+                if is_utf8(three) {
+                    good += 100
+                }
+            }
+            let one = [u8(first)]
+            if is_utf8(one) != is_utf8(short) or good > 0 {
+                print(good)
+            }
+        }
+    }
+}
