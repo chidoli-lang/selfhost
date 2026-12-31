@@ -245,9 +245,11 @@ the table in "The review". None of them has arrays, where leaving out checks mat
 
 ## Other machines
 
-GCC 15.2 on Linux x86-64: 416 programs of `test/compile.txt` and `test/programs`, with `-O2` and
-with sanitizers, all the same as here. This ran before the changes of the review. The
-frames for x86-64 were measured with `clang -arch x86_64`: 799 functions, none over the
-limit, the worst again 0.22 of what is allowed.
+GCC 15.2 on Linux x86-64, after the review: 422 programs of `test/compile.txt`, `test/programs`
+and `test/speed`, with `-O2` and with the sanitizers for undefined behavior and addresses. All have
+the same output and exit code as with clang here, and GCC gives no warning. The frames that GCC
+makes pass `test/compile_stack.sh` too. The script for this is not in this repository.
 
-Not tested: the C after the review with GCC, and the frames that GCC makes.
+A checker with random programs, right and wrong, written by a third agent from the specification,
+also outside of this repository: 9,039 programs in six runs, two of them after the repairs. None
+is different. It had not found the defects of the review either.
