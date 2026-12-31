@@ -250,7 +250,7 @@ fn find_modules(source: ref []u8, tokens: mut Pool[lexer.Token], tree: ref Tree,
     var heads: []i32 = alloc_filled(mut work, size, nothing)
     var links: []i32 = alloc_filled(mut work, count, nothing)
     for i in 0..count {
-        let slot = hash_of(source, tokens.rows[tree.nodes.rows[i].name]) % size
+        let slot = i64(tokens.rows[tree.nodes.rows[i].name].hash) % size
         links[i] = heads[slot]
         heads[slot] = i32(i)
     }
@@ -258,7 +258,7 @@ fn find_modules(source: ref []u8, tokens: mut Pool[lexer.Token], tree: ref Tree,
         let token = tokens.rows[i]
         if token.kind == lexer.kind_name and tokens.rows[i + 1].kind == lexer.kind_dot and
             tokens.rows[i - 1].kind != lexer.kind_dot {
-            var row = heads[hash_of(source, token) % size]
+            var row = heads[i64(token.hash) % size]
             for row != nothing and not same_text(source, token, tokens.rows[tree.nodes.rows[row].name]) {
                 row = links[row]
             }
@@ -267,14 +267,6 @@ fn find_modules(source: ref []u8, tokens: mut Pool[lexer.Token], tree: ref Tree,
             }
         }
     }
-}
-
-fn hash_of(source: ref []u8, token: lexer.Token) -> i64 {
-    var hash: u32 = 2166136261
-    for i in token.start..token.start + token.length {
-        hash = wrapping_mul(hash ^ u32(source[i]), 16777619)
-    }
-    return i64(hash)
 }
 
 fn same_text(source: ref []u8, a: lexer.Token, b: lexer.Token) -> bool {

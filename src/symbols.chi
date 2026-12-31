@@ -89,6 +89,8 @@ pub struct Name {
     // Where it stands first: in the source, or in `words` for one that `begin` adds.
     start: i32
     length: i32
+    // The next name in the same chain of `heads`, or `nothing`.
+    next: i32
     // The first declaration of this name, a row of `declarations`, or `nothing`. No row
     // for a predeclared name: a declaration cannot take it (4.2).
     declaration: i32
@@ -105,9 +107,9 @@ pub struct Name {
 
 pub struct Names {
     list: Pool[Name]
-    // From a hash to a row of `list`, or `nothing`; the next free place is taken if
-    // one is full. The number of places is a power of 2.
-    places: Pool[i32]
+    // From a hash to the last name with it, a row of `list`, or `nothing`; the others follow by
+    // `next`. The number of heads is a power of 2.
+    heads: Pool[i32]
     words: Pool[u8]
 }
 
@@ -116,10 +118,13 @@ fn name_capacity(length: i64) -> i64 {
     return parser.node_capacity(length) + i64(name_first_own)
 }
 
-// At most half of the places are ever taken.
-fn place_count(length: i64) -> i64 {
+// Every head is filled at the start, so there are never more than this. The largest source can have
+// 15 names for each one then, but few files have as many names as that.
+let max_heads = 65536
+
+pub fn head_capacity(length: i64) -> i64 {
     var count = 256
-    for count < 2 * name_capacity(length) {
+    for count < name_capacity(length) and count < max_heads {
         count *= 2
     }
     return count
@@ -129,24 +134,20 @@ pub fn list_capacity(length: i64) -> i64 {
     return name_capacity(length)
 }
 
-pub fn place_capacity(length: i64) -> i64 {
-    return place_count(length)
-}
-
 pub fn word_capacity() -> i64 {
     return max_words
 }
 
 // The bytes of the three pools in an arena.
 pub fn pool_bytes(length: i64) -> i64 {
-    return name_capacity(length) * (20 + 12) + place_count(length) * (4 + 12) + max_words * (1 + 12) + 48
+    return name_capacity(length) * (24 + 12) + head_capacity(length) * (4 + 12) + max_words * (1 + 12) + 48
 }
 
 // Fills `names`, which is empty and has the capacities above, with the predeclared
 // names, `main` and `len`.
 pub fn begin(names: mut Names, length: i64) {
-    for i in 0..place_count(length) {
-        let h = insert(mut names.places, parser.nothing)
+    for i in 0..head_capacity(length) {
+        let h = insert(mut names.heads, parser.nothing)
     }
     // A string cannot be stored, so there can be no array of these words. Their order
     // is that of the constants above.
@@ -167,48 +168,36 @@ pub fn begin(names: mut Names, length: i64) {
 
 // Each word ends with a blank. They are all different, so nothing is compared.
 fn add_words(names: mut Names, text: ref str) {
-    var hash = hash_start
+    var hash = lexer.hash_start
     var start = i32(names.words.rows.len)
     for i in 0..text.len {
         if text[i] != ' ' {
-            hash = hash_step(hash, text[i])
+            hash = lexer.hash_step(hash, text[i])
             let h = insert(mut names.words, text[i])
         } else {
             let end = i32(names.words.rows.len)
-            var place = first_place(names, hash)
-            for names.places.rows[place] != parser.nothing {
-                place = next_place(names, place)
-            }
             // The names of types and of cases are no names for a field (4.1).
             let snake = names.words.rows[start] >= 'a'
-            let row = add_name(mut names, start, end - start, snake, false)
-            names.places.rows[place] = row
-            hash = hash_start
+            let head = head_of(names, hash)
+            let row = add_name(mut names, head, start, end - start, snake, false)
+            hash = lexer.hash_start
             start = end
         }
     }
 }
 
-let hash_start: u32 = 2166136261
-
-fn hash_step(hash: u32, b: u8) -> u32 {
-    return wrapping_mul(hash ^ u32(b), 16777619)
-}
-
-fn first_place(names: ref Names, hash: u32) -> i64 {
+fn head_of(names: ref Names, hash: u32) -> i64 {
     // The low bits of this hash depend on few bits of each byte.
-    return i64(hash ^ hash >> 15) & names.places.rows.len - 1
+    return i64(hash ^ hash >> 15) & names.heads.rows.len - 1
 }
 
-fn next_place(names: ref Names, place: i64) -> i64 {
-    return place + 1 & names.places.rows.len - 1
-}
-
-fn add_name(names: mut Names, start: i32, length: i32, snake: bool, pascal: bool) -> i32 {
+// Adds a name to the chain of this head.
+fn add_name(names: mut Names, head: i64, start: i32, length: i32, snake: bool, pascal: bool) -> i32 {
     let row = i32(names.list.rows.len)
     let name = Name{
         start: start,
         length: length,
+        next: names.heads.rows[head],
         declaration: parser.nothing,
         local: parser.nothing,
         snake: snake,
@@ -216,36 +205,28 @@ fn add_name(names: mut Names, start: i32, length: i32, snake: bool, pascal: bool
         doubtful: false,
     }
     let h = insert(mut names.list, name)
+    names.heads.rows[head] = row
     return row
 }
 
 // The number of the name that this token is.
 pub fn number_of(source: ref []u8, token: lexer.Token, names: mut Names) -> i32 {
-    var hash = hash_start
-    for i in token.start..token.start + token.length {
-        hash = hash_step(hash, source[i])
-    }
-    var place = first_place(names, hash)
-    for {
-        let row = names.places.rows[place]
-        if row == parser.nothing {
-            break
-        }
-        if names.list.rows[row].length == token.length {
-            let start = names.list.rows[row].start
+    let head = head_of(names, token.hash)
+    var row = names.heads.rows[head]
+    for row != parser.nothing {
+        let name = names.list.rows[row]
+        if name.length == token.length {
             if row < name_first_own {
-                if same_bytes(names.words.rows, start, source, token.start, token.length) {
+                if same_bytes(names.words.rows, name.start, source, token.start, token.length) {
                     return row
                 }
-            } else if same_bytes(source, start, source, token.start, token.length) {
+            } else if same_bytes(source, name.start, source, token.start, token.length) {
                 return row
             }
         }
-        place = next_place(names, place)
+        row = name.next
     }
-    let made = add_name(mut names, token.start, token.length, is_snake(source, token), is_pascal(source, token))
-    names.places.rows[place] = made
-    return made
+    return add_name(mut names, head, token.start, token.length, is_snake(source, token), is_pascal(source, token))
 }
 
 fn same_bytes(a: ref []u8, at: i32, b: ref []u8, from: i32, length: i32) -> bool {

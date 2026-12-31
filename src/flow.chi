@@ -43,28 +43,49 @@ pub struct Sets {
 // Blocks, and with them `if` and `for`, are at most 256 deep, and one of them is the body.
 let max_depth = 255
 
-// A declaration without a value has four tokens.
-pub fn depth_capacity(length: i64) -> i64 {
-    return parser.node_capacity(length) / 4 + 1
+// Of the function with the most variables that are followed: how many it has.
+pub fn most_variables(tree: ref parser.Tree, facts: ref program.Facts) -> i64 {
+    var most = 0
+    for i in 0..facts.declarations.rows.len {
+        let function = facts.declarations.rows[i]
+        if tree.nodes.rows[function.node].kind == parser.node_fn {
+            var count = 0
+            for node in function.first..function.node {
+                count += select(starts_without_value(tree, node), 1, 0)
+            }
+            most = select(count > most, count, most)
+        }
+    }
+    return most
+}
+
+fn starts_without_value(tree: ref parser.Tree, node: i32) -> bool {
+    let kind = tree.nodes.rows[node].kind
+    return (kind == parser.node_let or kind == parser.node_var) and program.initializer(tree, node) == parser.nothing
 }
 
 fn width_of(count: i64) -> i64 {
     return count / 64 + 1
 }
 
-pub fn row_capacity(length: i64) -> i64 {
-    return width_of(depth_capacity(length)) * 2 * (1 + sets_for_each * (max_depth + 1))
+// The rows of the sets for a function with this many variables. All of them are filled, so the pool is
+// made as large as the program needs, not as large as a file of its length could need: that is
+// a thousand times as much.
+pub fn row_capacity(variables: i64) -> i64 {
+    return width_of(variables) * 2 * (1 + sets_for_each * (max_depth + 1))
 }
 
 pub fn pool_bytes(length: i64) -> i64 {
-    return row_capacity(length) * (8 + 12) + depth_capacity(length) * (4 + 12) + 32
+    // A declaration without a value has four tokens.
+    let variables = parser.node_capacity(length) / 4 + 1
+    return row_capacity(variables) * (8 + 12) + variables * (4 + 12) + 32
 }
 
-pub fn begin(sets: mut Sets, length: i64) {
-    for i in 0..row_capacity(length) {
+pub fn begin(sets: mut Sets, variables: i64) {
+    for i in 0..row_capacity(variables) {
         let h = insert(mut sets.rows, 0)
     }
-    for i in 0..depth_capacity(length) {
+    for i in 0..variables {
         let h = insert(mut sets.depths, 0)
     }
 }
@@ -113,7 +134,7 @@ fn number_variables(tree: ref parser.Tree, facts: mut program.Facts, function: p
     for i in function.first..function.node {
         let kind = tree.nodes.rows[i].kind
         if kind == parser.node_let or kind == parser.node_var {
-            if program.initializer(tree, i) == parser.nothing {
+            if starts_without_value(tree, i) {
                 facts.nodes.rows[i].symbol = s.count
                 s.count += 1
             } else {

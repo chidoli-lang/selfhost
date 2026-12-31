@@ -127,7 +127,7 @@ if [ -n "$list" ]; then
 else
     find .tools/tests -mindepth 2 -maxdepth 2 \( -name '*.chi' -o -type d \) | sort > "$temp/files"
 fi
-tr '\n' '\0' < "$temp/files" | xargs -0 -n 20 -P 6 test/compile.sh --part > "$temp/first"
+tr '\n' '\0' < "$temp/files" | xargs -0 -n 20 -P 5 test/compile.sh --part > "$temp/first"
 
 # What the lists say about a test that is unsupported.
 awk '

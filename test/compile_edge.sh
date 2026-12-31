@@ -229,7 +229,7 @@ sed 's/mut p.f29999)/mut p.f7)/' "$edge/long_mut_fields.chi" > "$edge/mut_fields
 { repeat 'type T# = distinct u8\n' 150000; echo 'fn main() {}'; } > "$edge/long_distinct_types.chi"
 
 { find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/files"
-tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 6 test/compile_edge.sh --part > "$EDGE_TEMP/results"
+tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 5 test/compile_edge.sh --part > "$EDGE_TEMP/results"
 grep '^DIFFERS' "$EDGE_TEMP/results" | sort
 grep -v '^DIFFERS' "$EDGE_TEMP/results" | sort | uniq -c
 files=$(wc -l < "$EDGE_TEMP/files")

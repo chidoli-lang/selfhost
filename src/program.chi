@@ -111,8 +111,8 @@ pub struct Facts {
     fields: Pool[types.Field]
     found: Pool[pairs.Pair]
     finished: Pool[types.Type]
-    // For each token the column where it begins.
-    columns: Pool[i32]
+    // Where each line begins, for the columns in the C. Only filled for a program without errors.
+    lines: Pool[i32]
     // The first declaration with the name `main` that is not a valid one, or `nothing` (4.7).
     wrong_main: i32
     // The first constant that makes all of them too large (12.6), or `nothing`.
@@ -126,7 +126,11 @@ pub fn declaration_capacity(length: i64) -> i64 {
 
 pub fn pool_bytes(length: i64) -> i64 {
     let nodes = parser.node_capacity(length) * (48 + 12) + declaration_capacity(length) * (48 + 12)
-    return nodes + types.pool_bytes(length) + lexer.token_capacity(length) * (4 + 12) + 48
+    return nodes + types.pool_bytes(length) + line_capacity(length) * (4 + 12) + 48
+}
+
+pub fn line_capacity(length: i64) -> i64 {
+    return length + 1
 }
 
 // Makes the rows of all nodes, tokens and functions, and numbers the names.
@@ -177,7 +181,6 @@ pub fn begin(
         }
         let h = insert(mut facts.nodes, fact)
     }
-    find_columns(source, tokens, mut facts)
     find_declarations(tree, mut facts)
 }
 
@@ -257,21 +260,20 @@ pub fn first_part(tree: ref parser.Tree, expression: i32) -> i32 {
     return node
 }
 
-fn find_columns(source: ref []u8, tokens: ref Pool[lexer.Token], facts: mut Facts) {
-    var line: i32 = 0
-    var start: i32 = 0
-    for i in 0..tokens.rows.len {
-        let token = tokens.rows[i]
-        if token.line != line {
-            // Every line is looked at once, however many tokens it has.
-            line = token.line
-            start = token.start
-            for start > 0 and source[start - 1] != '\n' {
-                start -= 1
-            }
+// Finds where each line begins. `column_of` can be asked after this.
+pub fn find_lines(source: ref []u8, facts: mut Facts) {
+    let first = insert(mut facts.lines, 0)
+    for i in 0..source.len {
+        if source[i] == '\n' {
+            let h = insert(mut facts.lines, i32(i + 1))
         }
-        let h = insert(mut facts.columns, token.start - start + 1)
     }
+}
+
+// The column where a token begins (13.1). A line can be as long as the file, so its start is not
+// searched from the token.
+pub fn column_of(facts: ref Facts, token: lexer.Token) -> i32 {
+    return token.start - facts.lines.rows[token.line - 1] + 1
 }
 
 fn find_declarations(tree: ref parser.Tree, facts: mut Facts) {

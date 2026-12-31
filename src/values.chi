@@ -93,7 +93,7 @@ pub fn write_position(
     output.write_text(", ", mut out, mut used)
     output.write_number(i64(tokens.rows[token].line), mut out, mut used)
     output.write_text(", ", mut out, mut used)
-    output.write_number(i64(facts.columns.rows[token]), mut out, mut used)
+    output.write_number(i64(program.column_of(facts, tokens.rows[token])), mut out, mut used)
     output.write_text(")", mut out, mut used)
 }
 
