@@ -32,7 +32,7 @@ fn is_made(facts: ref program.Facts, node: i32, kind: parser.NodeKind) -> bool {
 }
 
 // Whether the value of a node goes at once into the variable that it is for.
-pub fn is_built_in_variable(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+pub fn is_built_in_variable(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
     return variable_of(tree, facts, node) != parser.nothing
 }
 
@@ -51,7 +51,7 @@ fn variable_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i3
 // Whether the value of a node is kept in a temporary. A place, a literal and a length stand for
 // themselves, but the last two have no address for a parameter with `ref`. Of an index, the
 // temporary has its number after the check.
-pub fn has_temporary(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+pub fn has_temporary(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
     let kind = tree.nodes.rows[node].kind
     let fact = facts.nodes.rows[node]
     if fact.constant {
@@ -68,7 +68,6 @@ pub fn has_temporary(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts
 
 // The variable or the temporary that has the value of a node.
 pub fn write_result(
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
@@ -113,8 +112,8 @@ pub fn write_value(
     let kind = tree.nodes.rows[node].kind
     if kind == parser.node_index or kind == parser.node_member and facts.nodes.rows[node].symbol != parser.nothing {
         write_steps(source, tokens, tree, facts, node, mut out, mut used)
-    } else if is_made(facts, node, kind) or has_temporary(tokens, tree, facts, node) {
-        write_result(tokens, tree, facts, node, mut out, mut used)
+    } else if is_made(facts, node, kind) or has_temporary(tree, facts, node) {
+        write_result(tree, facts, node, mut out, mut used)
     } else {
         write_text(source, tokens, tree, facts, node, mut out, mut used)
     }

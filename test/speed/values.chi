@@ -1,0 +1,20 @@
+// Structs of 72 bytes that are passed, returned and copied.
+struct Row {
+    parts: [8]i64
+    sum: i64
+}
+
+fn next(row: ref Row, n: i64) -> Row {
+    var made = copy(row)
+    made.parts[n & 7] = wrapping_add(row.sum, n)
+    made.sum = wrapping_add(wrapping_mul(row.sum, 31), made.parts[(n + 3) & 7])
+    return copy(made)
+}
+
+fn main() {
+    var row: Row = zeroed()
+    for i in 0..60000000 {
+        row = next(row, i)
+    }
+    print(row.sum)
+}

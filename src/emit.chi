@@ -189,7 +189,7 @@ fn write_function(
                 // The end of the range.
                 texts.write_declaration(facts, "  ", kind, "t", i, mut out, mut used)
             }
-        } else if values.has_temporary(tokens, tree, facts, i) {
+        } else if values.has_temporary(tree, facts, i) {
             if tree.nodes.rows[i].kind == parser.node_index {
                 // The index after its check.
                 texts.write_label("  i64 t", i, mut out, mut used)
@@ -237,7 +237,7 @@ fn write_block(
             let value = program.initializer(tree, node)
             if value != parser.nothing {
                 write_expression(source, tokens, tree, facts, value, mut out, mut used)
-                if not values.is_built_in_variable(tokens, tree, facts, program.inside(tree, value)) {
+                if not values.is_built_in_variable(tree, facts, program.inside(tree, value)) {
                     texts.write_label("  v", node, mut out, mut used)
                     write_set(source, tokens, tree, facts, value, mut out, mut used)
                 }
@@ -442,14 +442,14 @@ fn write_expression(
         let parent = tree.nodes.rows[node].parent
         if node != expression and is_left_of_logic(tokens, tree, node) {
             output.write_text("  ", mut out, mut used)
-            values.write_result(tokens, tree, facts, parent, mut out, mut used)
+            values.write_result(tree, facts, parent, mut out, mut used)
             write_set(source, tokens, tree, facts, node, mut out, mut used)
             if tokens.rows[tree.nodes.rows[parent].name].kind == lexer.kind_and {
                 output.write_text("  if (!", mut out, mut used)
             } else {
                 output.write_text("  if (", mut out, mut used)
             }
-            values.write_result(tokens, tree, facts, parent, mut out, mut used)
+            values.write_result(tree, facts, parent, mut out, mut used)
             output.write_text(")", mut out, mut used)
             write_goto("n", parent, mut out, mut used)
         }
@@ -480,8 +480,8 @@ fn write_part(
         write_index(source, tokens, tree, facts, node, mut out, mut used)
         return
     }
-    let whole = values.is_built_in_variable(tokens, tree, facts, node)
-    if not whole and not values.has_temporary(tokens, tree, facts, node) {
+    let whole = values.is_built_in_variable(tree, facts, node)
+    if not whole and not values.has_temporary(tree, facts, node) {
         return
     }
     if here.kind == parser.node_struct_lit or here.kind == parser.node_array {
@@ -489,7 +489,7 @@ fn write_part(
         return
     }
     output.write_text("  ", mut out, mut used)
-    values.write_result(tokens, tree, facts, node, mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
     if program.is_logic(tokens, here) {
         write_set(source, tokens, tree, facts, tree.nodes.rows[here.child].next, mut out, mut used)
         write_place("n", node, mut out, mut used)
@@ -550,7 +550,7 @@ fn write_aggregate(
         output.write_text("  {\n  ", mut out, mut used)
         texts.write_type(facts, kind, mut out, mut used)
         output.write_text(" *volatile hidden = &", mut out, mut used)
-        values.write_result(tokens, tree, facts, node, mut out, mut used)
+        values.write_result(tree, facts, node, mut out, mut used)
         output.write_text(";\n  ", mut out, mut used)
         texts.write_type(facts, kind, mut out, mut used)
         output.write_text(" *whole = hidden;\n", mut out, mut used)
@@ -562,7 +562,7 @@ fn write_aggregate(
         if is_long {
             output.write_text("(*whole)", mut out, mut used)
         } else {
-            values.write_result(tokens, tree, facts, node, mut out, mut used)
+            values.write_result(tree, facts, node, mut out, mut used)
         }
         if is_array {
             texts.write_element(row, mut out, mut used)
@@ -733,11 +733,11 @@ fn write_call(
         return
     }
     if fact.id == symbols.name_zeroed and not types.is_scalar(facts.types, fact.kind) {
-        write_zeros(tokens, tree, facts, node, mut out, mut used)
+        write_zeros(tree, facts, node, mut out, mut used)
         return
     }
     output.write_text("  ", mut out, mut used)
-    values.write_result(tokens, tree, facts, node, mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
     output.write_text(" = ", mut out, mut used)
     if fact.id == symbols.name_zeroed {
         output.write_text("0", mut out, mut used)
@@ -801,7 +801,6 @@ fn write_print(
 }
 
 fn write_zeros(
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
@@ -809,9 +808,9 @@ fn write_zeros(
     used: mut i64,
 ) {
     output.write_text("  memset(&", mut out, mut used)
-    values.write_result(tokens, tree, facts, node, mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
     output.write_text(", 0, sizeof ", mut out, mut used)
-    values.write_result(tokens, tree, facts, node, mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
     output.write_text(");\n", mut out, mut used)
 }
 
@@ -827,13 +826,13 @@ fn write_filled(
     let count = facts.types.rows[i32(facts.nodes.rows[node].kind)].length
     if count == 0 {
         // C wants every variable that is copied to have a value.
-        write_zeros(tokens, tree, facts, node, mut out, mut used)
+        write_zeros(tree, facts, node, mut out, mut used)
         return
     }
     output.write_text("  for (i64 i = 0; i < ", mut out, mut used)
     output.write_number(i64(count), mut out, mut used)
     output.write_text("; i++) ", mut out, mut used)
-    values.write_result(tokens, tree, facts, node, mut out, mut used)
+    values.write_result(tree, facts, node, mut out, mut used)
     output.write_text(".e[i]", mut out, mut used)
     write_set(source, tokens, tree, facts, tree.nodes.rows[node].child, mut out, mut used)
 }
@@ -916,7 +915,7 @@ fn write_user_call(
     values.write_position(tokens, facts, here.name, mut out, mut used)
     output.write_text("; ", mut out, mut used)
     if fact.kind != types.type_none {
-        values.write_result(tokens, tree, facts, node, mut out, mut used)
+        values.write_result(tree, facts, node, mut out, mut used)
         output.write_text(" = ", mut out, mut used)
     }
     write_function_name(source, tokens, tree, facts, fact.symbol, mut out, mut used)

@@ -206,9 +206,9 @@ fn next_needed(
     return parser.nothing
 }
 
-// Marks the constants whose value the length of an array outside of a body needs, also
-// through others. One with an error has no value, so it needs no others: this is done again when
-// the errors are known.
+// Marks the constants whose value the length of an array needs, also through others. One with an
+// error in its type has no value, so it needs no others: this is done again when the errors are
+// known.
 pub fn find_needed(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, order: ref Order) {
     let count = facts.declarations.rows.len
     for i in 0..count {
@@ -216,11 +216,7 @@ pub fn find_needed(tree: ref parser.Tree, names: ref symbols.Names, facts: mut p
     }
     for i in 0..count {
         let declaration = facts.declarations.rows[i]
-        var end = declaration.node
-        if program.sort_of(tree, facts, i32(i)) == parser.node_fn {
-            end = head_end(tree, declaration.node)
-        }
-        for node in declaration.first..end {
+        for node in declaration.first..declaration.node {
             if tree.nodes.rows[node].kind == parser.node_array_type {
                 let length = tree.nodes.rows[node].child
                 need(tree, names, mut facts, program.first_part(tree, length), length + 1)
@@ -232,21 +228,11 @@ pub fn find_needed(tree: ref parser.Tree, names: ref symbols.Names, facts: mut p
     for i > 0 {
         i -= 1
         let declaration = facts.declarations.rows[order.sorted.rows[i]]
-        if declaration.needed and declaration.fault.code == 0 {
+        let code = declaration.fault.code
+        if declaration.needed and (code == 0 or code == 7001) {
             need(tree, names, mut facts, declaration.first, declaration.node)
         }
     }
-}
-
-// The first node of the body of a function: all parameters and types are before it.
-fn head_end(tree: ref parser.Tree, node: i32) -> i32 {
-    var end = tree.nodes.rows[node].child
-    var child = end
-    for tree.nodes.rows[child].kind != parser.node_block {
-        end = child + 1
-        child = tree.nodes.rows[child].next
-    }
-    return select(end == child, program.first_part(tree, child), end)
 }
 
 fn need(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, first: i32, end: i32) {

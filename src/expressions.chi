@@ -707,7 +707,7 @@ fn leave(
         kind = array_type(tree, mut facts, node, mut s)
         passed = true
     } else if here.kind == parser.node_member {
-        kind = member_type(tokens, tree, mut facts, node, mut s)
+        kind = member_type(tree, mut facts, node, mut s)
     } else {
         kind = element_type(tree, mut facts, node, mut s)
     }
@@ -815,7 +815,6 @@ fn is_after_length(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -
 }
 
 fn member_type(
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: mut program.Facts,
     node: i32,

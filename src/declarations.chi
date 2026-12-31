@@ -25,9 +25,6 @@ pub fn declare(tree: ref parser.Tree, names: mut symbols.Names, facts: mut progr
         let id = facts.nodes.rows[node].id
         if id >= symbols.name_clock_end and names.list.rows[id].declaration == parser.nothing {
             names.list.rows[id].declaration = i32(i)
-        } else {
-            // This is an error whatever else is found (4.2), so its value is never known.
-            names.list.rows[id].doubtful = true
         }
         let kind = tree.nodes.rows[node].kind
         if id == symbols.name_main and facts.wrong_main == parser.nothing and not is_main(tree, node) {
@@ -111,10 +108,9 @@ pub fn check_all(
             facts.declarations.rows[row].fault = s.fault
         }
     }
-    if facts.too_large == parser.nothing {
-        facts.too_large = find_too_large(tree, facts)
-    }
-    // After the limit only an array length needs a value, and those outside of bodies have it.
+    // With names in doubt fewer lengths are known, so this is found again each time.
+    facts.too_large = find_too_large(tree, facts)
+    // After the limit only an array length needs a value, and those have it.
     for i in 0..sorted.rows.len {
         let row = sorted.rows[i]
         let before = facts.too_large == parser.nothing or row < facts.too_large

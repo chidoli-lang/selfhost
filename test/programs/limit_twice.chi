@@ -1,0 +1,19 @@
+// The length is declared twice, so its value is unknown and the limit of 64 MiB (12.6) is not
+// reached.
+let n = 16777216
+
+let n = 16777216
+
+let a: [n]u8 = zeroed()
+
+let b: [n]u8 = zeroed()
+
+let c: [n]u8 = zeroed()
+
+let d: [n]u8 = zeroed()
+
+let e: [n]u8 = zeroed()
+
+let f = 1 / 0
+
+fn main() {}
