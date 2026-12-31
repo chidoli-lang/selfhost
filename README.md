@@ -24,7 +24,7 @@ size in Chidoli, and two detours are proposed as changes of the language.
 The second goal has begun: a [compiler](docs/compiler.md) for the part of the language
 that `src/` itself uses, so that in the end it compiles itself. So far it
 compiles programs of one module with numbers, `bool`, strings, arrays, structs, constants,
-borrows, unions, `Option`, `Result`, `match`, `?` and `defer`; anything else is reported as `unsupported`.
+borrows, unions, `Option`, `Result`, `match`, `?`, `defer`, arenas, slices, lists, pools, handles, `drop` and `is`; anything else is reported as `unsupported`.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for
@@ -44,18 +44,19 @@ compare them with the official compiler:
 | Script | Compares |
 | --- | --- |
 | `test/lex.sh`, `test/lex_edge.sh` | Lexical errors: in the test files, and in random lines and at the limits |
-| `test/parse.sh`, `test/parse_edge.sh` | All errors up to the syntax: the same |
+| `test/parse.sh`, `test/parse_edge.sh`, `test/parse_forms.sh` | All errors up to the syntax: the same, and in a grid of the forms of section 37 |
 | `test/parens.sh`, `test/parens_edge.sh` | The tree, by the C that a file gives with all its parentheses: in the test files, and in random mixtures of operators |
 | `test/format.sh`, `test/format_edge.sh` | The layout, byte for byte: of the test files, and of files with a random layout, at the limits, very long or very deep |
 | `test/compile.sh`, `test/compile_edge.sh` | The errors of a program, or what it does when its C is built: for the test files, by their headers, and for own programs, at the limits, very long or very deep |
+| `test/changed.sh` | The same for test files in which one word was changed |
 | `test/compile_stack.sh` | Not with the official compiler: the real frame of each function in the C with its cost, so that a program never ends by a crash |
 | `test/writes.sh` | Not with the official compiler: how many writes `print` needs, and that short ones lose nothing |
 
-They need, from commit `19c06c25` of
+They need, from commit `7c284a9f` (v0.6.0) of
 [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli):
 
 - `.tools/chidoli`: the compiler
-- `.tools/tests/`: a copy of `tests/v0.5.0/`
+- `.tools/tests/`: a copy of `tests/v0.6.0/`
 
 ## License
 
