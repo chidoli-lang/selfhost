@@ -20,6 +20,12 @@ fn value(x: mut i32, y: i32) -> i32 {
 
 fn whole(x: mut Deep, y: i32) {}
 
+fn beside_whole(x: mut i32, y: ref Deep) {}
+
+fn rows(x: ref [4]Pair) -> i32 {
+    return 0
+}
+
 fn place(x: mut i64) -> i64 {
     return 0
 }
@@ -57,6 +63,14 @@ fn read_too(d: mut Deep) {
 
 fn part_of_whole(d: mut Deep) {
     whole(mut d, d.rows[0].a)
+}
+
+fn whole_of_part(d: mut Deep) {
+    beside_whole(mut d.rows[0].a, d)
+}
+
+fn elements_of_part(d: mut Deep) {
+    print(rows(d.rows) + value(mut d.rows[0].a, 1))
 }
 
 fn length_is_no_read(d: mut Deep) {

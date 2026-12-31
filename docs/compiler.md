@@ -27,7 +27,7 @@ step that brings what they protect, not a step of their own.
 | Step | Taken in |
 | --- | --- |
 | 5 | One module. Functions with parameters by value, all number types and `bool`, `let` and `var`, assignment, `if`, `for`, `return`, `break`, `continue`, all operators, conversions, `print` of these types, `assert`, `select`, the `wrapping_` and `saturating_` functions, byte literals. Initialization and flow (8.1, 8.3 to 8.6), the stack budget (11.3) |
-| 6 | Global constants and their evaluation, distinct types, structs, arrays, `str`; `zeroed`, `filled`, `copy`; `ref` and `mut` parameters; partial initialization (8.2), copies (9) and borrows (8.7) |
+| 6 | Global constants and their evaluation, distinct types, structs, arrays, `str`; `zeroed`, `filled`, `copy`; `ref` and `mut` parameters; partial initialization (8.2), copies (9) and borrows (8.7). `ref` and `mut` of a slice come with the slices, in step 8. A struct with a pool or a list in it too |
 | 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, the `checked_` functions |
 | 8 | Arenas, slices, lists, pools and handles; `copy_string`, `is_utf8`; views that must not leave their arena (9.6 and others), rows held by a loop (8.8) |
 | 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. How it gets the imported files and tells a library from a program is decided at the start of this step |
@@ -92,7 +92,7 @@ error count as much as those that run, and each step says how many of each there
 tokens, tree -> names -> types -> constants -> flow -> costs -> C
 ```
 
-The lexer and the parser stay as they are. Each arrow is a module, and what one finds is
+The lexer and the parser stay as they are. Each arrow is a module or a few, and what one finds is
 kept beside the tree: a slice with one entry for each node, or a pool. The tree itself is
 not changed. The details are below.
 
@@ -108,6 +108,8 @@ not changed. The details are below.
 | Constant values | Only numbers and `bool` are computed: 64 bits for whole numbers, an `f64` for floats, in the row of the node. The value of an array or a struct is its expression, which stays in the tree | Nothing in a constant expression can take a struct or an array apart (6.9), so its parts are never looked up. 16 MiB of `filled(1)` take no memory |
 | Places | A place is a chain in the tree: a name, then fields and indices up to the node that is used. Each node knows its role: used as a value, only passed through, target, or borrowed | One walk up or down this chain answers all questions: is it a place, may it be changed, is it read, what does it cost, how is it written in C. Only its last node is ever read |
 | Borrows | For each statement with a `mut`, its places are put into a tree of steps: a field, or an index, which is always the same one. A `mut` argument is wrong if another place ends above it, or goes through it or below | A statement can have 100,000 `mut` arguments. Comparing each with each would take hours |
+| Tables | Types, fields and the table of pairs are pools side by side in `Facts`, not structs with a pool each | A struct with a pool in it cannot be a field of another struct (E4020) |
+| Limits of constants | The declarations are checked once as if no name were doubtful, again if the constants pass 64 MiB, and again with the doubtful names. The limit is found anew each time | After the limit only constants that the length of an array needs are worked out. Which these are depends on the errors, and the sizes depend on what is doubtful (17.2) |
 | Facts about nodes | One pool with a row for each node of the tree: number of the name, what it means, type, expected type, and flags | The tree is not changed. One struct instead of one slice for each fact, because each slice would be a parameter of nearly every function |
 | Declarations | A pool in the order of the file: node, type or result, number of parameters, frame cost, its first error, its place in the graph | The head of every function is known before the first body is checked. An error belongs to a declaration (17.1) |
 | Expressions | Walked along the links of the tree, without calls. After the types are known, their nodes are read in the order of the pool, which is the order of evaluation | They can be as deep as the file has tokens. Blocks are at most 256 deep, so statements use calls |
@@ -124,19 +126,31 @@ each type, with the line and the column as their last arguments.
 
 Each array and struct type is a C struct with the layout of 5.5, in the order in which they are
 complete, so types 1,000 deep give flat C. A place is written as one C expression, after the
-checks of its indices; what stands before its last step is never copied. A constant is a static
-object. Its initializer is C where that is short. With `filled`, the name of another constant
-or a large `zeroed` in it, the same statements as in a function fill it before `main` runs.
+checks of its indices; what stands before its last step is never copied. An index into an array
+without elements stops first, so its place is written as one in a small object that is never
+used. An array or a struct that is the first value of a variable is built in it, without a
+copy. Floats are written in base 16, which is exact and short.
+
+A constant is a static object. If it consists only of literals, its C has them as data. All
+others are filled by one C function, `chd_constants`, before `main` runs. It writes each part once,
+with a pointer to the array or struct around it, so constants inside each other give flat C too.
+
+A long array literal is written through a pointer that is hidden from the C compiler
+(`long_literal` in `emit.chi`). Clang needs time with the square of the number of values that it sees
+going into one variable. The same happens with tens of thousands of single assignments to one array
+in one function; those are left as they are.
 
 Every function is `noinline`. Its frame is then at most four times its cost, which
 `test/compile_stack.sh` checks with the reports of the C compiler (11.8). Without this, clang may put a function
 with a large frame into a small one that calls itself, and the stack ends before the budget does.
+The rule of 11.8 for functions that may be put into others asks for a second build when a frame is too
+large. `out/compile` does not see the frames, so this is left to step 9.
 
 **Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
 each line, so the compiler needs no file but its input.
 
 **Memory.** As in the [formatter](design.md#data), every capacity follows from the length of
-the source. The text of the C has at most 320 bytes for each node, and the names.
+the source. The text of the C has at most 360 bytes for each node, and the names.
 
 ## What is recorded
 

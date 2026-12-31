@@ -1,0 +1,8 @@
+// A place that uses itself as its index.
+fn main() {
+    var a: [3]i64 = [1, 2, 0]
+    a[a[a[0]]] = a[0] + 7
+    print(a[0])
+    a[a[2]] += a[1]
+    print(a[0])
+}

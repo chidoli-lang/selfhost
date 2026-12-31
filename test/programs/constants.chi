@@ -10,6 +10,16 @@ struct Big {
     low: f64
 }
 
+struct Plain {
+    a: u16
+    b: f32
+}
+
+struct Around {
+    rows: [2]Plain
+    one: Plain
+}
+
 type Id = distinct u32
 
 let last = Id(4294967295)
@@ -43,6 +53,14 @@ let shifted: i8 = -1 << 7
 let grid: [3][2]f64 = filled([0.1, third_wide])
 
 let third_wide = 1.0 / 3.0
+
+let plain_again: Plain = plain
+
+let plain: Plain = Plain{a: 7, b: 0.5}
+
+let around: Around = Around{rows: [plain_again, zeroed()], one: plain}
+
+let arounds: [2][1]Around = [filled(copy(around)), [Around{rows: filled(plain), one: plain_again}]]
 
 let letter = 'z' - 'a' + '\n'
 
@@ -81,6 +99,14 @@ fn main() {
     print(grid[2][0])
     print(grid[1][1])
     print(letter)
+    print(plain_again.a)
+    print(around.rows[0].b)
+    print(around.one.a)
+    for i in 0..arounds.len {
+        print(arounds[i][0].rows[0].a)
+        print(arounds[i][0].rows[1].b)
+        print(arounds[i][0].one.b)
+    }
     var own = copy(pairs)
     own[0].b[0] = 9
     print(own[0].b[0])
