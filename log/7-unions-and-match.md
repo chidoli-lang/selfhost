@@ -313,7 +313,7 @@ Checks after the repairs:
 
 **E. The `mut` of an argument** (a second independent run). After these repairs 8 seeds of 1,200 random programs, with their fixed programs, were run
 by others. Seven had no difference. The eighth had one program: `let x: Result[S, S] = ok_or(Some(S.B(1.5)), mut d)`, where the
-declaration of `S` has an error. This compiler had an extra E4021 at the `mut`. The repair was made on 2027-01-01 from 00:18 to @END@, with two
+declaration of `S` has an error. This compiler had an extra E4021 at the `mut`. The repair was made on 2027-01-01 from 00:18 to 00:48, with two
 checks of the source and no refusal.
 
 Every head of a call was compared with 25 first arguments, 18 second ones and up to 14 expected types: 52,656 functions. 9,471 more had each kind of
