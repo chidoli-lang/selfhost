@@ -1,0 +1,120 @@
+// Literal expressions (6.1 to 6.3), and which types the operators take (6.4). A distinct
+// type is treated as its base type here (5.15).
+
+import lexer
+import numbers
+import parser
+import program
+import state
+import types
+
+// Whether a binary operator other than a shift, `and` and `or` has operands with this base
+// type.
+pub fn takes(operator: lexer.Kind, base: types.Type) -> bool {
+    if operator == lexer.kind_equal or operator == lexer.kind_not_equal {
+        return types.is_primitive(base)
+    }
+    if operator >= lexer.kind_percent and operator <= lexer.kind_caret {
+        return types.is_integer(base)
+    }
+    return types.is_numeric(base)
+}
+
+// Whether `-` or `~` has an operand with this base type.
+pub fn takes_unary(operator: lexer.Kind, base: types.Type) -> bool {
+    if operator == lexer.kind_tilde {
+        return types.is_integer(base)
+    }
+    return types.is_signed(base) or types.is_float(base)
+}
+
+// Gives a whole literal expression its type and checks its parts. They are the nodes before
+// it, each operand before its operator, so no walk is needed.
+pub fn type_literal(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    root: i32,
+    s: mut state.State,
+) {
+    let fact = facts.nodes.rows[root]
+    if fact.wanted == types.type_unknown {
+        facts.nodes.rows[root].kind = types.type_unknown
+        return
+    }
+    var kind = select(fact.float, types.type_f64, types.type_i64)
+    if types.is_numeric(types.base_of(facts.types, fact.wanted)) {
+        kind = fact.wanted
+    }
+    let base = types.base_of(facts.types, kind)
+    var kept = true
+    for node in program.first_part(tree, root)..root + 1 {
+        let here = tree.nodes.rows[node]
+        var code: i32 = 0
+        var token = here.first
+        var bad = false
+        if here.child == parser.nothing {
+            let folded = program.is_folded(tokens, tree, node)
+            code = literal_fault(source, tokens.rows[token], base, folded)
+            if folded {
+                token -= 1
+            }
+        } else {
+            let next = tree.nodes.rows[here.child].next
+            bad = facts.nodes.rows[here.child].bad or next != parser.nothing and facts.nodes.rows[next].bad
+            if not bad and here.kind != parser.node_paren and not operates(tokens, tree, node, base) {
+                code = 4002
+                token = here.name
+            }
+        }
+        if code != 0 {
+            state.report(mut s, code, token)
+            kept = kept and code == 4001
+            bad = true
+        }
+        facts.nodes.rows[node].kind = kind
+        facts.nodes.rows[node].bad = bad
+        facts.nodes.rows[node].constant = s.constant
+        facts.nodes.rows[node].role = program.role_operand
+    }
+    // The role of the whole says how its value is used. Parentheses pass it on.
+    facts.nodes.rows[root].role = fact.role
+    let part = program.inside(tree, root)
+    facts.nodes.rows[part].role = fact.role
+    if not kept {
+        facts.nodes.rows[root].kind = types.type_unknown
+    }
+}
+
+// Whether the operator of a part of a literal expression has operands with this base type.
+fn operates(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32, base: types.Type) -> bool {
+    let here = tree.nodes.rows[node]
+    let operator = tokens.rows[here.name].kind
+    if here.kind == parser.node_binary {
+        return takes(operator, base)
+    }
+    return takes_unary(operator, base)
+}
+
+// The error of a number that has to take this type, or 0. `folded` is whether a `-`
+// belongs to it.
+fn literal_fault(source: ref []u8, token: lexer.Token, base: types.Type, folded: bool) -> i32 {
+    if (token.kind == lexer.kind_float) != types.is_float(base) {
+        return 4001
+    }
+    if folded and types.is_unsigned(base) {
+        return 4002
+    }
+    var fits = true
+    if base == types.type_f32 {
+        fits = not numbers.is_infinite_f32(source, token)
+    } else if base == types.type_f64 {
+        fits = not numbers.is_infinite_f64(source, token)
+    } else {
+        // The smallest value is one further from 0 than the largest one.
+        let more: u64 = select(folded, 1, 0)
+        fits = numbers.integer_value(source, token) <= types.largest(base) + more
+    }
+    return select(fits, 0, 4004)
+}

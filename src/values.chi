@@ -1,0 +1,255 @@
+// The values of expressions as C: names, places, literals and temporaries. emit.chi has written
+// before what must happen first.
+
+import lexer
+import numbers
+import output
+import parser
+import program
+import symbols
+import texts
+import types
+
+// Whether a parameter is an address in C. A string is a value also with `ref` (14.14).
+pub fn is_address(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> bool {
+    return facts.nodes.rows[parameter].kind != types.type_str and program.has_mode(tokens, tree, parameter)
+}
+
+pub fn is_aggregate(kind: parser.NodeKind) -> bool {
+    return kind == parser.node_array or kind == parser.node_struct_lit
+}
+
+// Whether a node of a body gives a new value: no literal, no place.
+fn is_made(facts: ref program.Facts, node: i32, kind: parser.NodeKind) -> bool {
+    let fact = facts.nodes.rows[node]
+    if fact.plain or fact.constant {
+        return false
+    }
+    if kind == parser.node_call {
+        return fact.kind != types.type_none
+    }
+    return kind == parser.node_binary or kind == parser.node_unary or is_aggregate(kind)
+}
+
+// Whether the value of a node goes at once into the variable that it is for.
+pub fn is_built_in_variable(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    return variable_of(tree, facts, node) != parser.nothing
+}
+
+fn variable_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
+    if not is_made(facts, node, tree.nodes.rows[node].kind) {
+        return parser.nothing
+    }
+    var parent = tree.nodes.rows[node].parent
+    for tree.nodes.rows[parent].kind == parser.node_paren {
+        parent = tree.nodes.rows[parent].parent
+    }
+    let kind = tree.nodes.rows[parent].kind
+    return select(kind == parser.node_let or kind == parser.node_var, parent, parser.nothing)
+}
+
+// Whether the value of a node is kept in a temporary. A place, a literal and a length stand for
+// themselves, but the last two have no address for a parameter with `ref`. Of an index, the
+// temporary has its number after the check.
+pub fn has_temporary(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    let kind = tree.nodes.rows[node].kind
+    let fact = facts.nodes.rows[node]
+    if fact.constant {
+        return false
+    }
+    if kind == parser.node_index or is_made(facts, node, kind) {
+        return variable_of(tree, facts, node) == parser.nothing
+    }
+    if fact.role != program.role_ref or fact.kind == types.type_str or kind == parser.node_paren {
+        return false
+    }
+    return fact.plain and not is_aggregate(kind) or kind == parser.node_member and fact.symbol == parser.nothing
+}
+
+// The variable or the temporary that has the value of a node.
+pub fn write_result(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let variable = variable_of(tree, facts, node)
+    if variable != parser.nothing {
+        texts.write_label("v", variable, mut out, mut used)
+    } else {
+        texts.write_label("t", node, mut out, mut used)
+    }
+}
+
+// The last arguments of an operation that can stop: its line and column.
+pub fn write_position(
+    tokens: ref Pool[lexer.Token],
+    facts: ref program.Facts,
+    token: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    output.write_text(", ", mut out, mut used)
+    output.write_number(i64(tokens.rows[token].line), mut out, mut used)
+    output.write_text(", ", mut out, mut used)
+    output.write_number(i64(facts.columns.rows[token]), mut out, mut used)
+    output.write_text(")", mut out, mut used)
+}
+
+// Something without an effect that has the value of an expression. If the expression is a place, or
+// is borrowed, it has an address in C.
+pub fn write_value(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    expression: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let node = program.inside(tree, expression)
+    let kind = tree.nodes.rows[node].kind
+    if kind == parser.node_index or kind == parser.node_member and facts.nodes.rows[node].symbol != parser.nothing {
+        write_steps(source, tokens, tree, facts, node, mut out, mut used)
+    } else if is_made(facts, node, kind) or has_temporary(tokens, tree, facts, node) {
+        write_result(tokens, tree, facts, node, mut out, mut used)
+    } else {
+        write_text(source, tokens, tree, facts, node, mut out, mut used)
+    }
+}
+
+// A field or an element, with all that is before it. No index of a `[0]T` is right, so C never comes
+// to what follows one; it only needs something with a type there.
+fn write_steps(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    last: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let start = program.start_of(tree, last)
+    var empty = parser.nothing
+    var node = start
+    for node != last {
+        let step = program.next_step(tree, node)
+        let from = facts.types.rows[i32(facts.nodes.rows[node].kind)]
+        if from.form == types.form_array and from.length == 0 {
+            empty = step
+        }
+        node = step
+    }
+    node = start
+    if empty == parser.nothing {
+        write_value(source, tokens, tree, facts, start, mut out, mut used)
+    } else {
+        output.write_text("(*(", mut out, mut used)
+        texts.write_type(facts, facts.nodes.rows[empty].kind, mut out, mut used)
+        output.write_text(" *)chd_none)", mut out, mut used)
+        node = empty
+    }
+    for node != last {
+        let step = program.next_step(tree, node)
+        if tree.nodes.rows[step].kind == parser.node_member {
+            texts.write_label(".f", facts.nodes.rows[step].symbol, mut out, mut used)
+        } else {
+            if facts.nodes.rows[node].kind == types.type_str {
+                output.write_text(".p[t", mut out, mut used)
+            } else {
+                output.write_text(".e[t", mut out, mut used)
+            }
+            output.write_number(i64(step), mut out, mut used)
+            output.write_text("]", mut out, mut used)
+        }
+        node = step
+    }
+}
+
+// The number of elements of an array or bytes of a string, as a value of this type.
+pub fn write_length(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    base: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let kind = facts.nodes.rows[base].kind
+    if kind == types.type_str {
+        write_value(source, tokens, tree, facts, base, mut out, mut used)
+        output.write_text(".len", mut out, mut used)
+    } else {
+        let length = facts.types.rows[i32(kind)].length
+        texts.write_integer(u64(length), types.type_i64, mut out, mut used)
+    }
+}
+
+// A name, a literal or a length.
+pub fn write_text(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let here = tree.nodes.rows[node]
+    if here.kind == parser.node_name {
+        let declaration = facts.nodes.rows[node].symbol
+        let kind = tree.nodes.rows[declaration].kind
+        if kind == parser.node_const {
+            texts.write_label("g", declaration, mut out, mut used)
+        } else if kind != parser.node_param {
+            texts.write_label("v", declaration, mut out, mut used)
+        } else if is_address(tokens, tree, facts, declaration) {
+            texts.write_label("(*p->v", declaration, mut out, mut used)
+            output.write_text(")", mut out, mut used)
+        } else {
+            texts.write_label("p->v", declaration, mut out, mut used)
+        }
+    } else if here.kind == parser.node_member {
+        write_length(source, tokens, tree, facts, here.child, mut out, mut used)
+    } else if here.kind == parser.node_string {
+        texts.write_label("s", node, mut out, mut used)
+    } else if is_aggregate(here.kind) {
+        texts.write_label("c", node, mut out, mut used)
+    } else {
+        write_literal(source, tokens, tree, facts, node, mut out, mut used)
+    }
+}
+
+// A number, a byte or a `bool` as it is written, without parentheses.
+pub fn write_literal(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let kind = types.base_of(facts.types, facts.nodes.rows[node].kind)
+    let negative = tree.nodes.rows[node].kind == parser.node_unary
+    let number = select(negative, tree.nodes.rows[node].child, node)
+    let here = tree.nodes.rows[number]
+    let token = tokens.rows[here.first]
+    if here.kind == parser.node_float {
+        let value = numbers.float_value(source, token, kind == types.type_f32)
+        texts.write_float(select(negative, -value, value), kind, mut out, mut used)
+        return
+    }
+    var bits: u64 = 0
+    if here.kind == parser.node_byte {
+        bits = u64(numbers.byte_value(source, token))
+    } else if here.kind == parser.node_bool {
+        bits = select(token.kind == lexer.kind_true, 1, 0)
+    } else {
+        bits = numbers.integer_value(source, token)
+    }
+    texts.write_integer(select(negative, wrapping_neg(bits), bits), kind, mut out, mut used)
+}

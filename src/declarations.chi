@@ -1,0 +1,427 @@
+// Top-level declarations: the errors of phase 4 (13.3), the types of everything that has a
+// name, and the values of the constants.
+
+import constants
+import expressions
+import lexer
+import order
+import parser
+import program
+import state
+import symbols
+import types
+
+// 12.6, for the types of all constants together.
+let max_constants = 67108864
+
+// What is done once.
+//
+// Lets each declaration be found by its name, but only the first one of a name (4.2).
+// Each struct and distinct type gets its type.
+pub fn declare(tree: ref parser.Tree, names: mut symbols.Names, facts: mut program.Facts) {
+    let count = facts.declarations.rows.len
+    for i in 0..count {
+        let node = facts.declarations.rows[i].node
+        let id = facts.nodes.rows[node].id
+        if id >= symbols.name_clock_end and names.list.rows[id].declaration == parser.nothing {
+            names.list.rows[id].declaration = i32(i)
+        }
+        let kind = tree.nodes.rows[node].kind
+        if id == symbols.name_main and facts.wrong_main == parser.nothing and not is_main(tree, node) {
+            facts.wrong_main = i32(i)
+        }
+        if kind == parser.node_struct or kind == parser.node_distinct {
+            let form = select(kind == parser.node_struct, types.form_struct, types.form_distinct)
+            let first = facts.fields.rows.len
+            facts.declarations.rows[i].kind = types.declare(mut facts.types, form, first)
+        }
+        if kind == parser.node_struct {
+            declare_fields(tree, mut facts, i32(i))
+        }
+    }
+}
+
+// Whether this is a function without parameters and without a result.
+fn is_main(tree: ref parser.Tree, node: i32) -> bool {
+    let here = tree.nodes.rows[node]
+    return here.kind == parser.node_fn and tree.nodes.rows[here.child].kind == parser.node_block
+}
+
+// The symbol of each field is its row; one that repeats a name has none.
+fn declare_fields(tree: ref parser.Tree, facts: mut program.Facts, row: i32) {
+    let kind = facts.declarations.rows[row].kind
+    var child = tree.nodes.rows[facts.declarations.rows[row].node].child
+    for child != parser.nothing {
+        let id = facts.nodes.rows[child].id
+        let next = facts.fields.rows.len
+        types.add_field(mut facts.types, mut facts.fields, mut facts.found, kind, id, child)
+        let added = facts.fields.rows.len > next
+        facts.nodes.rows[child].symbol = select(added, i32(next), parser.nothing)
+        child = tree.nodes.rows[child].next
+    }
+}
+
+// Checks all declarations without the bodies. With `doubt`, the names of 17.2 count
+// as doubtful. The errors are kept in the declarations.
+pub fn check_all(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: mut program.Facts,
+    sorted: ref Pool[i32],
+    doubt: bool,
+) {
+    let count = i32(facts.declarations.rows.len)
+    for row in 0..count {
+        facts.declarations.rows[row].fault = program.no_fault
+        let node = facts.declarations.rows[row].node
+        if tree.nodes.rows[node].kind == parser.node_const {
+            facts.nodes.rows[node].kind = types.type_unknown
+            facts.nodes.rows[node].bad = false
+            facts.nodes.rows[node].known = false
+        }
+        var s = state.begin(facts, row, doubt)
+        check_name(tree, names, facts, mut s)
+        if tree.nodes.rows[node].kind == parser.node_distinct {
+            check_distinct(tree, names, mut facts, mut s)
+        }
+        facts.declarations.rows[row].fault = s.fault
+    }
+    for i in 0..sorted.rows.len {
+        let row = sorted.rows[i]
+        var s = state.begin(facts, row, doubt)
+        if program.sort_of(tree, facts, row) == parser.node_struct {
+            check_struct(source, tokens, tree, names, mut facts, mut s)
+        } else {
+            check_constant(source, tokens, tree, names, mut facts, mut s)
+            if facts.declarations.rows[row].needed {
+                evaluate(source, tokens, tree, mut facts, mut s)
+            }
+        }
+        facts.declarations.rows[row].fault = s.fault
+    }
+    for row in 0..count {
+        if program.sort_of(tree, facts, row) == parser.node_fn {
+            var s = state.begin(facts, row, doubt)
+            check_head(source, tokens, tree, mut names, mut facts, mut s)
+            facts.declarations.rows[row].fault = s.fault
+        }
+    }
+    if not doubt and facts.too_large == parser.nothing {
+        facts.too_large = find_too_large(tree, facts)
+    }
+    // After the limit only an array length needs a value, and those outside of bodies have it.
+    for i in 0..sorted.rows.len {
+        let row = sorted.rows[i]
+        let before = facts.too_large == parser.nothing or row < facts.too_large
+        let constant = program.sort_of(tree, facts, row) == parser.node_const
+        if constant and before and not facts.declarations.rows[row].needed {
+            var s = state.begin(facts, row, doubt)
+            evaluate(source, tokens, tree, mut facts, mut s)
+            facts.declarations.rows[row].fault = s.fault
+        }
+    }
+}
+
+// The name of a declaration (4.1, 4.2, 4.7).
+fn check_name(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, s: mut state.State) {
+    let node = facts.declarations.rows[s.declaration].node
+    let here = tree.nodes.rows[node]
+    let id = facts.nodes.rows[node].id
+    let name = names.list.rows[id]
+    let type_name = here.kind == parser.node_struct or here.kind == parser.node_distinct
+    if s.declaration == facts.wrong_main {
+        // It can be a second `main` too, but then this is what 4.7 asks for.
+        state.report(mut s, 3006, here.name)
+    } else if id < symbols.name_clock_end or name.declaration != s.declaration {
+        state.report(mut s, 3002, here.name)
+    } else if type_name and not name.pascal {
+        state.report(mut s, 3004, here.name)
+    } else if not type_name and not name.snake {
+        state.report(mut s, 3003, here.name)
+    }
+}
+
+// 5.15. The base type is a primitive one.
+fn check_distinct(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, s: mut state.State) {
+    let declared = facts.declarations.rows[s.declaration]
+    let child = tree.nodes.rows[declared.node].child
+    var base = types.type_unknown
+    if tree.nodes.rows[child].kind == parser.node_type {
+        base = named_type(tree, names, facts, child, mut s)
+        // What a declaration gives is no primitive type, whatever is wrong with it (17.2).
+        let id = facts.nodes.rows[child].id
+        let doubtful = state.meaning_of(tree, names, facts, id, s) == state.means_doubtful
+        let given = doubtful and names.list.rows[id].declaration != parser.nothing
+        if given or types.is_known(base) and not types.is_primitive(base) {
+            state.report(mut s, 4020, tree.nodes.rows[child].first)
+            base = types.type_unknown
+        }
+    } else {
+        state.report(mut s, 4020, tree.nodes.rows[child].first)
+    }
+    types.set_base(mut facts.types, declared.kind, base)
+}
+
+fn check_struct(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    s: mut state.State,
+) {
+    let declared = facts.declarations.rows[s.declaration]
+    let here = tree.nodes.rows[declared.node]
+    if here.child == parser.nothing {
+        state.report(mut s, 4013, here.name)
+    }
+    var child = here.child
+    for child != parser.nothing {
+        let field = tree.nodes.rows[child]
+        let row = facts.nodes.rows[child].symbol
+        if row == parser.nothing {
+            state.report(mut s, 3002, field.name)
+        } else if not names.list.rows[facts.nodes.rows[child].id].snake {
+            state.report(mut s, 3003, field.name)
+        }
+        let kind = check_type(source, tokens, tree, names, mut facts, field.child, false, mut s)
+        if row != parser.nothing {
+            facts.fields.rows[row].kind = kind
+        }
+        child = field.next
+    }
+    if declared.cycle == s.declaration {
+        state.report(mut s, 4011, here.name)
+    }
+    if not types.finish_struct(mut facts.types, mut facts.finished, facts.fields, declared.kind) {
+        state.report(mut s, 4012, here.name)
+    }
+}
+
+fn check_constant(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    s: mut state.State,
+) {
+    let declared = facts.declarations.rows[s.declaration]
+    let here = tree.nodes.rows[declared.node]
+    let value = program.initializer(tree, declared.node)
+    let before = s.errors
+    var kind = types.type_none
+    if here.child != value {
+        kind = check_type(source, tokens, tree, names, mut facts, here.child, false, mut s)
+    }
+    if value == parser.nothing {
+        state.report(mut s, 7002, here.name)
+        kind = select(kind == types.type_none, types.type_unknown, kind)
+    } else {
+        s.constant = true
+        let wish = expressions.wish_for(kind)
+        expressions.check_expression(source, tokens, tree, names, mut facts, value, wish, mut s)
+        s.constant = false
+        if kind == types.type_none {
+            kind = facts.nodes.rows[value].kind
+        }
+    }
+    if declared.cycle == s.declaration {
+        state.report(mut s, 7003, here.name)
+    }
+    facts.nodes.rows[declared.node].kind = kind
+    facts.nodes.rows[declared.node].bad = s.errors > before or declared.cycle != parser.nothing
+}
+
+// Finds the value of a constant whose expression has no error.
+fn evaluate(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    s: mut state.State,
+) {
+    let node = facts.declarations.rows[s.declaration].node
+    if facts.nodes.rows[node].bad {
+        return
+    }
+    let value = program.initializer(tree, node)
+    if constants.evaluate(source, tokens, tree, mut facts, value, mut s) {
+        let fact = facts.nodes.rows[value]
+        facts.nodes.rows[node].whole = fact.whole
+        facts.nodes.rows[node].number = fact.number
+        facts.nodes.rows[node].known = true
+    }
+}
+
+// The first constant with which all of them are too large (12.6), or `nothing`. One of unknown size
+// does not count.
+fn find_too_large(tree: ref parser.Tree, facts: ref program.Facts) -> i32 {
+    var total = 0
+    for i in 0..facts.declarations.rows.len {
+        let node = facts.declarations.rows[i].node
+        if tree.nodes.rows[node].kind == parser.node_const {
+            let size = types.size_of(facts.types, facts.nodes.rows[node].kind)
+            total += select(size == i64(types.unknown), 0, size)
+            if total > max_constants {
+                return i32(i)
+            }
+        }
+    }
+    return parser.nothing
+}
+
+// The head of a function: its types, and the names of its parameters.
+fn check_head(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: mut program.Facts,
+    s: mut state.State,
+) {
+    let node = facts.declarations.rows[s.declaration].node
+    var count: i32 = 0
+    var result = types.type_none
+    var child = tree.nodes.rows[node].child
+    // The types first: no parameter is visible in them.
+    for tree.nodes.rows[child].kind != parser.node_block {
+        if tree.nodes.rows[child].kind == parser.node_param {
+            let string_too = program.mode_of(tokens, tree, child) == lexer.kind_ref
+            let written = tree.nodes.rows[child].child
+            let kind = check_type(source, tokens, tree, names, mut facts, written, string_too, mut s)
+            facts.nodes.rows[child].kind = kind
+            count += 1
+        } else {
+            result = check_type(source, tokens, tree, names, mut facts, child, false, mut s)
+        }
+        child = tree.nodes.rows[child].next
+    }
+    facts.declarations.rows[s.declaration].parameters = count
+    facts.declarations.rows[s.declaration].kind = result
+    bind_parameters(tree, mut names, facts, node, mut s)
+    unbind_parameters(tree, mut names, facts, node)
+}
+
+pub fn bind_parameters(
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: ref program.Facts,
+    node: i32,
+    s: mut state.State,
+) {
+    var child = tree.nodes.rows[node].child
+    for tree.nodes.rows[child].kind == parser.node_param {
+        state.bind(tree, mut names, facts, child, mut s)
+        child = tree.nodes.rows[child].next
+    }
+}
+
+pub fn unbind_parameters(tree: ref parser.Tree, names: mut symbols.Names, facts: ref program.Facts, node: i32) {
+    var child = tree.nodes.rows[node].child
+    for tree.nodes.rows[child].kind == parser.node_param {
+        state.unbind(mut names, facts, child)
+        child = tree.nodes.rows[child].next
+    }
+}
+
+// Types as they are written.
+//
+// The type that a name stands for, or an unknown one.
+fn named_type(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: ref program.Facts,
+    node: i32,
+    s: mut state.State,
+) -> types.Type {
+    let id = facts.nodes.rows[node].id
+    let meaning = state.meaning_of(tree, names, facts, id, s)
+    if meaning == state.means_built_in_type {
+        if id == symbols.name_str {
+            return types.type_str
+        }
+        return types.type_i8 + types.Type(id)
+    }
+    if meaning == state.means_struct or meaning == state.means_distinct {
+        return facts.declarations.rows[names.list.rows[id].declaration].kind
+    }
+    state.report_role(meaning, tree.nodes.rows[node].name, mut s)
+    return types.type_unknown
+}
+
+// Checks a type and gives it, or an unknown one. `string_too` is whether it may be `str`
+// (5.10). Array types can be as deep as the file has tokens, so they are done without calls.
+pub fn check_type(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    node: i32,
+    string_too: bool,
+    s: mut state.State,
+) -> types.Type {
+    var at = node
+    for tree.nodes.rows[at].kind == parser.node_array_type {
+        at = tree.nodes.rows[tree.nodes.rows[at].child].next
+    }
+    var kind = named_type(tree, names, facts, at, mut s)
+    if kind == types.type_str and (at != node or not string_too) {
+        state.report(mut s, 4020, tree.nodes.rows[at].first)
+        kind = types.type_unknown
+    }
+    facts.nodes.rows[at].kind = kind
+    for at != node {
+        at = tree.nodes.rows[at].parent
+        let here = tree.nodes.rows[at]
+        var length = check_length(source, tokens, tree, names, mut facts, here.child, mut s)
+        if types.is_known(kind) {
+            if not types.array_fits(facts.types, kind, length) {
+                state.report(mut s, 4012, here.first)
+                length = types.unknown
+            }
+            kind = types.array_of(mut facts.types, mut facts.found, mut facts.finished, kind, length)
+        }
+        facts.nodes.rows[at].kind = kind
+    }
+    return kind
+}
+
+// The length of an array (5.3), or `unknown`.
+fn check_length(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    node: i32,
+    s: mut state.State,
+) -> i32 {
+    let before = s.errors
+    s.constant = true
+    let wish = expressions.no_type(program.role_operand)
+    expressions.check_expression(source, tokens, tree, names, mut facts, node, wish, mut s)
+    s.constant = false
+    if not expressions.has_type(facts, node) {
+        return types.unknown
+    }
+    if types.is_integer(facts.nodes.rows[node].kind) {
+        if s.errors > before {
+            return types.unknown
+        }
+        let known = constants.evaluate(source, tokens, tree, mut facts, node, mut s)
+        if not known {
+            return types.unknown
+        }
+        // A negative number has bits that are larger than all lengths.
+        let value = facts.nodes.rows[node].whole
+        if value <= types.largest(types.type_i32) {
+            return i32(value)
+        }
+    }
+    state.report(mut s, 4010, state.anchor(tokens, tree, node))
+    return types.unknown
+}

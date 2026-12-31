@@ -1,0 +1,414 @@
+// What is in the C before the functions: the types (14.3), and the data that does not change. A
+// constant or a literal that only consists of numbers is constant data. The other
+// constants are filled before `main` runs, each after those that it copies.
+
+import lexer
+import numbers
+import output
+import parser
+import program
+import symbols
+import texts
+import types
+import values
+
+// Each type comes after those in it, so this is flat. The size and the alignment that the
+// compiler has computed with must be those of C.
+pub fn write_types(facts: ref program.Facts, out: mut []u8, used: mut i64) {
+    for i in 0..facts.finished.rows.len {
+        let t = facts.finished.rows[i]
+        let row = facts.types.rows[i32(t)]
+        output.write_text("typedef struct {", mut out, mut used)
+        if row.form == types.form_struct {
+            for field in row.first..row.first + row.length {
+                output.write_text(" ", mut out, mut used)
+                texts.write_type(facts, facts.fields.rows[field].kind, mut out, mut used)
+                texts.write_label(" f", field, mut out, mut used)
+                output.write_text(";", mut out, mut used)
+            }
+        } else if row.length == 0 {
+            output.write_text(" char unused;", mut out, mut used)
+        } else {
+            output.write_text(" ", mut out, mut used)
+            texts.write_type(facts, row.element, mut out, mut used)
+            texts.write_label(" e[", row.length, mut out, mut used)
+            output.write_text("];", mut out, mut used)
+        }
+        texts.write_label(" } y", i32(t), mut out, mut used)
+        texts.write_label(";\n_Static_assert(sizeof(y", i32(t), mut out, mut used)
+        texts.write_label(") == ", row.size, mut out, mut used)
+        texts.write_label(" && _Alignof(y", i32(t), mut out, mut used)
+        texts.write_label(") == ", row.alignment, mut out, mut used)
+        output.write_text(", \"layout\");\n", mut out, mut used)
+    }
+    output.write_text("\n", mut out, mut used)
+}
+
+// Constants.
+//
+pub fn write_constants(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    sorted: ref Pool[i32],
+    out: mut []u8,
+    used: mut i64,
+) {
+    for i in 0..sorted.rows.len {
+        let node = facts.declarations.rows[sorted.rows[i]].node
+        if tree.nodes.rows[node].kind == parser.node_const {
+            write_constant(source, tokens, tree, facts, node, mut out, mut used)
+        }
+    }
+    output.write_text("\nstatic __attribute__((noinline)) void chd_constants(void) {\n", mut out, mut used)
+    for i in 0..sorted.rows.len {
+        let node = facts.declarations.rows[sorted.rows[i]].node
+        if tree.nodes.rows[node].kind == parser.node_const {
+            let value = program.inside(tree, program.initializer(tree, node))
+            if not is_flat(tree, facts, value) and not is_zeroed(facts, value) {
+                texts.write_label("  y", i32(facts.nodes.rows[value].kind), mut out, mut used)
+                texts.write_label(" *d", value, mut out, mut used)
+                texts.write_label(" = &g", node, mut out, mut used)
+                output.write_text(";\n", mut out, mut used)
+                fill(source, tokens, tree, facts, value, mut out, mut used)
+            }
+        }
+    }
+    output.write_text("}\n\n", mut out, mut used)
+}
+
+// Whether the value is a number, or an array or a struct made only of numbers.
+fn is_flat(tree: ref parser.Tree, facts: ref program.Facts, value: i32) -> bool {
+    for node in program.first_part(tree, value)..value + 1 {
+        let kind = tree.nodes.rows[node].kind
+        let has_parts = not types.is_scalar(facts.types, facts.nodes.rows[node].kind)
+        if has_parts and (kind == parser.node_call or kind == parser.node_name) {
+            return false
+        }
+    }
+    return true
+}
+
+// A static object of C without an initializer is 0.
+fn is_zeroed(facts: ref program.Facts, value: i32) -> bool {
+    return facts.nodes.rows[value].id == symbols.name_zeroed
+}
+
+fn write_constant(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let value = program.inside(tree, program.initializer(tree, node))
+    let flat = is_flat(tree, facts, value)
+    if flat {
+        output.write_text("static const ", mut out, mut used)
+    } else {
+        output.write_text("static ", mut out, mut used)
+    }
+    texts.write_type(facts, facts.nodes.rows[node].kind, mut out, mut used)
+    texts.write_label(" g", node, mut out, mut used)
+    if flat and types.is_scalar(facts.types, facts.nodes.rows[node].kind) {
+        output.write_text(" = ", mut out, mut used)
+        write_number(source, tokens, tree, facts, value, mut out, mut used)
+    } else if flat {
+        write_parts(source, tokens, tree, facts, value, mut out, mut used)
+    }
+    output.write_text(";\n", mut out, mut used)
+}
+
+// The value of a part of a constant that is a number or a `bool`.
+fn write_number(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let fact = facts.nodes.rows[node]
+    let kind = types.base_of(facts.types, fact.kind)
+    if fact.plain or not fact.constant {
+        // As it is written. constants.chi leaves out some of these.
+        values.write_literal(source, tokens, tree, facts, program.inside(tree, node), mut out, mut used)
+    } else if types.is_float(kind) {
+        texts.write_float(fact.number, kind, mut out, mut used)
+    } else {
+        texts.write_integer(fact.whole, kind, mut out, mut used)
+    }
+}
+
+// The initializer of an array or a struct: only its numbers, one after the other. C finds
+// their places without inner brackets, of which it may take 256 only.
+fn write_parts(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    value: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    output.write_text(" = {", mut out, mut used)
+    for node in program.first_part(tree, value)..value + 1 {
+        let here = tree.nodes.rows[node]
+        if here.kind == parser.node_array and here.child == parser.nothing {
+            // The one byte of a `[0]T`.
+            output.write_text("0, ", mut out, mut used)
+        } else if here.kind != parser.node_init and types.is_scalar(facts.types, facts.nodes.rows[node].kind) {
+            let parent = tree.nodes.rows[here.parent].kind
+            if node != value and (parent == parser.node_array or parent == parser.node_init) {
+                write_number(source, tokens, tree, facts, node, mut out, mut used)
+                output.write_text(", ", mut out, mut used)
+            }
+        }
+    }
+    output.write_text("}", mut out, mut used)
+}
+
+// Fills the constant with this value. Each array and struct in it is made where it belongs: `d<row>`
+// is its address. So nothing is copied, however deep they are, and the walk needs no call.
+fn fill(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    root: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    var node = root
+    var entering = true
+    for {
+        if entering {
+            let part = fill_numbers(source, tokens, tree, facts, node, mut out, mut used)
+            if part != parser.nothing {
+                write_address(tree, facts, node, part, parser.nothing, mut out, mut used)
+                node = program.inside(tree, part)
+                continue
+            }
+        }
+        if node == root {
+            return
+        }
+        // This one is done. `part` is what its whole has as a part.
+        var part = node
+        for tree.nodes.rows[tree.nodes.rows[part].parent].kind == parser.node_paren {
+            part = tree.nodes.rows[part].parent
+        }
+        if tree.nodes.rows[tree.nodes.rows[part].parent].kind == parser.node_init {
+            part = tree.nodes.rows[part].parent
+        }
+        let whole = tree.nodes.rows[part].parent
+        let next = next_with_parts(tree, facts, tree.nodes.rows[part].next)
+        if tree.nodes.rows[whole].kind == parser.node_call {
+            write_copies(facts, whole, mut out, mut used)
+        }
+        entering = next != parser.nothing
+        if entering {
+            write_address(tree, facts, whole, next, node, mut out, mut used)
+            node = program.inside(tree, next)
+        } else {
+            node = whole
+        }
+    }
+}
+
+// The first of these parts that is an array or a struct, without its `name:`.
+fn next_with_parts(tree: ref parser.Tree, facts: ref program.Facts, first: i32) -> i32 {
+    var part = first
+    for part != parser.nothing and types.is_scalar(facts.types, facts.nodes.rows[part].kind) {
+        part = tree.nodes.rows[part].next
+    }
+    return part
+}
+
+// Writes what is done at once for this array or struct, and gives the first part that is an array
+// or a struct itself.
+fn fill_numbers(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) -> i32 {
+    let here = tree.nodes.rows[node]
+    let fact = facts.nodes.rows[node]
+    if here.kind == parser.node_call {
+        if fact.id == symbols.name_copy {
+            texts.write_label("  *d", node, mut out, mut used)
+            texts.write_label(" = g", facts.nodes.rows[program.inside(tree, here.child)].symbol, mut out, mut used)
+            output.write_text(";\n", mut out, mut used)
+            return parser.nothing
+        }
+        if fact.id == symbols.name_zeroed or facts.types.rows[i32(fact.kind)].length == 0 {
+            return parser.nothing
+        }
+        if not types.is_scalar(facts.types, facts.nodes.rows[here.child].kind) {
+            return here.child
+        }
+        write_loop(facts, node, 0, mut out, mut used)
+        write_number(source, tokens, tree, facts, here.child, mut out, mut used)
+        output.write_text(";\n", mut out, mut used)
+        return parser.nothing
+    }
+    var part = here.child
+    var row = 0
+    for part != parser.nothing {
+        if types.is_scalar(facts.types, facts.nodes.rows[part].kind) {
+            texts.write_label("  (*d", node, mut out, mut used)
+            output.write_text(")", mut out, mut used)
+            var number = part
+            if here.kind == parser.node_array {
+                texts.write_element(row, mut out, mut used)
+            } else {
+                texts.write_label(".f", facts.nodes.rows[part].symbol, mut out, mut used)
+                number = tree.nodes.rows[part].child
+            }
+            output.write_text(" = ", mut out, mut used)
+            write_number(source, tokens, tree, facts, number, mut out, mut used)
+            output.write_text(";\n", mut out, mut used)
+        }
+        row += 1
+        part = tree.nodes.rows[part].next
+    }
+    return next_with_parts(tree, facts, here.child)
+}
+
+// The start of a loop that sets all elements from `first` on.
+fn write_loop(facts: ref program.Facts, node: i32, first: i64, out: mut []u8, used: mut i64) {
+    output.write_text("  for (i64 i = ", mut out, mut used)
+    output.write_number(first, mut out, mut used)
+    texts.write_label("; i < ", facts.types.rows[i32(facts.nodes.rows[node].kind)].length, mut out, mut used)
+    texts.write_label("; i++) d", node, mut out, mut used)
+    output.write_text("->e[i] = ", mut out, mut used)
+}
+
+// `filled` with an array or a struct: the first element is done.
+fn write_copies(facts: ref program.Facts, node: i32, out: mut []u8, used: mut i64) {
+    write_loop(facts, node, 1, mut out, mut used)
+    texts.write_label("d", node, mut out, mut used)
+    output.write_text("->e[0];\n", mut out, mut used)
+}
+
+// Declares the address of a part of `whole`. `before` is the part before it, or `nothing`: all
+// elements of an array have parts if one does, so each comes right after the one before it.
+fn write_address(
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    whole: i32,
+    part: i32,
+    before: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    texts.write_label("  y", i32(facts.nodes.rows[part].kind), mut out, mut used)
+    var value = part
+    if tree.nodes.rows[part].kind == parser.node_init {
+        value = tree.nodes.rows[part].child
+    }
+    texts.write_label(" *d", program.inside(tree, value), mut out, mut used)
+    if tree.nodes.rows[part].kind == parser.node_init {
+        texts.write_label(" = &d", whole, mut out, mut used)
+        texts.write_label("->f", facts.nodes.rows[part].symbol, mut out, mut used)
+        output.write_text(";\n", mut out, mut used)
+        return
+    }
+    if before == parser.nothing {
+        texts.write_label(" = d", whole, mut out, mut used)
+        output.write_text("->e;\n", mut out, mut used)
+    } else {
+        texts.write_label(" = d", before, mut out, mut used)
+        output.write_text(" + 1;\n", mut out, mut used)
+    }
+}
+
+// The literals of a function.
+//
+// Strings, and the arrays and structs that are made only of literals. One inside another one belongs
+// to it.
+pub fn write_literals(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    first: i32,
+    end: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    for node in first..end {
+        let kind = tree.nodes.rows[node].kind
+        if kind == parser.node_string {
+            write_string(source, tokens.rows[tree.nodes.rows[node].first], node, mut out, mut used)
+        } else if values.is_aggregate(kind) and facts.nodes.rows[node].plain and not is_inner(tree, facts, node) {
+            output.write_text("static const ", mut out, mut used)
+            texts.write_type(facts, facts.nodes.rows[node].kind, mut out, mut used)
+            texts.write_label(" c", node, mut out, mut used)
+            write_parts(source, tokens, tree, facts, node, mut out, mut used)
+            output.write_text(";\n", mut out, mut used)
+        }
+    }
+}
+
+fn is_inner(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    var parent = tree.nodes.rows[node].parent
+    for tree.nodes.rows[parent].kind == parser.node_paren or tree.nodes.rows[parent].kind == parser.node_init {
+        parent = tree.nodes.rows[parent].parent
+    }
+    return values.is_aggregate(tree.nodes.rows[parent].kind) and facts.nodes.rows[parent].plain
+}
+
+fn write_string(source: ref []u8, token: lexer.Token, node: i32, out: mut []u8, used: mut i64) {
+    texts.write_label("static const chd_str s", node, mut out, mut used)
+    output.write_text(" = {(const u8 *)\"", mut out, mut used)
+    let end = i64(token.start) + i64(token.length) - 1
+    var at = i64(token.start) + 1
+    var count = 0
+    for at < end {
+        if source[at] == '\\' and source[at + 1] == 'u' {
+            let start = at + 3
+            at = start
+            for source[at] != '}' {
+                at += 1
+            }
+            count += write_character(numbers.base_16_value(source, start, at), mut out, mut used)
+            at += 1
+        } else {
+            var b = source[at]
+            if b == '\\' {
+                at += 1
+                b = numbers.escaped(source[at])
+            }
+            texts.write_byte(b, mut out, mut used)
+            count += 1
+            at += 1
+        }
+    }
+    output.write_text("\", ", mut out, mut used)
+    output.write_number(count, mut out, mut used)
+    output.write_text("};\n", mut out, mut used)
+}
+
+// Writes a character as UTF-8 and gives the number of its bytes.
+fn write_character(c: u32, out: mut []u8, used: mut i64) -> i64 {
+    if c < 128 {
+        texts.write_byte(u8(c), mut out, mut used)
+        return 1
+    }
+    let more: i64 = select(c < 2048, 1, select(c < 65536, 2, 3))
+    let first: u32 = select(more == 1, 192, select(more == 2, 224, 240))
+    texts.write_byte(u8(first + (c >> u64(6 * more))), mut out, mut used)
+    for i in 0..more {
+        texts.write_byte(u8(128 + (c >> u64(6 * (more - 1 - i)) & 63)), mut out, mut used)
+    }
+    return more + 1
+}

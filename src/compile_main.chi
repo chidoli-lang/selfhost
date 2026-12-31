@@ -2,16 +2,20 @@
 // place that uses something not taken in (docs/compiler.md). C calls it
 // (src/compile.c).
 
+import borrows
 import check
 import costs
 import emit
 import flow
 import lexer
+import order
 import output
+import pairs
 import parser
 import program
 import subset
 import symbols
+import types
 
 export "compile_start"
 
@@ -25,8 +29,9 @@ let status_unsupported: i32 = 3
 // The size of the work block for a source of `length` bytes.
 export "compile_work_bytes" fn work_bytes(length: i64) -> i64 {
     let tables = lexer.pool_bytes(length) + parser.pool_bytes(length) + symbols.pool_bytes(length)
-    let faults = program.function_capacity(length) + 1
-    return tables + program.pool_bytes(length) + flow.pool_bytes(length) + faults * (8 + 12) + 64
+    let faults = program.declaration_capacity(length) + 1
+    let passes = order.pool_bytes(length) + flow.pool_bytes(length) + borrows.pool_bytes(length)
+    return tables + program.pool_bytes(length) + passes + faults * (8 + 12) + 64
 }
 
 // The longest text for a source and a path of these lengths.
@@ -89,11 +94,17 @@ fn compile(
     }
     var facts = program.Facts{
         nodes: alloc_pool(mut work, parser.node_capacity(length)),
-        functions: alloc_pool(mut work, program.function_capacity(length)),
+        declarations: alloc_pool(mut work, program.declaration_capacity(length)),
+        types: alloc_pool(mut work, types.capacity(length)),
+        fields: alloc_pool(mut work, types.capacity(length)),
+        found: alloc_pool(mut work, pairs.capacity(types.capacity(length))),
+        finished: alloc_pool(mut work, types.capacity(length)),
         columns: alloc_pool(mut work, lexer.token_capacity(length)),
         wrong_main: parser.nothing,
+        too_large: parser.nothing,
     }
     symbols.begin(mut names, length)
+    types.begin(mut facts.types, mut facts.found, length)
     program.begin(source, tokens, tree, mut names, mut facts)
     let missing = subset.first_missing(tokens, tree, facts)
     if missing.feature != subset.feature_none {
@@ -107,30 +118,38 @@ fn compile(
         return status_unsupported
     }
 
-    // One for each function, and one for a missing `main`.
-    var faults: Pool[check.Fault] = alloc_pool(mut work, program.function_capacity(length) + 1)
-    check.check(source, tokens, tree, mut names, mut facts, mut faults)
+    // One for each declaration, and one for a missing `main`.
+    var faults: Pool[program.Fault] = alloc_pool(mut work, program.declaration_capacity(length) + 1)
+    var around = order.Order{
+        marks: alloc_pool(mut work, program.declaration_capacity(length)),
+        sorted: alloc_pool(mut work, program.declaration_capacity(length)),
+    }
+    check.check(source, tokens, tree, mut names, mut facts, mut around, mut faults)
     if faults.rows.len == 0 {
         var sets = flow.Sets{
             rows: alloc_pool(mut work, flow.row_capacity(length)),
             depths: alloc_pool(mut work, flow.depth_capacity(length)),
         }
+        var paths = borrows.Paths{
+            rows: alloc_pool(mut work, borrows.capacity(length)),
+            found: alloc_pool(mut work, pairs.capacity(borrows.capacity(length))),
+        }
         flow.begin(mut sets, length)
-        flow.check_flow(tokens, tree, mut facts, mut sets, mut faults)
+        costs.find_costs(tokens, tree, mut facts)
+        flow.check_flow(tokens, tree, mut facts, mut sets, mut paths, length, mut faults)
     }
     if faults.rows.len > 0 {
         write_faults(source, tokens, faults, mut out, mut used)
         return status_errors
     }
-    costs.find_costs(tokens, tree, mut facts)
-    emit.write_program(source, path, tokens, tree, names, facts, mut out, mut used)
+    emit.write_program(source, path, tokens, tree, names, facts, around.sorted, mut out, mut used)
     return 0
 }
 
 fn write_faults(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
-    faults: ref Pool[check.Fault],
+    faults: ref Pool[program.Fault],
     out: mut []u8,
     used: mut i64,
 ) {

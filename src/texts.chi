@@ -1,0 +1,156 @@
+// Small pieces of the C: types, names with a number, and numbers.
+
+import output
+import program
+import types
+
+// A letter and the row of a node, a type, a field or a declaration.
+pub fn write_label(letter: ref str, row: i32, out: mut []u8, used: mut i64) {
+    output.write_text(letter, mut out, mut used)
+    output.write_number(i64(row), mut out, mut used)
+}
+
+// The names of the primitive types in the runtime are those of the language. A distinct type is its
+// base type.
+pub fn write_type(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
+    let kind = types.base_of(facts.types, t)
+    if kind == types.type_none {
+        output.write_text("void", mut out, mut used)
+    } else if kind == types.type_bool {
+        output.write_text("bool", mut out, mut used)
+    } else if kind == types.type_str {
+        output.write_text("chd_str", mut out, mut used)
+    } else if not types.is_primitive(kind) {
+        write_label("y", i32(kind), mut out, mut used)
+    } else {
+        if types.is_signed(kind) {
+            output.write_text("i", mut out, mut used)
+        } else if types.is_unsigned(kind) {
+            output.write_text("u", mut out, mut used)
+        } else {
+            output.write_text("f", mut out, mut used)
+        }
+        output.write_number(types.size_of(facts.types, kind) * 8, mut out, mut used)
+    }
+}
+
+// The declaration of a name with its row, after `before`.
+pub fn write_declaration(
+    facts: ref program.Facts,
+    before: ref str,
+    kind: types.Type,
+    letter: ref str,
+    row: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    output.write_text(before, mut out, mut used)
+    write_type(facts, kind, mut out, mut used)
+    output.write_text(" ", mut out, mut used)
+    write_label(letter, row, mut out, mut used)
+    output.write_text(";\n", mut out, mut used)
+}
+
+// The step to an element of an array.
+pub fn write_element(row: i64, out: mut []u8, used: mut i64) {
+    output.write_text(".e[", mut out, mut used)
+    output.write_number(row, mut out, mut used)
+    output.write_text("]", mut out, mut used)
+}
+
+// A byte in a C string (14.12).
+pub fn write_byte(b: u8, out: mut []u8, used: mut i64) {
+    if b < ' ' or b > '~' or b == '?' or b == '\\' or b == '"' {
+        output.write_text("\\", mut out, mut used)
+        output.write_number(i64(b / 64), mut out, mut used)
+        output.write_number(i64(b / 8 % 8), mut out, mut used)
+        output.write_number(i64(b % 8), mut out, mut used)
+        return
+    }
+    out[used] = b
+    used += 1
+}
+
+// A number of an integer type, or of `bool`: its bits, those of an `i64` for a signed type.
+pub fn write_integer(bits: u64, kind: types.Type, out: mut []u8, used: mut i64) {
+    if not types.is_signed(kind) {
+        // `write_number` has no u64.
+        if bits >= 10 {
+            output.write_number(i64(bits / 10), mut out, mut used)
+        }
+        output.write_number(i64(bits % 10), mut out, mut used)
+        if kind != types.type_bool {
+            output.write_text("ull", mut out, mut used)
+        }
+    } else if bits >> 63 == 0 {
+        output.write_number(i64(bits), mut out, mut used)
+        output.write_text("ll", mut out, mut used)
+    } else {
+        // C has no number for the smallest one, so all are written as 1 less than another one.
+        output.write_text("(-", mut out, mut used)
+        output.write_number(i64(~bits), mut out, mut used)
+        output.write_text("ll - 1)", mut out, mut used)
+    }
+}
+
+// A number of a float type, exactly: a whole number times a power of 2, which C can write
+// in base 16.
+pub fn write_float(value: f64, kind: types.Type, out: mut []u8, used: mut i64) {
+    if value != value {
+        output.write_text("NAN", mut out, mut used)
+        return
+    }
+    let negative = value < 0.0 or 1.0 / value < 0.0
+    var rest = select(negative, -value, value)
+    if negative {
+        output.write_text("(-", mut out, mut used)
+    }
+    if rest == 0.0 {
+        output.write_text("0.0", mut out, mut used)
+    } else if rest > 1.7976931348623157e308 {
+        output.write_text("INFINITY", mut out, mut used)
+    } else {
+        var power = 0
+        for rest < 4503599627370496.0 {
+            rest *= 2.0
+            power -= 1
+        }
+        for rest >= 9007199254740992.0 {
+            rest /= 2.0
+            power += 1
+        }
+        // Without its last bits that are 0, so that a short number stays short.
+        var whole = i64(rest)
+        for whole & 1 == 0 {
+            whole >>= 1
+            power += 1
+        }
+        output.write_text("0x", mut out, mut used)
+        write_base_16(whole, mut out, mut used)
+        output.write_text("p", mut out, mut used)
+        if power < 0 {
+            output.write_text("-", mut out, mut used)
+        }
+        output.write_number(select(power < 0, -power, power), mut out, mut used)
+    }
+    if kind == types.type_f32 and rest > 0.0 and value - value == 0.0 {
+        output.write_text("f", mut out, mut used)
+    }
+    if negative {
+        output.write_text(")", mut out, mut used)
+    }
+}
+
+fn write_base_16(value: i64, out: mut []u8, used: mut i64) {
+    var shift: i64 = 60
+    var begun = false
+    for shift >= 0 {
+        let digit = u8(value >> u64(shift) & 15)
+        begun = begun or digit != 0
+        if begun {
+            out[used] = select(digit < 10, '0' + digit, 'a' + digit % 10)
+            used += 1
+        }
+        shift -= 4
+    }
+}

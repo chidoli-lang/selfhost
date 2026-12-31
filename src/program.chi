@@ -1,17 +1,57 @@
 // What the passes after the parser find out, kept beside the tree.
 
 import lexer
+import pairs
 import parser
 import symbols
 import types
 
+// An error, at a token.
+pub struct Fault {
+    // 0 for none.
+    code: i32
+    token: i32
+}
+
+pub let no_fault = Fault{code: 0, token: 0}
+
+// What an expression is there for.
+pub type Role = distinct u8
+
+// An operand, a condition or an index: it is read, and its type is one that needs no `copy`.
+pub let role_operand: Role = 0
+
+// One of the positions of 9.3.
+pub let role_used: Role = 1
+
+// Before `.field` or `[index]`. If it is a place, it is not read itself.
+pub let role_base: Role = 2
+
+// The operand of `copy`.
+pub let role_copied: Role = 3
+
+// What an assignment changes, with the bases in it.
+pub let role_target: Role = 4
+
+// The argument after `mut`, with the bases in it.
+pub let role_mut: Role = 5
+
+// The argument for a parameter with `ref`.
+pub let role_ref: Role = 6
+
 // About a node of the tree, in the same row.
 pub struct Fact {
+    // The value of a number or a `bool` in a constant expression. A negative number has the bits
+    // of an `i64`, `true` is 1. Floats are in `number`, also those of an `f32`.
+    whole: u64
+    number: f64
     // The number of its name (symbols.chi), or `nothing`.
     id: i32
     // What the name means. This depends on the kind of the node:
     // - a `name`: the node of its declaration;
-    // - a call: a row of `functions`, or `nothing` for a built-in;
+    // - a call or a struct literal: a row of `declarations`, or `nothing` for a built-in;
+    // - a field access, the field in a struct or in a struct literal: a row of the fields, or
+    //   `nothing` for a length and for a field that repeats a name;
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
     symbol: i32
@@ -27,40 +67,66 @@ pub struct Fact {
     // A literal expression (6.1), and whether a float literal is in it.
     literal: bool
     float: bool
+    // A number, a `bool` or a byte as it is written, or an array or a struct with only such parts:
+    // the C has it as constant data.
+    plain: bool
     // This too depends on the kind of the node:
     // - a part of a literal expression: it has an error, but keeps its type (13.3);
-    // - a call: its name or the number of its arguments is wrong, so the arguments are not
-    //   checked against anything.
+    // - a call, a struct or an array literal, before its type is known: its shape is wrong, so
+    //   its parts are not checked against anything;
+    // - the declaration of a constant: it has an error, or is in a cycle.
     bad: bool
+    role: Role
+    // 9.2.
+    place: bool
+    // In a constant expression (6.9).
+    constant: bool
+    // At the declaration of a constant: its value is known.
+    known: bool
 }
 
-pub struct Function {
-    node: i32
-    // The first of its nodes. They are together, and the one of the function is the last.
-    first: i32
-    parameters: i32
-    result: types.Type
-    // 11.3.
+pub struct Declaration {
+    // 11.3, for a function.
     cost: i64
+    node: i32
+    // The first of its nodes. They are together, and its own is the last.
+    first: i32
+    // The type that a struct or a distinct type declares, the result of a function.
+    kind: types.Type
+    parameters: i32
+    // The error that is reported for it.
+    fault: Fault
+    // The first constant of its cycle of 6.10, or for a struct the first one of its cycle of
+    // 5.4, as a row of this pool; `nothing` without a cycle.
+    cycle: i32
+    // The length of an array needs the value of this constant.
+    needed: bool
 }
 
 pub struct Facts {
     nodes: Pool[Fact]
-    functions: Pool[Function]
+    declarations: Pool[Declaration]
+    // See types.chi.
+    types: Pool[types.Row]
+    fields: Pool[types.Field]
+    found: Pool[pairs.Pair]
+    finished: Pool[types.Type]
     // For each token the column where it begins.
     columns: Pool[i32]
-    // The function of the first `main` that is not a valid one, or `nothing` (4.7).
+    // The first declaration with the name `main` that is not a valid one, or `nothing` (4.7).
     wrong_main: i32
+    // The first constant that makes all of them too large (12.6), or `nothing`.
+    too_large: i32
 }
 
-// A function has at least six tokens.
-pub fn function_capacity(length: i64) -> i64 {
-    return parser.node_capacity(length) / 6 + 1
+// The shortest declaration has two tokens.
+pub fn declaration_capacity(length: i64) -> i64 {
+    return parser.node_capacity(length) / 2 + 1
 }
 
 pub fn pool_bytes(length: i64) -> i64 {
-    let nodes = parser.node_capacity(length) * (24 + 12) + function_capacity(length) * (24 + 12)
-    return nodes + lexer.token_capacity(length) * (4 + 12) + 48
+    let nodes = parser.node_capacity(length) * (48 + 12) + declaration_capacity(length) * (48 + 12)
+    return nodes + types.pool_bytes(length) + lexer.token_capacity(length) * (4 + 12) + 48
 }
 
 // Makes the rows of all nodes, tokens and functions, and numbers the names.
@@ -74,6 +140,8 @@ pub fn begin(
     for i in 0..tree.nodes.rows.len {
         let node = tree.nodes.rows[i]
         var fact = Fact{
+            whole: 0,
+            number: 0.0,
             id: parser.nothing,
             symbol: parser.nothing,
             kind: types.type_none,
@@ -82,7 +150,12 @@ pub fn begin(
             second: false,
             literal: false,
             float: false,
+            plain: is_plain(tokens, tree, facts, node),
             bad: false,
+            role: role_operand,
+            place: false,
+            constant: false,
+            known: false,
         }
         if node.name != parser.nothing and tokens.rows[node.name].kind == lexer.kind_name {
             fact.id = symbols.number_of(source, tokens.rows[node.name], mut names)
@@ -105,7 +178,31 @@ pub fn begin(
         let h = insert(mut facts.nodes, fact)
     }
     find_columns(source, tokens, mut facts)
-    find_functions(tree, mut facts)
+    find_declarations(tree, mut facts)
+}
+
+// The parser makes the parts before the whole, so they are known.
+fn is_plain(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref Facts, node: parser.Node) -> bool {
+    let kind = node.kind
+    if kind == parser.node_int or kind == parser.node_float or kind == parser.node_bool or kind == parser.node_byte {
+        return true
+    }
+    if kind == parser.node_unary {
+        let number = tree.nodes.rows[node.child].kind
+        let negative = tokens.rows[node.name].kind == lexer.kind_minus
+        return negative and (number == parser.node_int or number == parser.node_float)
+    }
+    if kind != parser.node_paren and kind != parser.node_init and kind != parser.node_array and kind != parser.node_struct_lit {
+        return false
+    }
+    var child = node.child
+    for child != parser.nothing {
+        if not facts.nodes.rows[child].plain {
+            return false
+        }
+        child = tree.nodes.rows[child].next
+    }
+    return true
 }
 
 // The operators that a literal expression may have, and whose operands and result
@@ -116,6 +213,15 @@ pub fn is_arithmetic(operator: lexer.Kind) -> bool {
 
 pub fn is_comparison(operator: lexer.Kind) -> bool {
     return operator >= lexer.kind_equal and operator <= lexer.kind_greater_equal
+}
+
+// Whether this is an `and` or an `or`.
+pub fn is_logic(tokens: ref Pool[lexer.Token], node: parser.Node) -> bool {
+    if node.kind != parser.node_binary {
+        return false
+    }
+    let operator = tokens.rows[node.name].kind
+    return operator == lexer.kind_and or operator == lexer.kind_or
 }
 
 pub fn is_type(kind: parser.NodeKind) -> bool {
@@ -129,12 +235,6 @@ pub fn initializer(tree: ref parser.Tree, declaration: i32) -> i32 {
         return tree.nodes.rows[child].next
     }
     return child
-}
-
-// Whether this node is the place that an assignment changes.
-pub fn is_target(tree: ref parser.Tree, node: i32) -> bool {
-    let parent = tree.nodes.rows[node].parent
-    return tree.nodes.rows[parent].kind == parser.node_assign and tree.nodes.rows[parent].child == node
 }
 
 // Whether this node is a number that belongs to the `-` before it (6.3).
@@ -174,21 +274,95 @@ fn find_columns(source: ref []u8, tokens: ref Pool[lexer.Token], facts: mut Fact
     }
 }
 
-fn find_functions(tree: ref parser.Tree, facts: mut Facts) {
+fn find_declarations(tree: ref parser.Tree, facts: mut Facts) {
     var first: i32 = 0
-    var declaration = tree.first
-    for declaration != parser.nothing {
-        if tree.nodes.rows[declaration].kind == parser.node_fn {
-            let made = Function{
-                node: declaration,
-                first: first,
-                parameters: 0,
-                result: types.type_none,
-                cost: 0,
-            }
-            let h = insert(mut facts.functions, made)
+    var node = tree.first
+    for node != parser.nothing {
+        let made = Declaration{
+            cost: 0,
+            node: node,
+            first: first,
+            kind: types.type_none,
+            parameters: 0,
+            fault: no_fault,
+            cycle: parser.nothing,
+            needed: false,
         }
-        first = declaration + 1
-        declaration = tree.nodes.rows[declaration].next
+        let h = insert(mut facts.declarations, made)
+        first = node + 1
+        node = tree.nodes.rows[node].next
     }
+}
+
+// Declarations.
+//
+// The kind of the node of a declaration: `node_fn`, `node_struct` and so on.
+pub fn sort_of(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> parser.NodeKind {
+    return tree.nodes.rows[facts.declarations.rows[declaration].node].kind
+}
+
+// The token `ref` or `mut` of a parameter, or the first one of its type.
+pub fn mode_of(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, parameter: i32) -> lexer.Kind {
+    return tokens.rows[tree.nodes.rows[parameter].name + 2].kind
+}
+
+pub fn has_mode(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, parameter: i32) -> bool {
+    let mode = mode_of(tokens, tree, parameter)
+    return mode == lexer.kind_ref or mode == lexer.kind_mut
+}
+
+// Places (9.2).
+//
+// Whether a node is a field access, a length or an index.
+pub fn is_step(kind: parser.NodeKind) -> bool {
+    return kind == parser.node_member or kind == parser.node_index
+}
+
+// The node inside of all parentheses.
+pub fn inside(tree: ref parser.Tree, expression: i32) -> i32 {
+    var node = expression
+    for tree.nodes.rows[node].kind == parser.node_paren {
+        node = tree.nodes.rows[node].child
+    }
+    return node
+}
+
+// The name at which a place begins.
+pub fn root_of(tree: ref parser.Tree, place: i32) -> i32 {
+    return first_part(tree, place)
+}
+
+// What stands before all steps of a place, or of a value that is taken apart, without
+// parentheses.
+pub fn start_of(tree: ref parser.Tree, expression: i32) -> i32 {
+    var node = inside(tree, expression)
+    for is_step(tree.nodes.rows[node].kind) {
+        node = inside(tree, tree.nodes.rows[node].child)
+    }
+    return node
+}
+
+// The step that goes on from this node, or `nothing` if the place ends here. Parentheses
+// change nothing.
+pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
+    var at = node
+    var parent = tree.nodes.rows[at].parent
+    for tree.nodes.rows[parent].kind == parser.node_paren {
+        at = parent
+        parent = tree.nodes.rows[at].parent
+    }
+    if is_step(tree.nodes.rows[parent].kind) and tree.nodes.rows[parent].child == at {
+        return parent
+    }
+    return parser.nothing
+}
+
+// Whether a step is the length of an array or a string. Only for a right program.
+pub fn is_length(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
+    return tree.nodes.rows[node].kind == parser.node_member and facts.nodes.rows[node].symbol == parser.nothing
+}
+
+// Whether the value of a place is read here, and not only its address used.
+pub fn reads(role: Role) -> bool {
+    return role == role_operand or role == role_used
 }

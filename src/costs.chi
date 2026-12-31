@@ -1,41 +1,54 @@
-// The frame cost of each function (11.3).
-//
-// It cannot be over the budget yet (11.5): a file has at most 1,000,000 tokens, and no
-// type is larger than 8 bytes. The step that brings larger types adds E4019.
+// The frame cost of each function (11.3). flow.chi asks whether it is over the budget (11.5).
 
 import lexer
 import parser
 import program
 import types
 
+pub let budget = 67108864
+
 let base_cost = 256
 
+// The address of a place that is passed with `ref` or `mut`, or a string.
+let address_cost = 16
+
 pub fn find_costs(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut program.Facts) {
-    for i in 0..facts.functions.rows.len {
-        let function = facts.functions.rows[i]
-        var cost = base_cost + types.size_of(function.result)
-        for node in function.first..function.node {
-            if counts(tokens, tree, node) {
-                cost += types.size_of(facts.nodes.rows[node].kind)
+    for i in 0..facts.declarations.rows.len {
+        let function = facts.declarations.rows[i]
+        if tree.nodes.rows[function.node].kind == parser.node_fn {
+            var cost = base_cost + types.size_of(facts.types, function.kind)
+            for node in function.first..function.node {
+                cost += cost_of(tokens, tree, facts, node)
             }
+            facts.declarations.rows[i].cost = cost
         }
-        facts.functions.rows[i].cost = cost
     }
 }
 
-// Whether a node is a local or an expression that counts. A variable that is assigned to
-// does not, and a number with its `-` is one expression.
-fn counts(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> bool {
+// What a parameter, a local or an expression adds.
+fn cost_of(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i64 {
     let kind = tree.nodes.rows[node].kind
-    if kind == parser.node_param or kind == parser.node_let or kind == parser.node_var {
-        return true
+    let fact = facts.nodes.rows[node]
+    let size = types.size_of(facts.types, fact.kind)
+    if kind == parser.node_param {
+        return select(program.has_mode(tokens, tree, node), address_cost, size)
     }
-    if kind == parser.node_for {
-        // Its type is that of its variable, or none.
-        return true
+    // The type of a `for` is that of its variable, or none.
+    if kind == parser.node_let or kind == parser.node_var or kind == parser.node_for {
+        return size
     }
-    if kind < parser.node_binary or kind == parser.node_paren {
-        return false
+    if kind < parser.node_binary or kind == parser.node_paren or kind == parser.node_init or fact.constant {
+        return 0
     }
-    return not program.is_target(tree, node) and not program.is_folded(tokens, tree, node)
+    if program.is_folded(tokens, tree, node) or fact.role == program.role_target {
+        // A number and the `-` before it are one expression.
+        return 0
+    }
+    if fact.role == program.role_ref or fact.role == program.role_mut {
+        // Only the last step of a place is passed.
+        let passed = select(program.next_step(tree, node) == parser.nothing, address_cost, 0)
+        return passed + select(fact.place, 0, size)
+    }
+    let unread = fact.place and not program.reads(fact.role)
+    return select(unread, 0, size)
 }
