@@ -268,6 +268,10 @@ The official compiler reports E7002 at the inner `copy`, this one does not. `S1`
 For the 1,612 official tests that are taken in, and for `big` below, the output is the same byte for byte as at e7ef4e1. The
 time for `big` is the same within the noise.
 
+**After the repairs**, at 54a69c7, the coordinator repeated the independent checks. The random checker made
+8,580 programs with four seeds, two of them those of the first run, and none was different. In 269 of them another
+error of the same declaration was reported, which 13.3 allows. GCC gave the same as before the repairs.
+
 The compiler was run 23 more times on its own code for these repairs, one of them with an error: E5009, a
 field of `facts` that was read in the statement that changes it.
 
@@ -325,8 +329,7 @@ with clang; `chidoli build` needs 40 s.
 
 ## What is not tested
 
-- Other machines. GCC was run once by the coordinator, at the commit e7ef4e1, not after the repairs that
-  followed (see "Independent checks and review").
+- Other machines than an ARM Mac with clang and an x86-64 Linux machine with GCC.
 - Programs with a file of more than 2.4 MB.
 - Several errors in one declaration, where the order is free (13.3): such results are counted apart, as "the
   same declarations", and were read only in part.
