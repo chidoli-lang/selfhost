@@ -39,8 +39,8 @@ if [ "${1:-}" = --part ]; then
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
     case $file in
-    test/programs/* | */small_*)
-        # These are written by hand. With only a missing `main`, only a statement in a wrong place, or errors
+    test/programs/* | */small_* | */grid_*)
+        # With only a missing `main`, only a statement in a wrong place, or errors
         # after the 20th, a part of what they are for is not tested.
         case $codes in
         "E3006 " | "E2006 ") problem="only $codes: it does not test its subject" ;;
@@ -334,6 +334,49 @@ union|let u = U.B(filled(3))\nmatch copy(u) {\nU.A {\ndefer s(1)\n}\nU.B(p) {\nl
 zeroed|let u: Result[U, Option[u8]] = zeroed()
 END
 
+# The same for arenas, lists, pools and handles, each below the budget and one byte above it.
+{
+    printf '%s\n' 'struct T {' '    a: i32' '    b: u8' '}' 'struct W {' '    p: Pool[T]' '    q: Pool[i64]' '    n: i64' '}' \
+        'fn fs(a: ref []i64) {}' 'fn fm(a: mut []i64) {}' 'fn fl(a: mut List[i64]) {}' 'fn fp(a: mut Pool[T]) {}' 'fn fw(a: mut W) {}' \
+        'fn fa(a: mut Arena) {}' 'fn ft(a: mut T) {}' 'fn fst(a: ref str) {}' 'fn fh(a: Handle[T]) -> Handle[T] {' '    return a' '}'
+} > "$EDGE_TEMP/frames"
+awk -v before="$EDGE_TEMP/frames" -v folder="$edge" -F '|' '
+    BEGIN { while ((getline line < before) > 0) head = head line "\n" }
+    /^#/ { next }
+    {
+        for (more = 0; more < 2; more++) {
+            file = folder "/" (more ? "small_" : "long_") "frames_" int(count / 15) ".chi"
+            if (count % 15 == 0) printf "%sfn main() {}\n", head > file
+            left = 67108864 - $1 + more
+            printf "fn q%d() {\n", count % 15 > file
+            for (i = 0; left > 0; i++) { n = left > 16777216 ? 16777216 : left; printf "var z%d: [%d]u8\n", i, n > file; left -= n }
+            text = $2; gsub(/\\n/, "\n", text)
+            print "arena m(1000) {\nvar s: []i64 = alloc_zeroed(mut m, 3)\nvar l: List[i64] = alloc_list(mut m, 3)" > file
+            print "var p: Pool[T] = alloc_pool(mut m, 3)\nvar w = W{p: alloc_pool(mut m, 3), q: alloc_pool(mut m, 3), n: 1}" > file
+            print "var h: Handle[T] = zeroed()\nvar t: T = zeroed()\n" text "\n}\n}" > file
+        }
+        count++
+    }' test/frames.txt
+# Close to 1,000,000 tokens again, and long programs that run.
+few() { printf 'fn f(a: mut Arena, l: mut List[u8], p: mut Pool[u8], h: Handle[u8]) {\n'; cat; printf '}\nfn main() {}\n'; }
+repeat 'append(mut l, 1)\n' 142000 | few > "$edge/long_append.chi"
+repeat 'clear(mut l)\n' 166000 | few > "$edge/long_clear.chi"
+repeat 'let a# = insert(mut p, 1)\n' 99000 | few > "$edge/long_insert.chi"
+repeat 'let a# = set(mut p, h, 1)\n' 83000 | few > "$edge/long_set.chi"
+repeat 'let a# = get(p, h)\n' 110000 | few > "$edge/long_get.chi"
+repeat 'let a# = handle_at(p, 0) == h\n' 90000 | few > "$edge/long_handles.chi"
+repeat 'p.rows[0] = l[0]\n' 80000 | few > "$edge/long_rows.chi"
+repeat 'arena a#(1) {}\n' 125000 | few > "$edge/long_arenas.chi"
+repeat 'if true {\narena b(1) {\nreturn\n}\n}\n' 71000 | few > "$edge/long_arenas_left.chi"
+repeat 'let a#: []u8 = alloc_filled(mut a, 1, 1)\n' 58000 | few > "$edge/long_filled.chi"
+repeat 'let a#: Pool[Pool2] = alloc_pool(mut a, 1)\n' 58000 | sed 's/Pool2/u8/' | few > "$edge/long_pools.chi"
+{ repeat 'fn g#(a: ref []u8) {}\n' 71000; echo 'fn main() {}'; } > "$edge/long_slices.chi"
+{ repeat 'fn g#(a: ref [][#]u8, b: ref Pool[[#]u8]) {}\n' 38000; echo 'fn main() {}'; } > "$edge/long_slice_types.chi"
+{ repeat 'arena a#(#) {\n' 250; echo 'let s: []u8 = alloc_filled(mut a200, 200, 7)'; echo 'print(s[199])'; repeat '}\n' 250; } | body arenas_250
+{ printf 'arena a(1000) {\nvar p: Pool[i64] = alloc_pool(mut a, 9)\nlet h = insert(mut p, 5)\nprint(p.rows[0]'
+  repeat ' + p.rows[p.rows.len - 1]' 5000; printf ')\n}\n'; } | body rows_chain
+
+test/grids.sh "$edge"
 { find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
 tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 4 test/compile_edge.sh --part > "$EDGE_TEMP/results"
