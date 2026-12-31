@@ -109,6 +109,10 @@ pub fn write_constants(
 // Whether the value is a number, or an array or a struct made only of numbers. What has a case is
 // never flat, because C would need inner brackets for it.
 fn is_flat(tree: ref parser.Tree, facts: ref program.Facts, value: i32) -> bool {
+    // Of a comparison of handles only the result counts.
+    if types.is_scalar(facts.types, facts.nodes.rows[value].kind) {
+        return true
+    }
     for node in program.first_part(tree, value)..value + 1 {
         let kind = tree.nodes.rows[node].kind
         let has_parts = not types.is_scalar(facts.types, facts.nodes.rows[node].kind)
