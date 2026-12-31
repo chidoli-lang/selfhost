@@ -2515,3 +2515,173 @@ union U {
 }
 fn d(x: ref checked_add[i32]) {}
 fn main() {}
+=== q17_mut_and_unknown_types
+union S {
+    A
+    B(f64)
+    A(str)
+}
+struct M {
+    a: Result[f64, f64]
+    a: i32
+}
+struct P {
+    o: Option[f64]
+    a: [2]f64
+}
+fn g(a: f64, b: f64) -> f64 {
+    return a
+}
+fn gm(a: f64, b: mut f64) -> f64 {
+    return a
+}
+fn f0(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[S, S] = ok_or(Some(S.B(1.5)), mut v)
+}
+fn f1(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, S] = ok_or(Some(d), mut v)
+}
+fn f2(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = ok_or(mut v, d)
+}
+fn f3(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = Err(mut v)
+}
+fn f4(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Option[S] = Some(mut v)
+}
+fn f5(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = M{a: ok_or(Some(1.5), mut v)}
+}
+fn f6(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[S, S] = ok_or(Some(1.5), mut d)
+}
+fn f7(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = select(true, "s", "s")
+}
+fn f8(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(Some(S.B(1.5)), mut v)
+}
+fn f9(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(S.B(1.5), mut v)
+}
+fn f10(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(Some(1.5), mut v)
+}
+fn f11(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Option[S] = checked_add(d, mut v)
+}
+fn f12(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = select(true, d, mut v)
+}
+fn f13(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = filled(mut v)
+}
+fn f14(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = ok_or(Some(1.5), zork)
+}
+fn main() {}
+=== q17_order_of_arguments
+union S {
+    A
+    B(f64)
+    A(str)
+}
+struct M {
+    a: Result[f64, f64]
+    a: i32
+}
+struct P {
+    o: Option[f64]
+    a: [2]f64
+}
+fn g(a: f64, b: f64) -> f64 {
+    return a
+}
+fn gm(a: f64, b: mut f64) -> f64 {
+    return a
+}
+fn f0(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(d, mut v)
+}
+fn f1(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(Some(b), mut v)
+}
+fn f2(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = ok_or(Some(d), mut v)
+}
+fn f3(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(d, mut v)
+}
+fn f4(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(d, zeroed())
+}
+fn f5(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(p.o, print(1))
+}
+fn f6(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = select(true, b, mut v)
+}
+fn f7(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = select(d, 1.5, mut v)
+}
+fn f8(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = select(true, mut v, b)
+}
+fn f9(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = wrapping_add(b, mut v)
+}
+fn f10(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = checked_add(1, mut v)
+}
+fn f11(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Option[i64] = checked_add(b, mut v)
+}
+fn f12(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = g(b, mut v)
+}
+fn f13(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = g(mut v, b)
+}
+fn f14(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = gm(b, d)
+}
+fn f15(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = gm(d, d)
+}
+fn f16(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = select(true, "s", "s")
+}
+fn main() {}

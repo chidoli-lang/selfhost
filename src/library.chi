@@ -1,7 +1,6 @@
-// The predeclared functions: how many arguments each one has, and which of them are passed with
-// `ref` or `mut` (10). The checks, the costs and the C all ask here.
+// The predeclared functions: how many arguments each one has, and which of them change the first one
+// (10). The checks, the costs and the C all ask here.
 
-import lexer
 import symbols
 
 // Those that make something in an arena, the first argument, with a type that the place of the call
@@ -41,15 +40,8 @@ pub fn argument_count(id: i32) -> i32 {
     return 1
 }
 
-// `mut`, `ref`, or no mode. `print` is not here: it takes a string by `ref` and a number by value.
-pub fn mode_of(id: i32, argument: i32) -> lexer.Kind {
-    if not has_modes(id) {
-        return lexer.kind_name
-    }
-    if argument > 0 {
-        let borrows = id == symbols.name_copy_string and argument == 1
-        return select(borrows, lexer.kind_ref, lexer.kind_name)
-    }
+// Whether this function changes its first argument, which then has a `mut`. No other one has.
+pub fn changes_first(id: i32) -> bool {
     let only_reads = id == symbols.name_get or id == symbols.name_handle_at or id == symbols.name_is_utf8
-    return select(only_reads, lexer.kind_ref, lexer.kind_mut)
+    return has_modes(id) and not only_reads
 }

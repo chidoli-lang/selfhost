@@ -14,7 +14,7 @@ something else, the numbers in the other sections are from before that.
 
 | File | Lines | In step 6, after its review | What |
 | --- | --- | --- | --- |
-| `expressions.chi` | 1,581 | 1,291 | Types of expressions, modes, copies |
+| `expressions.chi` | 1,620 | 1,291 | Types of expressions, modes, copies |
 | `parser.chi` | 1,509 | 1,452 | The tree; only `defer` changed, and the names of cases |
 | `emit.chi` | 1,318 | 930 | The C of functions |
 | `lexer.chi` | 1,063 | 1,037 | Tokens; now with the numbers of names |
@@ -23,7 +23,7 @@ something else, the numbers in the other sections are from before that.
 | `check.chi` | 533 | 372 | Statements, patterns, and the order of the passes |
 | `flow.chi` | 511 | 453 | First values and flow |
 | `data.chi` | 473 | 424 | The C of types, constants and literals |
-| `program.chi` | 416 | 373 | The facts about nodes and declarations |
+| `program.chi` | 419 | 373 | The facts about nodes and declarations |
 | `runtime.chi` | 331 | 308 | The C that every program needs |
 | `symbols.chi` | 278 | 282 | Names as numbers |
 | `values.chi` | 278 | 254 | Names, places, literals and temporaries as C |
@@ -32,9 +32,9 @@ something else, the numbers in the other sections are from before that.
 | `state.chi` | 150 | 137 | What is known while one declaration is checked |
 | `pairs.chi` | 72 | 58 | A table from two numbers to a row |
 | The other modules of `out/compile` | 1,622 | 1,606 | |
-| Together, with lexer and parser | 11,709 | 10,284 | |
+| Together, with lexer and parser | 11,751 | 10,284 | |
 
-Runs of the compiler (`check`) on the new code: 46 are recorded, 9 were rejected. 19 and 3 of them belong to the merge, 7 and 0 to
+Runs of the compiler (`check`) on the new code: 48 are recorded, 9 were rejected. 19 and 3 of them belong to the merge, 9 and 0 to
 the repairs after the checks:
 
 | Code | Reports | What |
@@ -310,6 +310,35 @@ Checks after the repairs:
 | The same without doubtful names | 500 programs | 0. In 13 functions another error |
 | Random right programs with sanitizers | 900: 803 ran, 16 of these to a stop; 97 were rejected for a constant out of range | 0 |
 | Random right programs without sanitizers | 900: 803 ran, 12 of these to a stop; 97 were rejected for a constant out of range | 0 |
+
+**E. The `mut` of an argument** (a second independent run). After these repairs 8 seeds of 1,200 random programs, with their fixed programs, were run
+by others. Seven had no difference. The eighth had one program: `let x: Result[S, S] = ok_or(Some(S.B(1.5)), mut d)`, where the
+declaration of `S` has an error. This compiler had an extra E4021 at the `mut`. The repair was made on 2027-01-01 from 00:18 to 00:48, with two
+checks of the source and no refusal.
+
+Every head of a call was compared with 25 first arguments, 18 second ones and up to 14 expected types: 52,656 functions. 9,471 more had each kind of
+`mut` in each place. Before the repair 361 of the first map had an extra error and 1,830 had another error of the same function. Now all of both maps are the same, also which
+error is reported. There are two rules:
+
+- If the expected type is unknown, `ok_or`, `Some`, `Ok` and `Err` check nothing about their arguments, not even a `mut`. What the first argument is does not
+  matter: `ok_or(Some(d), mut d)` with all names right in it has no error either. An unknown name in it is still reported. `filled`,
+  `select`, the `checked_` functions and all others do report the `mut`.
+- A wrong or missing `mut` is asked for when it is the turn of its argument, after the argument that is typed before it. This compiler had asked for all of them
+  first. 13.3 allows both. For the same reason `ok_or(d, zeroed())` without an expected type is now E4001 at `d`.
+
+The map showed one more extra error: `select(true, "s", "s")` with an unknown expected type was E4001. `q17_…` in
+`test/small_programs.txt` has both sides. Six wrong compilers, one for each part of the repair, are all seen by it: the marks first as before; a `mut` is wrong
+with an unknown type; `filled` takes any `mut`; the strings; the `Option` asked for last; no error for a missing `mut`.
+
+After it, with the closing tests again without a difference (`test/compile_edge.sh` has 450 programs now):
+
+| What | Number | Differences |
+| --- | --- | --- |
+| Random wrong declarations | 6,000 programs | 0. In 2,328 declarations another error of the same one |
+| Test files with random changes | 6,000 | 0 |
+| Random wrong programs of ten functions, half with doubtful names | 2,000 programs | 0. In 7 functions another error |
+| A quarter of the forms and uses of doubtful values, and half of those in constants | 57,960 functions, 28,980 constants | 0. In 42 another error |
+| Random right programs with sanitizers | 300: 260 ran, 8 of these to a stop; 40 were rejected for a constant out of range | 0 |
 
 ## Known differences
 

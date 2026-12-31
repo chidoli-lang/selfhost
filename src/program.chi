@@ -39,6 +39,9 @@ pub let role_mut: Role = 5
 // The argument for a parameter with `ref`.
 pub let role_ref: Role = 6
 
+// An argument without the `mut` that its parameter needs.
+pub let role_unmarked: Role = 7
+
 // See `Fact.symbol`. No row has this number, and `nothing` is another one.
 pub let symbol_rows: i32 = -2
 
