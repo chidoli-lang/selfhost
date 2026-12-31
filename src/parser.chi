@@ -1489,7 +1489,7 @@ fn parse_named(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
     let kind = kind_at(tokens, at)
     var list = no_children
     if kind == lexer.kind_open_paren {
-        let size = parse_list(tokens, mut tree, mut list, lexer.kind_close_paren, Element.Argument)?
+        drop parse_list(tokens, mut tree, mut list, lexer.kind_close_paren, Element.Argument)?
         return Ok(add(mut tree, node_call, first, first, list))
     }
     if tokens.rows[at - 1].class != lexer.class_lower {
