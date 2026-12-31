@@ -228,6 +228,8 @@ fn follow_block(
             follow_if(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_for {
             follow_for(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
+        } else if here.kind == parser.node_match {
+            follow_match(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_return {
             if here.child != parser.nothing {
                 read(tree, facts, program.first_part(tree, here.child), here.child, sets, mut paths, mut s)
@@ -236,7 +238,9 @@ fn follow_block(
         } else if here.kind == parser.node_break or here.kind == parser.node_continue {
             follow_jump(here, mut sets, mut s)
         } else {
-            read(tree, facts, program.first_part(tree, node), node, sets, mut paths, mut s)
+            // A call. That of a `defer` reads here too (8.1).
+            let call = select(here.kind == parser.node_defer, here.child, node)
+            read(tree, facts, program.first_part(tree, call), call, sets, mut paths, mut s)
         }
         node = here.next
     }
@@ -271,7 +275,7 @@ fn read(
     for i in first..last + 1 {
         let kind = tree.nodes.rows[i].kind
         has_mut = has_mut or kind == parser.node_mut
-        if kind == parser.node_name and facts.nodes.rows[i].role != program.role_target {
+        if kind == parser.node_name and facts.nodes.rows[i].place and facts.nodes.rows[i].role != program.role_target {
             if not has_value(tree, facts, i, sets) and not is_of_length(tree, facts, i) {
                 report(mut s.fault, 5001, tree.nodes.rows[i].name)
             }
@@ -419,6 +423,39 @@ fn follow_if(
             joined = true
         }
         part = next
+    }
+    s.reached = joined
+    if joined {
+        copy_sets(mut sets, s, place_after(depth), 0)
+    }
+}
+
+// Like an `if` whose last branch is an `else`: each value has its arm.
+fn follow_match(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    depth: i64,
+    sets: mut Sets,
+    paths: mut borrows.Paths,
+    s: mut Flow,
+) {
+    let value = tree.nodes.rows[node].child
+    read(tree, facts, program.first_part(tree, value), value, sets, mut paths, mut s)
+    copy_sets(mut sets, s, 0, place_before(depth))
+    var joined = false
+    var arm = tree.nodes.rows[value].next
+    for arm != parser.nothing and s.fault.code == 0 {
+        let body = tree.nodes.rows[tree.nodes.rows[arm].child].next
+        follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut paths, mut s)
+        if s.reached {
+            join(mut sets, s, place_after(depth), not joined)
+            joined = true
+        }
+        copy_sets(mut sets, s, place_before(depth), 0)
+        s.reached = true
+        arm = tree.nodes.rows[arm].next
     }
     s.reached = joined
     if joined {

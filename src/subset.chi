@@ -10,53 +10,41 @@ pub type Feature = distinct u8
 
 pub let feature_none: Feature = 0
 
-let feature_union: Feature = 1
+let feature_arena: Feature = 1
 
-let feature_option: Feature = 2
+let feature_slice: Feature = 2
 
-let feature_match: Feature = 3
+let feature_list: Feature = 3
 
-let feature_try: Feature = 4
+let feature_pool: Feature = 4
 
-let feature_defer: Feature = 5
+let feature_module: Feature = 5
 
-let feature_checked: Feature = 6
+let feature_export: Feature = 6
 
-let feature_arena: Feature = 7
+let feature_generic: Feature = 7
 
-let feature_slice: Feature = 8
+let feature_map: Feature = 8
 
-let feature_list: Feature = 9
+let feature_lanes: Feature = 9
 
-let feature_pool: Feature = 10
+let feature_math: Feature = 10
 
-let feature_module: Feature = 11
+let feature_column: Feature = 11
 
-let feature_export: Feature = 12
+let feature_resource: Feature = 12
 
-let feature_generic: Feature = 13
+let feature_extern: Feature = 13
 
-let feature_map: Feature = 14
+let feature_saves: Feature = 14
 
-let feature_lanes: Feature = 15
+let feature_bytes: Feature = 15
 
-let feature_math: Feature = 16
+let feature_attempt: Feature = 16
 
-let feature_column: Feature = 17
+let feature_noalloc: Feature = 17
 
-let feature_resource: Feature = 18
-
-let feature_extern: Feature = 19
-
-let feature_saves: Feature = 20
-
-let feature_bytes: Feature = 21
-
-let feature_attempt: Feature = 22
-
-let feature_noalloc: Feature = 23
-
-let feature_clock: Feature = 24
+let feature_clock: Feature = 18
 
 pub struct Missing {
     feature: Feature
@@ -79,7 +67,9 @@ pub fn first_missing(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts
             here.feature = select(moved, feature_resource, feature_none)
         } else if has_known_name(node.kind) {
             here.feature = of_name(facts.nodes.rows[i].id)
-            if here.feature == feature_none and node.kind == parser.node_type and node.child != parser.nothing {
+            let has_types = node.kind == parser.node_type and node.child != parser.nothing
+            let known = facts.nodes.rows[i].id == symbols.name_option or facts.nodes.rows[i].id == symbols.name_result
+            if here.feature == feature_none and has_types and not known {
                 here.feature = feature_generic
             }
         }
@@ -108,9 +98,6 @@ fn of_node(kind: parser.NodeKind) -> Feature {
     if kind == parser.node_extern {
         return feature_extern
     }
-    if kind == parser.node_union or kind == parser.node_value {
-        return feature_union
-    }
     if kind == parser.node_resource or kind == parser.node_move {
         return feature_resource
     }
@@ -126,15 +113,6 @@ fn of_node(kind: parser.NodeKind) -> Feature {
     if kind == parser.node_arena {
         return feature_arena
     }
-    if kind == parser.node_match {
-        return feature_match
-    }
-    if kind == parser.node_defer {
-        return feature_defer
-    }
-    if kind == parser.node_try {
-        return feature_try
-    }
     return feature_none
 }
 
@@ -142,12 +120,6 @@ fn of_node(kind: parser.NodeKind) -> Feature {
 fn of_name(id: i32) -> Feature {
     if id < symbols.name_known_end or id >= symbols.name_clock_end {
         return feature_none
-    }
-    if id < symbols.name_option_end {
-        return feature_option
-    }
-    if id < symbols.name_checked_end {
-        return feature_checked
     }
     if id < symbols.name_arena_end {
         return feature_arena
@@ -181,19 +153,7 @@ fn of_name(id: i32) -> Feature {
 
 // The names in test/features.txt.
 pub fn write_feature(feature: Feature, out: mut []u8, used: mut i64) {
-    if feature == feature_union {
-        output.write_text("union", mut out, mut used)
-    } else if feature == feature_option {
-        output.write_text("option", mut out, mut used)
-    } else if feature == feature_match {
-        output.write_text("match", mut out, mut used)
-    } else if feature == feature_try {
-        output.write_text("try", mut out, mut used)
-    } else if feature == feature_defer {
-        output.write_text("defer", mut out, mut used)
-    } else if feature == feature_checked {
-        output.write_text("checked", mut out, mut used)
-    } else if feature == feature_arena {
+    if feature == feature_arena {
         output.write_text("arena", mut out, mut used)
     } else if feature == feature_slice {
         output.write_text("slice", mut out, mut used)

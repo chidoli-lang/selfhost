@@ -1,5 +1,5 @@
 // The values of constant expressions (6.9). Only numbers and `bool` get one: nothing in a
-// constant expression takes an array or a struct apart, so their value is the expression.
+// constant expression takes an array, a struct or a union apart, so their value is the expression.
 
 import lexer
 import numbers
@@ -66,8 +66,9 @@ pub fn evaluate(
     var node = first
     for node <= root {
         let here = tree.nodes.rows[node]
-        if here.kind == parser.node_name {
-            let declaration = facts.nodes.rows[node].symbol
+        let declaration = facts.nodes.rows[node].symbol
+        // `None` has no declaration.
+        if here.kind == parser.node_name and declaration != parser.nothing {
             if not facts.nodes.rows[declaration].known {
                 return false
             }

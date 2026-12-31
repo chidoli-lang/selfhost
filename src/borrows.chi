@@ -44,7 +44,8 @@ pub fn find_wrong(
     }
     let top = add_row(mut paths)
     for node in first..end {
-        if tree.nodes.rows[node].kind == parser.node_name {
+        // `None` is no place.
+        if tree.nodes.rows[node].kind == parser.node_name and facts.nodes.rows[node].place {
             add_path(tree, facts, top, node, mut paths)
         }
     }

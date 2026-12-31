@@ -42,13 +42,28 @@ pub let name_zeroed: i32 = 24
 
 pub let name_filled: i32 = 25
 
-// The names of features that are not taken in yet begin here, in the groups that
-// subset.chi asks for: each constant is the first number after its group.
-pub let name_known_end: i32 = 26
+pub let name_option: i32 = 26
 
-pub let name_option_end: i32 = 33
+pub let name_result: i32 = 27
+
+pub let name_some: i32 = 28
+
+pub let name_none: i32 = 29
+
+pub let name_ok: i32 = 30
+
+pub let name_err: i32 = 31
+
+pub let name_ok_or: i32 = 32
+
+// `checked_add`, `_sub`, `_mul`, `_div` and `_rem`, up to `name_checked_end`.
+pub let name_checked_add: i32 = 33
 
 pub let name_checked_end: i32 = 38
+
+// The names of features that are not taken in yet begin here, in the groups that
+// subset.chi asks for: each constant is the first number after its group.
+pub let name_known_end: i32 = 38
 
 pub let name_arena_end: i32 = 39
 
@@ -179,7 +194,7 @@ fn add_words(names: mut Names, text: ref str) {
             // The names of types and of cases are no names for a field (4.1).
             let snake = names.words.rows[start] >= 'a'
             let head = head_of(names, hash)
-            let row = add_name(mut names, head, start, end - start, snake, false)
+            let row = add_name(mut names, head, start, end - start, snake, not snake)
             hash = lexer.hash_start
             start = end
         }

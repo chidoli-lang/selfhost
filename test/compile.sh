@@ -3,6 +3,7 @@
 # in the sandbox, after build.sh. Without -l: every test in .tools/tests.
 #
 #   -l <list>    only the tests named in this file, one in a line
+#   -s <k>/<n>   only one of n shares, 1 to n, of about the same time. Together they are all tests
 #   --cc <cc>    another C compiler for the programs
 #   --sanitize   builds and runs each program a second time, with the sanitizers for
 #                addresses and undefined behavior
@@ -105,10 +106,12 @@ fi
 COMPILE_CC=${CC:-clang}
 COMPILE_SANITIZE=no
 list=
+share=
 update=no
 while [ $# -gt 0 ]; do
     case $1 in
     -l) list=$2; shift ;;
+    -s) share=$2; shift ;;
     --cc) COMPILE_CC=$2; shift ;;
     --sanitize) COMPILE_SANITIZE=yes ;;
     --update) update=yes ;;
@@ -126,6 +129,15 @@ if [ -n "$list" ]; then
     cp "$list" "$temp/files"
 else
     find .tools/tests -mindepth 2 -maxdepth 2 \( -name '*.chi' -o -type d \) | sort > "$temp/files"
+fi
+if [ -n "$share" ]; then
+    case $share in
+    [1-9]/[1-9] | [1-9]/[1-9][0-9] | [1-9][0-9]/[1-9][0-9]) ;;
+    *) echo "compile.sh: wrong share $share" >&2; exit 2 ;;
+    esac
+    [ "${share%/*}" -le "${share#*/}" ] || { echo "compile.sh: wrong share $share" >&2; exit 2; }
+    awk -v k="${share%/*}" -v n="${share#*/}" 'NR % n == k % n' "$temp/files" > "$temp/share"
+    mv "$temp/share" "$temp/files"
 fi
 tr '\n' '\0' < "$temp/files" | xargs -0 -n 20 -P 5 test/compile.sh --part > "$temp/first"
 
@@ -160,7 +172,7 @@ echo "tests $((files)), results $((results)), the same $(count same), unsupporte
 sed -n 's/^same [a-z]* //p' "$temp/results" | sort > "$temp/same"
 new=$(sort test/compile.txt | comm -13 - "$temp/same" | wc -l)
 [ "$new" -eq 0 ] || echo "$((new)) tests are the same and not yet in test/compile.txt"
-if [ $update = yes ] && [ -z "$list" ]; then
+if [ $update = yes ] && [ -z "$list$share" ]; then
     cp "$temp/same" test/compile.txt
 fi
 [ "$differ" -eq 0 ] && [ "$gone" -eq 0 ] && [ "$files" -gt 0 ] && [ "$files" -eq "$results" ]

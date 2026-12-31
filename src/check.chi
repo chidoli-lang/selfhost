@@ -56,14 +56,14 @@ fn check_block(
             check_for(source, tokens, tree, mut names, mut facts, node, mut s)
         } else if kind == parser.node_return {
             check_return(source, tokens, tree, names, mut facts, node, mut s)
+        } else if kind == parser.node_match {
+            check_match(source, tokens, tree, mut names, mut facts, node, mut s)
+        } else if kind == parser.node_defer {
+            s.deferred = true
+            check_call(source, tokens, tree, names, mut facts, tree.nodes.rows[node].child, mut s)
+            s.deferred = false
         } else if kind == parser.node_call {
-            let id = facts.nodes.rows[node].id
-            if expressions.gives_value(tree, names, facts, id, s) {
-                // Not checked further (7.4).
-                state.report(mut s, 4017, tree.nodes.rows[node].name)
-            } else {
-                check_expression(source, tokens, tree, names, mut facts, node, types.type_none, mut s)
-            }
+            check_call(source, tokens, tree, names, mut facts, node, mut s)
         }
         node = tree.nodes.rows[node].next
     }
@@ -74,6 +74,24 @@ fn check_block(
             state.unbind(mut names, facts, node)
         }
         node = tree.nodes.rows[node].next
+    }
+}
+
+// A call as a statement, or that of a `defer`.
+fn check_call(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    node: i32,
+    s: mut state.State,
+) {
+    if expressions.gives_value(tree, names, facts, facts.nodes.rows[node].id, s) {
+        // Not checked further (7.4).
+        state.report(mut s, 4017, tree.nodes.rows[node].name)
+    } else {
+        check_expression(source, tokens, tree, names, mut facts, node, types.type_none, mut s)
     }
 }
 
@@ -180,6 +198,149 @@ fn check_if(
         check_block(source, tokens, tree, mut names, mut facts, body, mut s)
         part = tree.nodes.rows[body].next
     }
+}
+
+fn check_match(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: mut program.Facts,
+    node: i32,
+    s: mut state.State,
+) {
+    let value = tree.nodes.rows[node].child
+    let alone = expressions.no_type(program.role_operand)
+    expressions.check_expression(source, tokens, tree, names, mut facts, value, alone, mut s)
+    let first = tree.nodes.rows[value].next
+    var arm = first
+    for arm != parser.nothing {
+        // It stays unknown if the pattern is wrong, or not checked.
+        let pattern = tree.nodes.rows[arm].child
+        let has_name = facts.nodes.rows[pattern].id != parser.nothing
+        facts.nodes.rows[pattern].kind = select(has_name, types.type_unknown, types.type_none)
+        arm = tree.nodes.rows[arm].next
+    }
+    if expressions.has_type(facts, value) {
+        if types.case_count(facts.types, facts.nodes.rows[value].kind) == 0 {
+            state.report(mut s, 4023, state.anchor(tokens, tree, value))
+        } else {
+            expressions.use_value(tokens, tree, mut facts, value, mut s)
+            check_patterns(tokens, tree, names, mut facts, node, mut s)
+        }
+    }
+    arm = first
+    for arm != parser.nothing {
+        let pattern = tree.nodes.rows[arm].child
+        let has_name = facts.nodes.rows[pattern].id != parser.nothing
+        if has_name {
+            state.bind(tree, mut names, facts, pattern, mut s)
+        }
+        check_block(source, tokens, tree, mut names, mut facts, tree.nodes.rows[pattern].next, mut s)
+        if has_name {
+            state.unbind(mut names, facts, pattern)
+        }
+        arm = tree.nodes.rows[arm].next
+    }
+}
+
+// The patterns of a `match` whose value has a type with cases (7.10). Each gets the type of its
+// payload.
+fn check_patterns(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    node: i32,
+    s: mut state.State,
+) {
+    let value = tree.nodes.rows[node].child
+    let kind = facts.nodes.rows[value].kind
+    let row = facts.types.rows[i32(kind)]
+    let is_union = types.is_union(facts.types, kind)
+    // A union can have 65,536 cases, so what was seen is kept with them. This `match` may have been
+    // checked before (17.2).
+    var arm = tree.nodes.rows[value].next
+    for is_union and arm != parser.nothing {
+        let number = case_in(tree, names, facts, kind, tree.nodes.rows[arm].child)
+        if number != parser.nothing {
+            facts.fields.rows[row.first + number].seen = parser.nothing
+        }
+        arm = tree.nodes.rows[arm].next
+    }
+    var seen: [2]bool = zeroed()
+    var count: i32 = 0
+    var right = true
+    arm = tree.nodes.rows[value].next
+    for arm != parser.nothing {
+        let pattern = tree.nodes.rows[arm].child
+        let here = tree.nodes.rows[pattern]
+        let number = case_in(tree, names, facts, kind, pattern)
+        arm = tree.nodes.rows[arm].next
+        if number == parser.nothing {
+            let known_union = is_union and is_name_of(tree, names, facts, kind, facts.nodes.rows[pattern].symbol)
+            let code: i32 = select(known_union, 4005, 4024)
+            state.report(mut s, code, select(known_union, program.case_token(tokens, here), here.first))
+            right = false
+            continue
+        }
+        let payload = types.payload_of(facts.types, facts.fields, kind, number)
+        if program.has_payload_name(tokens, here) != (payload != types.type_none) {
+            state.report(mut s, 4007, program.case_token(tokens, here))
+        } else {
+            facts.nodes.rows[pattern].kind = payload
+        }
+        var again = false
+        if is_union {
+            again = facts.fields.rows[row.first + number].seen == node
+            facts.fields.rows[row.first + number].seen = node
+        } else {
+            again = seen[number]
+            seen[number] = true
+        }
+        if again {
+            state.report(mut s, 4025, here.first)
+        } else {
+            count += 1
+        }
+    }
+    if right and count < types.case_count(facts.types, kind) {
+        state.report(mut s, 4026, tree.nodes.rows[node].first)
+    }
+}
+
+// The number of the case of this type that a pattern names in the right way, or `nothing`.
+fn case_in(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: ref program.Facts,
+    kind: types.Type,
+    pattern: i32,
+) -> i32 {
+    let fact = facts.nodes.rows[pattern]
+    let is_union = types.is_union(facts.types, kind)
+    if is_union != (fact.symbol != parser.nothing) or is_union and not is_name_of(tree, names, facts, kind, fact.symbol) {
+        return parser.nothing
+    }
+    return types.case_of(facts.types, facts.found, kind, fact.case_id)
+}
+
+// Whether this name is that of a union type.
+fn is_name_of(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: ref program.Facts,
+    kind: types.Type,
+    id: i32,
+) -> bool {
+    if id == parser.nothing {
+        return false
+    }
+    let declaration = names.list.rows[id].declaration
+    if declaration == parser.nothing or program.sort_of(tree, facts, declaration) != parser.node_union {
+        return false
+    }
+    return facts.declarations.rows[declaration].kind == kind
 }
 
 fn check_condition(

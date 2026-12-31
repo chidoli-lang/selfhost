@@ -45,13 +45,18 @@ pub struct Fact {
     // of an `i64`, `true` is 1. Floats are in `number`, also those of an `f32`.
     whole: u64
     number: f64
-    // The number of its name (symbols.chi), or `nothing`.
+    // The number of its name (symbols.chi), or `nothing`. That of a pattern is the name of its
+    // payload, because it declares it.
     id: i32
+    // The number of the name of the case in a `Union.Case` and in a pattern.
+    case_id: i32
     // What the name means. This depends on the kind of the node:
     // - a `name`: the node of its declaration;
-    // - a call or a struct literal: a row of `declarations`, or `nothing` for a built-in;
-    // - a field access, the field in a struct or in a struct literal: a row of the fields, or
-    //   `nothing` for a length and for a field that repeats a name;
+    // - a call, a struct literal or a `Union.Case`: a row of `declarations`, or `nothing` for a
+    //   built-in;
+    // - a pattern: the number of the name of its union, or `nothing` without one;
+    // - a field access, the field in a struct or in a struct literal, the case in a union: a row of
+    //   the fields, or `nothing` for a length and for a field or a case that repeats a name;
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
     symbol: i32
@@ -91,12 +96,12 @@ pub struct Declaration {
     node: i32
     // The first of its nodes. They are together, and its own is the last.
     first: i32
-    // The type that a struct or a distinct type declares, the result of a function.
+    // The type that a struct, a union or a distinct type declares, the result of a function.
     kind: types.Type
     parameters: i32
     // The error that is reported for it.
     fault: Fault
-    // The first constant of its cycle of 6.10, or for a struct the first one of its cycle of
+    // The first constant of its cycle of 6.10, or for a struct or a union the first one of its cycle of
     // 5.4, as a row of this pool; `nothing` without a cycle.
     cycle: i32
     // The length of an array needs the value of this constant.
@@ -147,6 +152,7 @@ pub fn begin(
             whole: 0,
             number: 0.0,
             id: parser.nothing,
+            case_id: parser.nothing,
             symbol: parser.nothing,
             kind: types.type_none,
             wanted: types.type_none,
@@ -163,6 +169,16 @@ pub fn begin(
         }
         if node.name != parser.nothing and tokens.rows[node.name].kind == lexer.kind_name {
             fact.id = symbols.number_of(source, tokens.rows[node.name], mut names)
+        }
+        if node.kind == parser.node_value {
+            fact.case_id = symbols.number_of(source, tokens.rows[case_token(tokens, node)], mut names)
+        } else if node.kind == parser.node_pattern {
+            fact.case_id = symbols.number_of(source, tokens.rows[case_token(tokens, node)], mut names)
+            fact.symbol = select(has_union(tokens, node), fact.id, parser.nothing)
+            fact.id = parser.nothing
+            if has_payload_name(tokens, node) {
+                fact.id = symbols.number_of(source, tokens.rows[payload_token(node)], mut names)
+            }
         }
         // The parser makes the operands of an expression before the expression.
         if node.kind == parser.node_int or node.kind == parser.node_float {
@@ -206,6 +222,26 @@ fn is_plain(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref Fac
         child = tree.nodes.rows[child].next
     }
     return true
+}
+
+// Whether the case of a pattern stands after the name of a union.
+pub fn has_union(tokens: ref Pool[lexer.Token], pattern: parser.Node) -> bool {
+    return pattern.first < pattern.last and tokens.rows[pattern.first + 1].kind == lexer.kind_dot
+}
+
+// The name of the case in a `Union.Case` or a pattern.
+pub fn case_token(tokens: ref Pool[lexer.Token], node: parser.Node) -> i32 {
+    return select(has_union(tokens, node), node.first + 2, node.first)
+}
+
+// Whether a name for the payload stands in a pattern, or parentheses after a `Union.Case`.
+pub fn has_payload_name(tokens: ref Pool[lexer.Token], node: parser.Node) -> bool {
+    return case_token(tokens, node) < node.last
+}
+
+// The name of the payload in a pattern that has one.
+pub fn payload_token(pattern: parser.Node) -> i32 {
+    return pattern.last - 1
 }
 
 // The operators that a literal expression may have, and whose operands and result
@@ -298,6 +334,11 @@ fn find_declarations(tree: ref parser.Tree, facts: mut Facts) {
 
 // Declarations.
 //
+// Whether a declaration of this kind gives a type with parts: fields or cases.
+pub fn has_parts(sort: parser.NodeKind) -> bool {
+    return sort == parser.node_struct or sort == parser.node_union
+}
+
 // The kind of the node of a declaration: `node_fn`, `node_struct` and so on.
 pub fn sort_of(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> parser.NodeKind {
     return tree.nodes.rows[facts.declarations.rows[declaration].node].kind
