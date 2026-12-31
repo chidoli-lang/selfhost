@@ -27,9 +27,9 @@ step that brings what they protect, not a step of their own.
 | Step | Taken in |
 | --- | --- |
 | 5 | One module. Functions with parameters by value, all number types and `bool`, `let` and `var`, assignment, `if`, `for`, `return`, `break`, `continue`, all operators, conversions, `print` of these types, `assert`, `select`, the `wrapping_` and `saturating_` functions, byte literals. Initialization and flow (8.1, 8.3 to 8.6), the stack budget (11.3) |
-| 6 | Global constants and their evaluation, distinct types, structs, arrays, `str`; `zeroed`, `filled`, `copy`; `ref` and `mut` parameters; partial initialization (8.2), copies (9) and borrows (8.7). `ref` and `mut` of a slice come with the slices, in step 8. A struct with a pool or a list in it too |
-| 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, `ok_or`, the `checked_` functions. Payloads that are slices or handles, and functions such as `get` that give an `Option` of them, come with step 8; `module.Union.Case` with step 9 |
-| 8 | Arenas, slices, lists, pools and handles; `copy_string`, `is_utf8`; views that must not leave their arena (9.6 and others), rows held by a loop (8.8) |
+| 6 | Global constants and their evaluation, distinct types, structs, arrays, `str`; `zeroed`, `filled`, `copy`; `ref` and `mut` parameters; partial initialization (8.2), copies (9) and borrows (8.7). `ref` and `mut` of a slice come with the slices, in step 8. A struct with a pool in it too; one with a list or a slice is an error (E4020) |
+| 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, `ok_or`, the `checked_` functions. Payloads that are handles, and functions such as `get` that give an `Option`, come with step 8 (a slice as a payload is an error, E4020); `module.Union.Case` with step 9 |
+| 8 | Arenas, slices, lists, pools and handles; structs with a pool, their literals and `b.rows` (20); the functions of 10.5 to 10.7 and 10.10; `is_utf8`; views that must not leave their arena (9.6 and others), rows held by a loop (8.8). `get`, `remove` and `clear` have no form for maps, and `alloc_zeroed` and `alloc_filled` none for columns: both are not taken in |
 | 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. How it gets the imported files and tells a library from a program is decided at the start of this step |
 | 10 | A judgement |
 
@@ -124,6 +124,16 @@ not changed. The details are below.
 | Arms | A `match` is a statement with branches like `if`: each arm begins with the sets before it, and those that reach its end are joined. There is no way past all arms, because each case has one | The same sets serve |
 | `?` | It reads its operand and is a way out. It changes no set: nothing in an expression gives a variable its first value | Only the C knows that it leaves |
 | `defer` | Its call is checked, and its names are read, where it stands. In the C it stands at the end of its block | 7.12, 8.6 |
+| Views, pools and handles | A slice, a list, a pool and a handle are each a form of their own in the table of types, found by the form and the element. `Arena` is a fixed row like `str`. Each row has its kind: value, view, or managed. Slices, lists, pools and handles have their size at once (5.11, 5.17), whatever the element is | One question, "is it a value type", is asked at 20 places. The element of a handle or a pool can come later in the file, or be the struct with the handle in it |
+| Where a type may stand | Each place in the source has one of the positions of 5.10, and one function says which kinds of types a position allows | The table of 5.10 is then one function, not a test at each place |
+| Pool structs | A struct is one if a field is written with the word `Pool`. This is known before any type is worked out | `Pool[World]` with `World` a pool struct is E4020, not a cycle, also when `World` comes later or has the error |
+| Order with handles | What stands in the brackets of a `Handle` or a `Pool` in a struct is not needed by the struct, but the constants in its lengths are. From a constant every name in its type counts | 5.4 and 6.10. The official compiler does the same |
+| No table of who holds what | A view, an arena and a pool never move: 5.10 keeps them out of fields, payloads and results, 7.3 makes them never assigned, 9.6 makes them never copied. So a name is the only thing that holds one, and it is not visible outside of the block of its arena | The rules together leave no way out, so nothing has to follow lifetimes. Each of them is a check at one place, and each has tests on both sides |
+| Rows of a pool | `b.rows` is a step of a place with a mark of its own instead of the number of a field. It has no type; what stands around it decides: an index, `.len`, or the whole argument for a slice | 20.1. Borrows (8.7) then see it like a field |
+| Arguments for slices | An argument for `ref []T` keeps its own type: an array, a list, a slice or rows. Only the C makes the slice of it | 6.20. The cost of the argument is then 16 in every case, and a place is still a place |
+| Parameters of the built-in functions | A small function gives the mode of each argument of each built-in function. The checks, the costs and the C ask it | `append(mut l, v)` is then checked like a call of a function of the program |
+| Rows held by a loop | A chain of the loops around a statement, each with the place whose rows it holds. Each `mut` argument is compared with them | 8.8. At most 256 blocks are inside each other, so the chain is short |
+| Arenas | The end of an arena is like a `defer` registered first in its block: the same variable `way` and the same `switch` go on from there | 7.9: it closes after the registered calls and on every way out. Nothing new is needed for `?`, `return`, `break` and `continue` |
 | Not taken in | One pass over all nodes before any name is checked, with a number for each feature. Their names and steps are in [`test/features.txt`](../test/features.txt) | `unsupported` comes before all errors of the later phases |
 
 **The C.** One C function for each function, without blocks inside: `if`, loops, `and` and
@@ -158,6 +168,18 @@ jump. Up to a `match` of 2,500 arms in which most leave, clang needs as much tim
 
 **Payloads.** A payload that is a struct, a union, an `Option` or a `Result` is an array of one element in the C.
 14.3 leaves out structs with only simple fields; one rule for all is shorter.
+
+**Arenas and what is in them.** All arenas are in one region of 1 GiB and 24 MiB (14.13), which is reserved when the first one opens.
+A local with the name of an arena holds the address, the capacity and what is used. Opening keeps `chd_open` and `chd_top` in the same struct, and closing
+puts them back. A slice is a pointer and a length, a list has the capacity too. A pool is as 20.4 says; its functions are
+written once in the runtime for elements of any size and work on the slots only. The generated C moves the element itself, by plain assignment,
+so that no rule about the types behind a pointer (C11 6.5) is broken and clang sees the size. Two pointers are never compared.
+
+A slice of an array has the address of its first element. An array without elements has no such address in the C, so its slice has
+a null pointer and the length 0, and every index into it stops first.
+
+If the system takes back the memory of the region, the program ends with 104 (11.7). The handler of the signal looks whether the
+address is in the region; all other addresses are the end of the stack.
 
 A constant is a static object. If it consists only of literals, its C has them as data. All
 others are filled by one C function, `chd_constants`, before `main` runs. It writes each part once,
