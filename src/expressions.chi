@@ -824,9 +824,11 @@ fn leave(
         let right = here.kind == parser.node_mut and not facts.nodes.rows[here.parent].bad
         let changed = right and role == program.role_mut
         let id = facts.nodes.rows[here.child].id
-        // The only name that is right and no place.
+        // The only name that is right and no place. Without a type it has an error, or has nothing to
+        // do with the parameter.
         let is_none = id == symbols.name_none and state.meaning_of(tree, names, facts, id, s) == state.means_built_in
-        if changed and (is_none or not places.can_change(tokens, tree, facts, here.child, false)) {
+        let wrong_none = is_none and types.is_known(part.kind)
+        if changed and (wrong_none or not is_none and not places.can_change(tokens, tree, facts, here.child, false)) {
             state.report(mut s, 5003, state.anchor(tokens, tree, here.child))
         }
         return
@@ -937,6 +939,11 @@ fn check_use(
 ) {
     let fact = facts.nodes.rows[node]
     if fact.role != program.role_used or not fact.place or fact.wanted == types.type_unknown {
+        return
+    }
+    // With an unknown length in one of the types, nobody knows whether this value is right here.
+    let kind = select(types.is_known(fact.kind), fact.kind, types.type_none)
+    if types.is_known(fact.wanted) and (facts.types.rows[i32(fact.wanted)].vague or facts.types.rows[i32(kind)].vague) {
         return
     }
     if fact.kind == types.type_str {

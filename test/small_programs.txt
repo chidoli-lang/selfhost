@@ -1355,3 +1355,367 @@ fn main() {
         print(f(n))
     }
 }
+=== q8_m1
+union Option {
+    A
+}
+fn f(a: mut Option[i32]) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m2
+fn f(a: mut Zork) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m3
+struct S {
+    a: Zork
+}
+fn f(a: mut Option[S]) {}
+fn g(a: mut S) {}
+fn h(a: mut i32) {}
+fn t() {
+    f(mut None)
+}
+fn t1() {
+    g(mut None)
+}
+fn t2() {
+    h(mut None)
+}
+fn t3() {
+    print(mut None)
+}
+fn main() {}
+=== q8_m4
+fn None() {}
+fn None() {}
+fn f(a: mut Option[i32]) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m5
+let c = zork
+fn f(a: mut Option[[c]i32]) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m6
+type U = distinct Zork
+fn f(a: mut U) {}
+fn g(a: mut [3]U) {}
+fn t() {
+    f(mut None)
+}
+fn t2() {
+    g(mut None)
+}
+fn main() {}
+=== q9_a
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]i32 = kl
+}
+fn main() {}
+=== q9_b
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [2]i32 = dl
+}
+fn main() {}
+=== q9_c
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = dl
+}
+fn main() {}
+=== q9_d
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = Some(dl)
+}
+fn main() {}
+=== q9_e
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: Option[[n]i32] = o
+}
+fn main() {}
+=== q9_f
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: Option[[2]i32] = Some(dl)
+}
+fn main() {}
+=== q9_h
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = G{b: dl}
+}
+fn main() {}
+=== q9_i
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    k(dl)
+}
+fn main() {}
+=== q9_j
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    u(kl)
+}
+fn main() {}
+=== q9_k
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    u(dl)
+}
+fn main() {}
+=== q9_l
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    uo(o)
+}
+fn main() {}
+=== q9_m
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let y = copy(dl)
+}
+fn main() {}
+=== q9_n
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let z: [n]i32 = zeroed()
+    let y = z
+}
+fn main() {}
+=== q9_o
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    match od {
+    Some(p) {}
+    None {}
+    }
+}
+fn main() {}
+=== q9_p
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    match od {
+    Some(p) {
+        let w = p
+    }
+    None {}
+    }
+}
+fn main() {}
+=== q9_q
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]Option[i32] = kl
+}
+fn main() {}
+=== q9_r
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = od
+}
+fn main() {}
+=== q9_s
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = G{b: kl}
+}
+fn main() {}
+=== q9_t
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]i32 = [1, true]
+}
+fn main() {}
+=== q9_u
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    uo(od)
+}
+fn main() {}
+=== q9_v
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]u8 = kl
+}
+fn main() {}
