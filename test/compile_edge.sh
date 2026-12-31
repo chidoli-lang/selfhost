@@ -36,8 +36,21 @@ if [ "${1:-}" = --part ]; then
     out/compile "$file" > "$part/a.c" 2> "$part/message"
     got=$?
     problem=
+    codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
+    case $file in
+    test/programs/* | */small_*)
+        # These are written by hand. With only a missing `main`, only a statement in a wrong place, or errors
+        # after the 20th, a part of what they are for is not tested.
+        case $codes in
+        "E3006 " | "E2006 ") problem="only $codes: it does not test its subject" ;;
+        esac
+        if grep -q '^more' "$part/want"; then problem="more errors than are reported"; fi
+        ;;
+    esac
     # shellcheck disable=SC2086
-    if [ $got -ne $want ]; then
+    if [ -n "$problem" ]; then
+        :
+    elif [ $got -ne $want ]; then
         problem="exit code $got, official $want: $(head -c 300 "$part/want") $(cat "$part/a.c" "$part/message" | head -n 1 | head -c 300)"
     elif [ $got -ne 0 ]; then
         cmp -s "$part/want" "$part/a.c" || problem="$(diff "$part/want" "$part/a.c" | head -n 4 | tr '\n' ' ')"

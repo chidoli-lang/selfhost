@@ -1,6 +1,5 @@
 Small programs for questions of step 7, compared by test/compile_edge.sh. Each begins with a line
-`=== <name>`. A function has one error at most, because of several any one may be reported (13.3).
-=== q1_option_alone
+`=== q1_option_alone
 fn f(a: Option) {}
 === q1_option_two
 fn f(a: Option[i32, i32]) {}
@@ -9,27 +8,58 @@ fn f(a: Result[i32]) {}
 === q1_some_type
 fn f(a: Some) {}
 === q1_Option_call
-fn f() { let a = Option(1) }
+fn f() {
+    let a = Option(1)
+}
+fn main() {}
 === q1_Some_alone
-fn f() { let a = Some }
+fn f() {
+    let a = Some
+}
+fn main() {}
 === q1_Some_value_typed
-fn f() { let a: Option[i32] = Some }
+fn f() {
+    let a: Option[i32] = Some
+}
+fn main() {}
 === q1_ok_or_alone
-fn f() { let a = ok_or }
+fn f() {
+    let a = ok_or
+}
+fn main() {}
 === q1_None_stmt
-fn f() { None(1) }
+fn f() {
+    None(1)
+}
+fn main() {}
 === q1_None_stmt2
-fn f() { Some(1) }
+fn f() {
+    Some(1)
+}
+fn main() {}
 === q1_None_const
 let a = None(1)
 === q1_None_arg_in_call
-fn f() { let a = None(unknown) }
+fn f() {
+    let a = None(unknown)
+}
+fn main() {}
 === q1_Shape_const_E3005
-struct P { x: i32 }
-fn f() { let a = P.x }
+struct P {
+    x: i32
+}
+fn f() {
+    let a = P.x
+}
+fn main() {}
 === q1_Shape_const_E3005_args
-struct P { x: i32 }
-fn f() { let a = P.X(unknown) }
+struct P {
+    x: i32
+}
+fn f() {
+    let a = P.X(unknown)
+}
+fn main() {}
 === q1_string_in_option
 fn f(a: Option[str]) {}
 === q1_string_in_option_ref
@@ -39,12 +69,16 @@ union U {
  Some(i32) 
  None 
  }
+fn main() {}
 === q1_case_name_i32
 union U { 
  i32 
  }
 === q1_defer_Some
-fn f() { defer Some(1) }
+fn f() {
+    defer Some(1)
+}
+fn main() {}
 === q1_try_stmt_const
 let a = Some(1)?
 === q1_try_const_inner
@@ -489,6 +523,8 @@ fn fn_k() {
 fn fn_l() {
     let x = checked_add(1)
 }
+fn main() {}
+=== q6_wrongshape_more
 fn fn_m() {
     let x = checked_add(1, 2, 3)
 }
@@ -525,6 +561,7 @@ fn fn_v() {
 fn fn_w() {
     let x = Some(print(1))
 }
+fn main() {}
 === q6_try
 fn fn_a() {
     let x = Some(1)?
@@ -659,8 +696,11 @@ fn a() {
 === q6_s4
 fn f() {}
 fn a() {
-    if true { defer f() }
+    if true {
+        defer f()
+    }
 }
+fn main() {}
 === q6_s5
 fn a(o: Option[i32]) -> Option[i32] {
     o? = 1
@@ -835,6 +875,7 @@ fn fo(o: Option[i32]) {
     }
     print(1)
 }
+fn main() {}
 === q7_flow2
 fn f(a: i32) {}
 fn g(a: mut i32) {}
@@ -882,6 +923,7 @@ fn fh() {
         None {}
     }
 }
+fn main() {}
 === q7_names
 fn fi(o: Option[i32]) {
     match o {
@@ -991,6 +1033,15 @@ fn fj(u: Option[i32]) {
         None {}
     }
 }
+fn main() {}
+=== q7_pat_more
+union U {
+    A(i32)
+    B
+}
+union W {
+    A(i32)
+}
 fn fk(u: Option[i32]) {
     match u {
         None(x) {}
@@ -1054,6 +1105,7 @@ fn fs(u: U) {
         U.B {}
     }
 }
+fn main() {}
 === q7_sizes
 union A {
     X([16777212]u8)
@@ -2297,3 +2349,168 @@ fn f4(b: Option[S2]) -> Option[V2] {
     let v2: [c1 + 1]Result[i32, bool] = []
     return select(true, v2, b)
 }
+=== defer_operand_0
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)
+}
+=== defer_operand_1
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1 +)
+}
+=== defer_operand_2
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)?
+}
+=== defer_operand_3
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)(2)
+}
+=== defer_operand_4
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U .B(1)
+}
+=== defer_operand_5
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B
+}
+=== defer_operand_6
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.b(1)
+}
+=== defer_operand_7
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)[0](1)
+}
+=== defer_operand_8
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1).c(2)
+}
+=== defer_operand_9
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}.b(1)
+}
+=== defer_operand_10
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}[0](1)
+}
+=== defer_operand_11
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1 +}.b(1)
+}
+=== defer_operand_12
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}(1)
+}
+=== defer_operand_13
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}.b.c(1 +)
+}
+=== defer_operand_14
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer if.g(1)
+}
+=== q16_brackets_no_type
+fn a() {
+    let x: Some[i32] = None
+}
+fn b(x: Ok[i32, i32]) {}
+fn c() -> copy[u8] {
+}
+struct S {
+    a: [2]None[i32]
+}
+union U {
+    A(Option[ok_or[i32]])
+}
+fn d(x: ref checked_add[i32]) {}
+fn main() {}

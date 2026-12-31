@@ -248,6 +248,7 @@ fn check_parts(
         // A case can be without a payload.
         var kind = types.type_none
         if field.child != parser.nothing {
+            s.outside = true
             kind = check_type(source, tokens, tree, names, mut facts, field.child, false, mut s)
         }
         if row != parser.nothing {
@@ -286,6 +287,7 @@ fn check_constant(
     let before = s.errors
     var kind = types.type_none
     if here.child != value {
+        s.outside = true
         kind = check_type(source, tokens, tree, names, mut facts, here.child, false, mut s)
         // The value may name the constant itself.
         facts.nodes.rows[declared.node].kind = kind
@@ -529,7 +531,9 @@ fn bracket_type(
 ) -> types.Type {
     let here = tree.nodes.rows[node]
     let id = facts.nodes.rows[node].id
-    if state.meaning_of(tree, names, facts, id, s) == state.means_doubtful {
+    let meaning = state.meaning_of(tree, names, facts, id, s)
+    if meaning != state.means_built_in_type {
+        state.report_role(meaning, here.name, mut s)
         return types.type_unknown
     }
     let element = facts.nodes.rows[here.child].kind
@@ -537,7 +541,11 @@ fn bracket_type(
     if id == symbols.name_result {
         failure = facts.nodes.rows[tree.nodes.rows[here.child].next].kind
     }
-    return expressions.with_brackets(mut facts, element, failure, here.first, mut s)
+    let kind = expressions.with_brackets(mut facts, element, failure, here.first, mut s)
+    if not s.outside or not types.is_known(kind) {
+        return kind
+    }
+    return types.written_outside(mut facts.types, mut facts.found, kind)
 }
 
 // The length of an array (5.3), or `unknown`.

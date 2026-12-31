@@ -68,7 +68,9 @@ pub fn first_missing(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts
         } else if has_known_name(node.kind) {
             here.feature = of_name(facts.nodes.rows[i].id)
             let has_types = node.kind == parser.node_type and node.child != parser.nothing
-            let known = facts.nodes.rows[i].id == symbols.name_option or facts.nodes.rows[i].id == symbols.name_result
+            // The predeclared names that are no types are errors with brackets too.
+            let id = facts.nodes.rows[i].id
+            let known = id > symbols.name_bool and id < symbols.name_known_end and id != symbols.name_str
             if here.feature == feature_none and has_types and not known {
                 here.feature = feature_generic
             }

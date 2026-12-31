@@ -20,6 +20,8 @@ pub struct State {
     deferred: bool
     // Whether it is the length of an array type.
     length: bool
+    // Whether a type is that of a field, a payload or a constant.
+    outside: bool
     // The number of errors found.
     errors: i32
     fault: program.Fault
@@ -33,6 +35,7 @@ pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
         constant: false,
         deferred: false,
         length: false,
+        outside: false,
         errors: 0,
         fault: facts.declarations.rows[declaration].fault,
     }

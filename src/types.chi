@@ -90,6 +90,8 @@ pub struct Row {
     listed: bool
     // A length in it is unknown, so a type that looks different may be the same.
     vague: bool
+    // The other row of a type, or a type with such a one in it: see `written_outside`.
+    twin: bool
     // Of an array the type of its elements, of a distinct type its base type, of an `Option` or a
     // `Result` its first type.
     element: Type
@@ -153,6 +155,7 @@ pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
             copied: copied_no,
             listed: false,
             vague: false,
+            twin: false,
             element: type_none,
             failure: type_none,
             length: 0,
@@ -303,7 +306,8 @@ fn differ_in(table: ref Pool[Row], a: Type, b: Type, depth: i32) -> bool {
     for left != right {
         let one = table.rows[i32(left)]
         let other = table.rows[i32(right)]
-        if one.form != other.form or not one.vague and not other.vague {
+        let same_row = not (one.vague or one.twin or other.vague or other.twin)
+        if one.form != other.form or same_row {
             return true
         }
         if one.form == form_array {
@@ -350,6 +354,7 @@ pub fn array_of(
         copied: copied_yes,
         listed: false,
         vague: length == unknown or inner.vague,
+        twin: inner.twin,
         element: element,
         failure: type_none,
         length: length,
@@ -429,6 +434,30 @@ fn with_brackets(
     return Made{kind: t, fits: finish_union(mut table, mut finished, fields, t)}
 }
 
+// The type of a field, a payload or a constant, where `t` is written there with brackets. If its size is
+// unknown because of a struct or a union in it, the official compiler does not know whether such a
+// value needs `copy`. It does know it for the same type in a function. So the type has a second row then.
+// A length that is unknown where the type is written does not count.
+pub fn written_outside(table: mut Pool[Row], found: mut Pool[pairs.Pair], t: Type) -> Type {
+    var row = table.rows[i32(t)]
+    if row.size != unknown or row.vague {
+        return t
+    }
+    row.copied = copied_unknown
+    row.twin = true
+    // No type has a number as large as this.
+    let key = -1_000_000_000 - i32(row.failure)
+    let known = pairs.find(found, i32(row.element), key)
+    if known != parser.nothing {
+        table.rows[known] = row
+        return Type(known)
+    }
+    let twin = i32(table.rows.len)
+    pairs.add(mut found, i32(row.element), key, twin)
+    let h = insert(mut table, row)
+    return Type(twin)
+}
+
 // A new struct or union without fields, whose first one will be the row `first`, or another type
 // without the types that it is made of.
 pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
@@ -438,6 +467,7 @@ pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
         copied: copied_unknown,
         listed: false,
         vague: false,
+        twin: false,
         element: type_unknown,
         failure: type_none,
         length: 0,
@@ -559,6 +589,7 @@ pub fn finish_union(
     var row = table.rows[i32(t)]
     row.copied = copied_no
     row.vague = false
+    row.twin = false
     row.alignment = tag_size
     row.depth = 1
     var most: i32 = 0

@@ -1100,7 +1100,7 @@ fn parse_defer(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
         wrong = tree.state.at
         tree.state.at = first + 1
     }
-    var suffixes = after_group(tokens, first + 1)
+    var suffixes = after_operand(tokens, first + 1)
     var call = nothing
     if is_name and kind_at(tokens, wrong) == lexer.kind_open_paren {
         call = parse_primary(tokens, mut tree)?
@@ -1112,7 +1112,8 @@ fn parse_defer(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
         suffixes = wrong
     }
     let end = after_suffixes(tokens, suffixes)
-    if end > suffixes and kind_at(tokens, end) == lexer.kind_open_paren {
+    let is_operand = kind_at(tokens, first + 1) != lexer.kind_if and kind_at(tokens, first + 1) != lexer.kind_match
+    if is_operand and end > suffixes and kind_at(tokens, end) == lexer.kind_open_paren {
         let inside = tree.state.inside
         var operand: Result[i32, lexer.Fault] = Ok(nothing)
         if call != nothing {
@@ -1134,6 +1135,25 @@ fn parse_defer(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
     }
     tree.state.at = wrong
     return Err(unexpected(tokens, tree))
+}
+
+// The place after the operand that begins here, without its fields and indices. A case with its payload and a
+// struct literal are one operand (3.6), so what follows them is no call of theirs. The call of a function
+// ends after its name here.
+fn after_operand(tokens: ref Pool[lexer.Token], first: i32) -> i32 {
+    let is_name = kind_at(tokens, first) == lexer.kind_name
+    if not is_name or tokens.rows[first].class == lexer.class_lower {
+        return after_group(tokens, first)
+    }
+    let next = first + 1
+    if kind_at(tokens, next) == lexer.kind_open_brace {
+        return after_group(tokens, next)
+    }
+    if kind_at(tokens, next) != lexer.kind_dot or kind_at(tokens, next + 1) != lexer.kind_name {
+        return next
+    }
+    let has_payload = kind_at(tokens, next + 2) == lexer.kind_open_paren
+    return select(has_payload, after_group(tokens, next + 2), next + 2)
 }
 
 // The place after the token here, or after the brackets that it opens. The end of the file if
