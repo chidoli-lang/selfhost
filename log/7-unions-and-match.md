@@ -6,18 +6,20 @@ as a commit of its own, the tables of the compiler got the size that a program n
 written neither step 5 nor step 6 and had not seen that work.
 
 The work began at 16:30. The first code, the tables, was accepted at 16:35, the first code of step 7 at
-16:56. This log was first written at 18:20. From 18:21 on the repairs of step 6 were merged, see "The merge".
+16:56. This log was first written at 18:20. From 18:21 on the repairs of step 6 were merged, see "The merge". From 20:13
+on the results of independent checks and of a review were repaired, see "Independent checks and review". Unless a line says
+something else, the numbers in the other sections are from before that.
 
 ## Counts
 
 | File | Lines | In step 6, after its review | What |
 | --- | --- | --- | --- |
 | `expressions.chi` | 1,581 | 1,291 | Types of expressions, modes, copies |
-| `parser.chi` | 1,489 | 1,452 | The tree; only `defer` changed, and the names of cases |
+| `parser.chi` | 1,509 | 1,452 | The tree; only `defer` changed, and the names of cases |
 | `emit.chi` | 1,318 | 930 | The C of functions |
 | `lexer.chi` | 1,063 | 1,037 | Tokens; now with the numbers of names |
-| `types.chi` | 590 | 420 | The table of types |
-| `declarations.chi` | 579 | 498 | Names, structs, unions, constants, heads of functions |
+| `types.chi` | 621 | 420 | The table of types |
+| `declarations.chi` | 587 | 498 | Names, structs, unions, constants, heads of functions |
 | `check.chi` | 533 | 372 | Statements, patterns, and the order of the passes |
 | `flow.chi` | 511 | 453 | First values and flow |
 | `data.chi` | 473 | 424 | The C of types, constants and literals |
@@ -25,14 +27,15 @@ The work began at 16:30. The first code, the tables, was accepted at 16:35, the 
 | `runtime.chi` | 331 | 308 | The C that every program needs |
 | `symbols.chi` | 278 | 282 | Names as numbers |
 | `values.chi` | 278 | 254 | Names, places, literals and temporaries as C |
-| `subset.chi` | 193 | 233 | What is not taken in yet |
+| `subset.chi` | 195 | 233 | What is not taken in yet |
 | `texts.chi` | 171 | 156 | Small pieces of C |
-| `state.chi` | 147 | 137 | What is known while one declaration is checked |
+| `state.chi` | 150 | 137 | What is known while one declaration is checked |
 | `pairs.chi` | 72 | 58 | A table from two numbers to a row |
 | The other modules of `out/compile` | 1,622 | 1,606 | |
-| Together, with lexer and parser | 11,645 | 10,284 | |
+| Together, with lexer and parser | 11,709 | 10,284 | |
 
-Runs of the compiler (`check`) on the new code: 39 are recorded, 9 were rejected. 19 and 3 of them belong to the merge:
+Runs of the compiler (`check`) on the new code: 46 are recorded, 9 were rejected. 19 and 3 of them belong to the merge, 7 and 0 to
+the repairs after the checks:
 
 | Code | Reports | What |
 | --- | --- | --- |
@@ -69,22 +72,22 @@ More comparisons, all with the official compiler as the judge:
 | Random programs of many small wrong declarations that use each other, not in this repository | 24,000 | 1: see "Known differences". In 9,059 declarations another error of the same one is reported |
 
 **Can the test fail?** Wrong compilers were built on purpose. The numbers are the differences in the 501
-official tests that this step added, and in `test/small_programs.txt`.
+official tests that this step added, and in `test/small_programs.txt` with four unions at the limit of depth.
 
 | Wrong on purpose | Official tests | Small programs |
 | --- | --- | --- |
 | Only the last arm counts for first values | 2 | 0 |
-| An arm begins with the values that the one before gave | 5 | 0 |
-| The end is reached after arms that all leave | 3 | 1 |
-| No E4025 | 6 | 1 |
+| An arm begins with the values that the one before gave | 5 | 1 |
+| The end is reached after arms that all leave | 3 | 2 |
+| No E4025 | 6 | 2 |
 | E4026 only if two cases are missing | 7 | 1 |
-| `match` on a place that needs `copy` is allowed | 3 | 2 |
+| `match` on a place that needs `copy` is allowed | 3 | 4 |
 | A union is as large as all its payloads together | 29 | 2 |
 | Every payload begins at byte 4 | 2 | 1 |
 | A union without payloads has the depth 0 | 0 | 0; 1 in the large ones of `test/compile_edge.sh` |
 | Only the last `defer` runs | 4 | 2 |
 | `return` forgets to say its way when only an outer block has a `defer` | 0 | 1 |
-| `return` runs only the calls of the innermost block | 2 | 0 |
+| `return` runs only the calls of the innermost block | 2 | 1 |
 | `break` also runs the calls outside of the loop | 0 | 1 |
 | `?` is no way out for the `switch` after the calls | 3 | 1 |
 | `?` takes `None` for `Some` | 31 | 2 |
@@ -94,8 +97,8 @@ official tests that this step added, and in `test/small_programs.txt`.
 | `?` in a deferred call is allowed | 5 | 1 |
 | E4028 in place of E4027 | 10 | 1 |
 | `checked_mul` adds | 17 | 1 |
-| Two types with an unknown length are different | 0 | 1 |
-| The cases in the C are shifted by one | 149 | 2 |
+| Two types with an unknown length are different | 0 | 9 |
+| The cases in the C are shifted by one | 149 | 3 |
 
 "Small programs" counts files; one file has many functions. The programs for `break`, for the way of `return`
 and for the depth were written because the first count was 0. Two more changes had no effect at all, because they change
@@ -123,7 +126,8 @@ The same for the rules that came with the merge, only against `test/programs` an
 | What was known about `copy` is not forgotten for unions; for structs it is seen | **0** |
 | A second operand after one of unknown type is not checked alone, where a length is unknown | **0** |
 
-Many of these had 0 at the first count. Programs for five were found by letting the random programs run against the
+The last three had 0 again after the repair of the small programs, and 6,000 new random programs for each one showed no
+difference either. Many of the others had 0 at the first count. Programs for five were found by letting the random programs run against the
 wrong compiler, and by reducing what differed. Two more changes showed code that had no effect; it was removed.
 
 ## Detours
@@ -210,6 +214,103 @@ expression with an error has no type (13.3), but not which part of a value count
 - `None`, and the other cases, have failed if the expected type is unknown.
 - A value whose type has an unknown length has a type, but `Some` of it, or an array of it, has none.
 
+## Independent checks and review
+
+Another checkout of the state after the merge was checked by others: all official tests, also with sanitizers, `test/compile_edge.sh`,
+`test/compile_stack.sh` and the tests of parser and formatter had 0 differences, and 822 programs did the same with GCC 15.2.
+No wrong program was accepted and no right one rejected. An independent generator of wrong programs found 6 differences in 9,676
+programs, and a review found three more things. The repairs were made from 20:13 to @END@. The work was interrupted from 21:07 to 23:26, because the machine was
+needed for a measurement. These 139 minutes are not working time: @WORK@ minutes are left. Other checks ran on the machine at the same
+time, so nothing in this section is a measurement of speed. The source of the compiler was checked 7 times after changes, and no check was refused.
+
+**A. Extra errors for values of a partly unknown type** (all 6). In
+
+```text
+let n: i32 = "s"
+struct T {
+    a: [n]u8
+}
+struct H {
+    one: Option[T]
+}
+fn f(x: ref H) {
+    let a = x.one
+}
+fn g(x: ref Option[T]) {
+    let a = x
+}
+```
+
+`g` has an E6001 and `f` has none. In `f` it is not known whether the value needs `copy`, so `copy(x.one)` has no type
+either, and `let a: i32 = copy(x.one) & true` has no error. The rule: the type is written as that of a field, a payload or a constant, it
+is an `Option` or a `Result`, or has one in it, and its size is unknown because of a struct or a union in it. A length that is unknown where the type is written does not
+count. All else about the type is known: `let a: bool = x.one` is an E4001 in both.
+
+The first two forms of the rule were wrong. They asked how deep the unknown part is. The programs that seemed to say so had an error in the
+head of the declaration in between, and then its name is doubtful, which is another rule. What helped was to change
+one thing at a time: the part, how it is nested, the order of declarations, the place of the type, and the use. The rule was also written as a
+small model outside of the compiler and compared with the official one, so an error in the rule and one in the code could be told apart.
+It was known as an open point before, with the note "the rule was not found", and "in the random programs this did not appear". The author's generator
+made such types too rarely.
+
+**B. A wrong `defer`** (review). `defer U.B(1)` was E2001 at the `(` in place of the `.`, and `defer P{a: 1}.b(1)` was E2001 and not E2002. The reader of
+what follows `defer` took any name before a `(` for a function. It was a step back against the version before, and in the
+formatter too. Bug 8 above was in the same function. This time all of 63 heads with each of 24 tails were compared: 178 of
+1,512 were different before, 0 are now. One of them was not in the review: `defer if.g(1)`.
+
+**C. Small programs that tested nothing** (review). Ten had the statement on the line of the `{`, so only E2006 appeared. Two about flow
+had no `main`, and flow is checked only without earlier errors, so 26 functions tested nothing. One had more than 20 errors. The author found
+two more of the first two kinds and one more of the last. The comparison had said "the same" for all of them, and this log had
+counted them. All 16 are repaired; the two long ones are two programs each. All give the same as the official compiler. `test/compile_edge.sh`
+now takes a program for different if it gives only E3006, only E2006 or more errors than are reported. The same defect was in the
+script itself: a program named `long_…` that both reject was counted as "both accept it". With this repaired, 6 long programs failed at once, 4 of them
+from earlier steps: three had functions named `f32` and `f64`, two had more than 1,000,000 tokens, and one a line
+break before a `)`. They are repaired, and accepted by both.
+
+The author's script for these repairs lost the first small program and half of the explanation at the head of the file. The tests passed. It was seen because the number
+of programs was one too small.
+
+**D. `Some[i32]` as a type** (review) was "unsupported". It is E3005 at the name, like `copy[u8]` and all names of that kind.
+
+New tests: `written_outside.chi` and `written_outside_more.chi` with 47 functions, each use beside its counterpart one small step
+apart, and 16 small programs. Wrong compilers for them:
+
+| Wrong on purpose | Programs that see it |
+| --- | --- |
+| No second row for fields and payloads | 2 |
+| No second row for constants | 1 |
+| A length that is unknown there counts too | 1 |
+| The two rows are different types; or two arrays of them | 1; 1 |
+| `defer if.g(1)` begins with an operand | 1 |
+| The `(` after a case, or the `{` after a name, does not belong to the operand | 2; 4 |
+| Names that are no types are unsupported with brackets | 1 |
+
+Three more changes had no effect in these programs, in 6,000 random ones for two of them, and in the maps below. Their code was removed.
+
+The wrong compilers of the first table under "Counts" were counted again with the repaired small programs, and the numbers there are the new ones. An arm
+that begins with the values of the one before is seen now, by a program that had no `main` until then. The three changes with **0** in the second
+table are still not seen by any test in the repository.
+
+Checks after the repairs:
+
+| What | Number | Differences |
+| --- | --- | --- |
+| `test/compile.sh`, and with `--sanitize` | 5,153 files each: 2,113 the same, 3,040 unsupported | 0 |
+| `test/compile_edge.sh` | 448 programs | 0 |
+| `test/compile_stack.sh`, and built for x86-64 | 1,038 programs each | 0 |
+| The tests of lexer, brackets, parser and formatter, and their edge scripts | all | 0 |
+| The 6 programs, and 15 small ones beside them | 21 | 0, but 3 of the 6 report another error of the same declaration or do not count the same number of errors after the 20th |
+| Nested types up to depth 3, in each order | 1,248 programs | 0; 16 before the repair |
+| Random nested types | 2,700 programs | 0; 192 of the first 1,200 before the repair |
+| Position, type, kind of the unknown part, and use | the whole map | 0; 280 before the repair |
+| Random wrong declarations | 8,000 programs | 0. In 2,947 declarations another error of the same one |
+| Test files with random changes | 11,000, of them 2,000 of step 7 whose C was also run | 0. In 7 another error of the same declaration |
+| Each doubtful or unknown value in each form and each use | 231,840 functions and 57,960 constants | 0. In 168 another error of the same function |
+| Random wrong programs of ten functions, with doubtful names | 500 programs | 0. In 5 functions another error |
+| The same without doubtful names | 500 programs | 0. In 13 functions another error |
+| Random right programs with sanitizers | 900: 803 ran, 16 of these to a stop; 97 were rejected for a constant out of range | 0 |
+| Random right programs without sanitizers | 900: 803 ran, 12 of these to a stop; 97 were rejected for a constant out of range | 0 |
+
 ## Known differences
 
 Reduced, the one of the 24,000 random programs:
@@ -232,10 +333,6 @@ written type has an unknown name needed neither its length nor its value: `S1` i
 `c4` is checked after it. The circle is still reported. `order.chi` would need one more walk for this. It is not repaired: both
 compilers reject all such programs, and only a second error is missing.
 
-`let x = b`, where `b` is a struct or union with a part of the type `Option[S]`, and the struct or union `S` contains an array and a wrong
-type or an unknown length, has an E6001 here and none there. With `S` itself as the part, both report it. The rule was not found. In the random programs this did not
-appear.
-
 ## Findings about the specification and the official compiler
 
 - 13.3 allows any one error of a function. This compiler checks all patterns of a `match` before the first arm, and
@@ -251,6 +348,10 @@ appear.
 - An expression whose required type has an unknown length gets no report at all in the official compiler. 13.3 can be read so, but no
   official test has it.
 - The text decided every other question. 7.12, 8.6 and 10.8 could be written down in C as they stand.
+
+- An `Option` or a `Result` of unknown size is treated in two ways, see "Independent checks and review", A. The specification says nothing about it.
+- 3.6 and 3.19 together say that `U.B` after `defer` is a whole operand, so `U.B(1)` is no call there. The author had read
+  3.2 only.
 
 ## Hard to read
 
