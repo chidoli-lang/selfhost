@@ -202,8 +202,10 @@ fn write_simple(
         let element = facts.types.rows[i32(fact.kind)].element
         output.write_text(", sizeof(", mut out, mut used)
         texts.write_type(facts, element, mut out, mut used)
-        output.write_text("), _Alignof(", mut out, mut used)
-        texts.write_type(facts, element, mut out, mut used)
+        if fact.id != symbols.name_alloc_pool {
+            output.write_text("), _Alignof(", mut out, mut used)
+            texts.write_type(facts, element, mut out, mut used)
+        }
         output.write_text(")", mut out, mut used)
     }
     values.write_position(tokens, facts, here.name, mut out, mut used)
