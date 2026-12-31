@@ -5,37 +5,42 @@
 as a commit of its own, the tables of the compiler got the size that a program needs. The author had
 written neither step 5 nor step 6 and had not seen that work.
 
+The work began at 16:30. The first code, the tables, was accepted at 16:35, the first code of step 7 at
+16:56. This log was first written at 18:20. From 18:21 on the repairs of step 6 were merged, see "The merge".
+
 ## Counts
 
-| File | Lines | In step 6 | What |
+| File | Lines | In step 6, after its review | What |
 | --- | --- | --- | --- |
+| `expressions.chi` | 1,581 | 1,291 | Types of expressions, modes, copies |
 | `parser.chi` | 1,489 | 1,452 | The tree; only `defer` changed, and the names of cases |
-| `expressions.chi` | 1,409 | 1,142 | Types of expressions, modes, copies |
 | `emit.chi` | 1,318 | 930 | The C of functions |
 | `lexer.chi` | 1,063 | 1,037 | Tokens; now with the numbers of names |
-| `types.chi` | 558 | 383 | The table of types |
+| `types.chi` | 590 | 420 | The table of types |
+| `declarations.chi` | 579 | 498 | Names, structs, unions, constants, heads of functions |
 | `check.chi` | 533 | 372 | Statements, patterns, and the order of the passes |
 | `flow.chi` | 511 | 453 | First values and flow |
-| `declarations.chi` | 504 | 426 | Names, structs, unions, constants, heads of functions |
 | `data.chi` | 473 | 424 | The C of types, constants and literals |
-| `program.chi` | 411 | 368 | The facts about nodes and declarations |
+| `program.chi` | 416 | 373 | The facts about nodes and declarations |
 | `runtime.chi` | 331 | 308 | The C that every program needs |
-| `values.chi` | 278 | 254 | Names, places, literals and temporaries as C |
 | `symbols.chi` | 278 | 282 | Names as numbers |
+| `values.chi` | 278 | 254 | Names, places, literals and temporaries as C |
 | `subset.chi` | 193 | 233 | What is not taken in yet |
 | `texts.chi` | 171 | 156 | Small pieces of C |
-| `state.chi` | 144 | 134 | What is known while one declaration is checked |
+| `state.chi` | 147 | 137 | What is known while one declaration is checked |
 | `pairs.chi` | 72 | 58 | A table from two numbers to a row |
-| The other modules of `out/compile` | 1,595 | 1,589 | |
-| Together, with lexer and parser | 11,331 | 10,001 | |
+| The other modules of `out/compile` | 1,622 | 1,606 | |
+| Together, with lexer and parser | 11,645 | 10,284 | |
 
-Runs of the compiler (`check`) on the new code: 20 are recorded, 6 were rejected:
+Runs of the compiler (`check`) on the new code: 39 are recorded, 9 were rejected. 19 and 3 of them belong to the merge:
 
 | Code | Reports | What |
 | --- | --- | --- |
 | E5009 | 2 | A field was read in the statement that passes the whole as `mut`: once while the tables were made smaller, once as `state.report(mut s, select(s.constant, …))` |
 | E1004 | 2 | A field was named `case`, a reserved word. The first repair by a script changed nothing, so the same report came again |
-| E3002 | 3 | A local `largest`, and two parameters `start`, which are also functions of the module |
+| E3002 | 4 | A local `largest`, two parameters `start` and a local `is_struct`, which are also functions of the module |
+| E5011 | 1 | `table.rows` was changed in a loop over `0..table.rows.len` |
+| E2007 | 1 | Not the language: a file still had the marks of a conflict from the merge |
 
 Runs of `out/format` and builds without a change of the source are not counted.
 
@@ -54,12 +59,14 @@ More comparisons, all with the official compiler as the judge:
 | What | Number | Differences at the last run |
 | --- | --- | --- |
 | `test/compile.sh --sanitize` | 5,153 files | 0 |
-| `test/compile_edge.sh`: own programs, and long, deep and large ones | 400 programs | 0 |
-| `test/compile_stack.sh`: real frames against costs | 1,902 functions in 1,038 programs, 63 of them with large payloads, arms, ways out and deferred calls; also built for x86-64 | None over the limit; the worst uses 0.37 of what is allowed |
+| `test/compile_edge.sh`: own programs, and long, deep and large ones | 428 programs | 0 |
+| `test/compile_stack.sh`: real frames against costs | 1,038 programs, with 1,894 functions at the last count, before the merge; also built for x86-64 | None over the limit; the worst uses 0.37 of what is allowed |
 | Test files with random changes, not in this repository | 73,000, of them 30,000 near the end | 1 of the 30,000, bug 8 below, repaired since. 16 more report another error of the same declaration, which 13.3 allows |
 | Random right programs with all features so far, not in this repository | 3,000, the last 1,500 with sanitizers: 1,332 ran, 17 of these to a stop, and 168 were rejected for a constant out of range | 0 |
-| Random wrong programs of ten functions, most with one wrong statement, not in this repository | 3,100 programs | 0. 105 functions report another of their errors, which 13.3 allows |
-| The same with doubtful names of every kind (17.2) | 300 programs | 45 functions have an error in only one of the two compilers: see "Known differences" |
+| Random wrong programs of ten functions, most with one wrong statement, not in this repository | 3,100 programs before the merge, 1,000 after it | 0. Of the last 1,000, 34 functions report another of their errors, which 13.3 allows |
+| The same with doubtful names of every kind (17.2) | 300 programs before the merge, 1,500 after it | Before: 45 functions. After: 0 |
+| Each doubtful or unknown value in each form and each use, not in this repository | 231,840 functions and 57,960 constants | 0. 168 report another of their errors |
+| Random programs of many small wrong declarations that use each other, not in this repository | 24,000 | 1: see "Known differences". In 9,059 declarations another error of the same one is reported |
 
 **Can the test fail?** Wrong compilers were built on purpose. The numbers are the differences in the 501
 official tests that this step added, and in `test/small_programs.txt`.
@@ -94,6 +101,30 @@ official tests that this step added, and in `test/small_programs.txt`.
 and for the depth were written because the first count was 0. Two more changes had no effect at all, because they change
 nothing: a `defer` reads its call also if it is read as a whole statement, and the cases seen by an outer
 `match` are always cleared before.
+
+The same for the rules that came with the merge, only against `test/programs` and `test/small_programs.txt`:
+
+| Wrong on purpose | Programs that see it |
+| --- | --- |
+| A case with an unknown expected type has not failed | 1 |
+| A case has failed if the type of a part is only not known | 1 |
+| `ok_or` is like the cases | 1 |
+| `Some` of a value of unknown length has a type | 1 |
+| The parts of a case of a union do not count | 1 |
+| `S.A(1)` uses the struct `S` | 2 |
+| The need for `copy` of a union in a circle is not found afterwards | 1 |
+| A case that repeats a name counts in a circle | 1 |
+| The written type of a constant in a circle is not known early | 1 |
+| A value of unknown length fits its required type; or it has no type even if the two differ | 2; 1 |
+| No E5003 for `mut None` | 2 |
+| The types of fields from the first pass stay; or a case without payload has an unknown one | 1; 1 |
+| `distinct Result[…]`, and `distinct Option[…]` with a doubtful `Option`, are allowed | 2; 2 |
+| A misplaced part of a case of a union does not count | **0** |
+| What was known about `copy` is not forgotten for unions; for structs it is seen | **0** |
+| A second operand after one of unknown type is not checked alone, where a length is unknown | **0** |
+
+Many of these had 0 at the first count. Programs for five were found by letting the random programs run against the
+wrong compiler, and by reducing what differed. Two more changes showed code that had no effect; it was removed.
 
 ## Detours
 
@@ -137,10 +168,27 @@ Found **after all official tests had passed**:
 8. **An older defect of the parser**: `defer p[p.f()]` was E2002 at the inner call, and is E2001 at the `[`. The specification
    does not say how what follows `defer` is read; 96 small programs found it out. Found by random changes.
 
+Found **after the merge** of the repairs of step 6:
+
+9. `None` in a constant, and `Option[…]` in the new walk over types, stopped the compiler (R0201). The merged code asks every name
+   for its declaration, and these have none. Found by the first run of `test/compile.sh`.
+10. The second pass, with doubtful names, began with the types of fields that the first one had found. In a circle an
+    error was reported that follows from another one. Found by many wrong declarations, and a defect of step 6 too.
+11. `-zeroed()` with a required type of unknown length was E4002, and `mut None` lost its E5003 again. Found in the same way,
+    and by the official tests.
+12. The first repair of 11 went too far: a value of quite another kind lost its E4001. Found by the next 12,000 programs.
+13. The author's repair of 10 gave a case *without* a payload an unknown type, so `V.B` was a false E4007. Same way.
+14. `distinct Option[str]`, where `Option` is doubtful, had an E4020. Same way.
+15. In a constant, `S.A(1)` for a struct `S` counted as a use of `S`, and made a circle. Same way.
+
 In no recorded comparison was a wrong program accepted, or a right one rejected, or did a right one do something else.
 
 In the tests:
 
+- The first form of the large comparison of forms and uses had a doubtful name at the head of every function. All 3,159
+  functions reported only this name, and "0 differences" said nothing.
+- The first new program for doubtful cases had 36 errors. Only 20 are reported (17.1), so 16 were not compared. It
+  is three files now.
 - Of the author's own first programs for questions about doubtful names and `?`, six tested nothing: a statement began on
   the line of an arm (E2006), `??` is an error of the lexer (E1003), and functions had the names of the locals (E3002).
   All were seen by reading the codes, not by the comparison, which said "the same".
@@ -150,16 +198,43 @@ In the tests:
 - 61 of the first 63 new programs for `test/compile_stack.sh` had an error. The script counts that as a
   difference since step 6, so it was seen at once.
 
+## The merge
+
+The review of step 6 found that an unknown type has two causes: the expression has failed, or only its type is not
+known. This step had been written against the older rule. Five files had conflicts, and most of the work was not in
+them: each new kind of node needed a decision, and the specification does not make it. It says that an
+expression with an error has no type (13.3), but not which part of a value counts. The table "Data" in
+`docs/compiler.md` has the answer. It was found with 1,000s of small programs, not by reading:
+
+- `V.A(x)`, `Some`, `Ok`, `Err` and `filled` are like literals. `ok_or`, `?` and the `checked_` functions are like operators.
+- `None`, and the other cases, have failed if the expected type is unknown.
+- A value whose type has an unknown length has a type, but `Some` of it, or an array of it, has none.
+
 ## Known differences
 
-With doubtful names (17.2) the two compilers do not agree whether a value has a type when a *part* of it is
-unknown: `let x: i32 = Fine.R(bad())` with an error in the head of `bad` has an E4001 here, because the
-union is known. The official compiler gives none. 13.3 says that an expression that contains an error has an unknown type, so
-the official one is right. This is the same rule for struct literals, `Some` and others, and is a defect since step 6.
-It is not repaired here, because a review of step 6 changes this rule at the same time. All such programs
-are wrong ones, and both compilers reject them.
+Reduced, the one of the 24,000 random programs:
 
-`let x = [d]`, where `d` is an array of unknown length, has an E6001 here and none there.
+```text
+let c2: V3 = zeroed()
+struct S1 {
+    x: [c1]i32
+}
+union V3 {
+    A(S1)
+}
+let c1: [c2]zork = [c4]
+let c4 = V3.A(1)
+```
+
+The official compiler reports E4001 at the `1`, this one does not. `c2`, `V3`, `S1` and `c1` are a circle, and `zork` is no
+type. It is the same difference that step 6 left open. In 16 small variants the official compiler behaved as if a constant whose
+written type has an unknown name needed neither its length nor its value: `S1` is finished first, and
+`c4` is checked after it. The circle is still reported. `order.chi` would need one more walk for this. It is not repaired: both
+compilers reject all such programs, and only a second error is missing.
+
+`let x = b`, where `b` is a struct or union with a part of the type `Option[S]`, and the struct or union `S` contains an array and a wrong
+type or an unknown length, has an E6001 here and none there. With `S` itself as the part, both report it. The rule was not found. In the random programs this did not
+appear.
 
 ## Findings about the specification and the official compiler
 
@@ -171,6 +246,10 @@ are wrong ones, and both compilers reject them.
   `defer` after an inner block that had one; a union at the limit of depth whose innermost one has no
   payload; `mut None` for an unknown type; an array of unknown length that needs `copy`. They are proposed:
   `ways_out_of_loops`, `q8_…` and `q9_…` in `test/small_programs.txt`.
+- 6.10 says that a constant needs "any struct or union named in its initializer". In `S.A(1)` the official compiler does not count a struct
+  `S`, and in `S{…}` it does not count a union.
+- An expression whose required type has an unknown length gets no report at all in the official compiler. 13.3 can be read so, but no
+  official test has it.
 - The text decided every other question. 7.12, 8.6 and 10.8 could be written down in C as they stand.
 
 ## Hard to read
@@ -207,6 +286,9 @@ not in this repository.
 - The lexer keeps the number of a name, so nobody looks it up again. Columns are only worked out for an error or a place of a stop.
 
 All 5,011 outputs for the test files and own programs were the same bytes before and after.
+
+The table is from before the merge. After it, the machine was too busy for good times: 21 runs of each gave smallest times
+of 91.6, 70.6 and 129.9 ms, in the same order. The peak memory is the same.
 
 **At the limits** (one run each, processor time):
 
