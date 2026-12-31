@@ -395,6 +395,54 @@ repeat 'let a#: Pool[Pool2] = alloc_pool(mut a, 1)\n' 58000 | sed 's/Pool2/u8/' 
 { printf 'arena a(1000) {\nvar p: Pool[i64] = alloc_pool(mut a, 9)\nlet h = insert(mut p, 5)\nprint(p.rows[0]'
   repeat ' + p.rows[p.rows.len - 1]' 5000; printf ')\n}\n'; } | body rows_chain
 
+# A slot is not used again after its last generation (10.10). This runs for 9 seconds with each compiler.
+cat > "$edge/slot_retired.chi" << 'END'
+fn main() {
+    arena a(1000) {
+        var p: Pool[u8] = alloc_pool(mut a, 2)
+        let first = insert(mut p, 1)
+        let gone = remove(mut p, first)
+        var last = first
+        for i in 0..4294967292 {
+            last = insert(mut p, 2)
+            let more = remove(mut p, last)
+        }
+        // The slot has the generation 4,294,967,294 now.
+        let h = insert(mut p, 3)
+        assert(h != last)
+        assert(h == handle_at(p, 0))
+        match remove(mut p, h) {
+            Some(x) {
+                print(x)
+            }
+            None {
+                print("none")
+            }
+        }
+        // Retired: the next one is the other slot, and then there is none.
+        let k = insert(mut p, 4)
+        match get(p, h) {
+            Some(x) {
+                print(x)
+            }
+            None {
+                print("none")
+            }
+        }
+        match get(p, first) {
+            Some(x) {
+                print(x)
+            }
+            None {
+                print("none")
+            }
+        }
+        print(p.rows.len)
+        let n = insert(mut p, 5)
+    }
+}
+END
+
 # What stops first, and what was done before: each line of test/stops.txt is the body of a program.
 cat > "$EDGE_TEMP/stops" << 'END'
 struct T {
