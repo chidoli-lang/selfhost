@@ -6445,3 +6445,280 @@ fn q15(a: mut Arena, p: mut Pool[i64], q: mut Pool[Bad], l: mut List[i64]) -> i6
     return 0
 }
 fn main() {}
+=== s8_slice_of_result
+struct H {
+    e: [3]i64
+}
+fn made() -> [3]i64 {
+    return [1, 2, 3]
+}
+fn held() -> H {
+    return H{e: [1, 2, 3]}
+}
+fn total(s: ref []i64) -> i64 {
+    return s.len
+}
+fn change(s: mut []i64) {}
+fn f0() {
+    print(total(made()))
+}
+fn f1(a: [3]i64) {
+    print(total(copy(a)))
+}
+fn f2(a: [3]i64) {
+    print(total(a))
+}
+fn f3(a: [3]i64) {
+    print(total((a)))
+}
+fn f4() {
+    print(total([1, 2]))
+}
+fn f5() {
+    print(total(([1, 2])))
+}
+fn f6() {
+    print(total(filled(1)))
+}
+fn f7() {
+    print(total(zeroed()))
+}
+fn f8() {
+    print(total(held().e))
+}
+fn f9(h: ref H) {
+    print(total(h.e))
+}
+fn f10(h: ref H) {
+    change(mut h.e)
+}
+fn f13(a: [3]i64) {
+    change(mut a)
+}
+fn f14(o: ref Option[[3]i64]) {
+    match o {
+        Some(x) {
+            print(total(x))
+        }
+        None {}
+    }
+}
+fn f15(o: Option[[3]i64]) -> Option[i64] {
+    print(total(o?))
+    return None
+}
+fn main() {}
+=== s8_held_twice
+struct W {
+    p: Pool[i64]
+    q: Pool[i64]
+}
+fn f0(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in 0..p.rows.len + q.rows.len {
+        let h = insert(mut p, 1)
+    }
+}
+fn f1(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in 0..p.rows.len + q.rows.len {
+        let h = insert(mut q, 1)
+    }
+}
+fn f2(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in p.rows.len..q.rows.len {
+        let h = insert(mut p, 1)
+    }
+}
+fn f3(p: mut Pool[i64], q: mut Pool[i64]) {
+    for i in p.rows.len..q.rows.len {
+        let h = insert(mut q, 1)
+    }
+}
+fn f4(w: mut W) {
+    for i in 0..w.p.rows.len + w.q.rows.len {
+        let h = insert(mut w.q, 1)
+    }
+}
+fn f5(w: mut W) {
+    for i in 0..w.p.rows.len {
+        let h = insert(mut w.q, 1)
+    }
+}
+fn f6(p: mut Pool[i64]) {
+    for i in 0..select(true, p.rows.len, p.rows.len) {
+        let h = insert(mut p, 1)
+    }
+}
+fn f7(p: mut Pool[i64]) {
+    let n = p.rows.len
+    for i in 0..n {
+        let h = insert(mut p, 1)
+    }
+}
+fn f8(p: mut Pool[i64], a: ref [3]i64) {
+    for i in 0..a[p.rows.len] {
+        let h = insert(mut p, 1)
+    }
+}
+fn f9(p: mut Pool[i64]) {
+    for i in 0..p.rows[p.rows.len - 1] {
+        let h = insert(mut p, 1)
+    }
+}
+fn f10(p: mut Pool[i64]) {
+    for i in 0..p.rows[0] {
+        let h = insert(mut p, 1)
+    }
+}
+fn main() {}
+=== s8_one_arena_twice
+struct W {
+    p: Pool[i64]
+    q: Pool[i64]
+    n: i64
+}
+fn size(a: mut Arena) -> i64 {
+    return 1
+}
+fn f0(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: 1}
+}
+fn f1(a: mut Arena) {
+    let w = (W{p: (alloc_pool(mut a, 1)), q: alloc_pool(mut a, 1), n: 1})
+}
+fn f2(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, size(mut a)), q: alloc_pool(mut a, 1), n: 1}
+}
+fn f3(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: size(mut a)}
+}
+fn f4(a: mut Arena, b: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut b, 1), n: 1}
+}
+fn f5(a: mut Arena, b: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), q: alloc_pool(mut a, 1), n: size(mut b)}
+}
+fn main() {}
+=== s8_pools_wrong_places
+struct W {
+    p: Pool[i64]
+    n: i64
+}
+struct Two {
+    p: Pool[i64]
+    q: Pool[i64]
+}
+fn use(w: ref W) {}
+fn f0(a: mut Arena) {
+    use(W{p: alloc_pool(mut a, 1), n: 1})
+}
+fn f1(a: mut Arena) {
+    var w = W{p: alloc_pool(mut a, 1), n: 1}
+    w = W{p: alloc_pool(mut a, 1), n: 1}
+}
+fn f2(a: mut Arena) {
+    let n = W{p: alloc_pool(mut a, 1), n: 1}.n
+}
+fn f3(a: mut Arena) {
+    let n = [W{p: alloc_pool(mut a, 1), n: 1}]
+}
+fn f4(a: mut Arena) {
+    let n = Some(W{p: alloc_pool(mut a, 1), n: 1})
+}
+fn f5(a: mut Arena) {
+    let w = W{n: 1, p: alloc_pool(mut a, 1)}
+}
+fn f6(a: mut Arena) {
+    let w = W{p: alloc_list(mut a, 1), n: 1}
+}
+fn f7(a: mut Arena) {
+    let q: Pool[i64] = alloc_pool(mut a, 1)
+    let w = W{p: q, n: 1}
+}
+fn f8(a: mut Arena) {
+    let w = W{p: zeroed(), n: 1}
+}
+fn f9(a: mut Arena) {
+    let w: W = zeroed()
+}
+fn f10(a: mut Arena) {
+    var w: W
+}
+fn f11(a: mut Arena) {
+    let w = W{p: select(true, 1, 2), n: 1}
+}
+fn main() {}
+=== s8_elements_are_no_cycle
+union U {
+    X(D)
+    Y
+}
+struct D {
+    f0: Handle[Option[U]]
+    f1: Handle[[n]Option[D]]
+}
+let n = 2
+fn main() {
+    let d: D = zeroed()
+    let u = U.X(d)
+    let e: Handle[Option[U]] = zeroed()
+    print(d.f0 == e)
+    match u {
+        U.X(g) {
+            print(g.f1 == d.f1)
+        }
+        U.Y {
+            print(0)
+        }
+    }
+}
+=== s8_view_elements_are_no_cycle
+let c = "s"
+union U {
+    X(D)
+}
+struct D {
+    f1: []Option[U]
+}
+fn main() {}
+=== s8_list_elements_are_no_cycle
+struct D {
+    f1: List[[n]Option[D]]
+}
+let n = 2
+fn main() {}
+=== s8_type_finished_late
+struct Node {
+    next: Result[u8, Handle[Option[Node]]]
+    around: Option[Handle[[2]Leaf]]
+}
+union Leaf {
+    X(i64)
+    Y
+}
+fn main() {
+    arena a(1000) {
+        var p: Pool[Option[Node]] = alloc_pool(mut a, 2)
+        let first = insert(mut p, None)
+        let node = Node{next: Err(first), around: None}
+        let second = insert(mut p, Some(node))
+        print(first == second)
+        match node.next {
+            Ok(e) {
+                print(e)
+            }
+            Err(h) {
+                print(h == first)
+            }
+        }
+    }
+}
+=== s8_pool_struct_later
+struct D {
+    f1: [n]C
+}
+let n = 3
+struct C {
+    f0: Handle[[n]D]
+    f1: Pool[i64]
+}
+fn main() {}

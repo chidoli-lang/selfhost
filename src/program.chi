@@ -280,6 +280,27 @@ pub fn is_type(kind: parser.NodeKind) -> bool {
     return kind >= parser.node_type and kind <= parser.node_soa_type
 }
 
+// The types in the type `top`, each one before those in it: the one after `node`, or `nothing`. Their rows have no
+// such order: the parser makes an array before its elements, and a type with brackets after them.
+pub fn next_type(tree: ref parser.Tree, node: i32, top: i32) -> i32 {
+    var at = tree.nodes.rows[node].child
+    if at != parser.nothing and tree.nodes.rows[node].kind == parser.node_array_type {
+        // Its first child is the length.
+        at = tree.nodes.rows[at].next
+    }
+    if at != parser.nothing {
+        return at
+    }
+    at = node
+    for at != top {
+        if tree.nodes.rows[at].next != parser.nothing {
+            return tree.nodes.rows[at].next
+        }
+        at = tree.nodes.rows[at].parent
+    }
+    return parser.nothing
+}
+
 // Whether this is the name of a type that has the type of its elements in brackets, but no element.
 pub fn is_of_pool(id: i32) -> bool {
     return id == symbols.name_pool or id == symbols.name_handle

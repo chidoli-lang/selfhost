@@ -64,20 +64,23 @@ pub fn find(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.
     find_needed(tree, names, mut facts, order)
 }
 
-// Marks the types in the brackets of a `Pool` or a `Handle`. A struct with one of these does not have
-// the element in it, so it is not needed (5.4). An array length in them is needed all the same.
+// Marks the types of the elements of a slice, a list, a pool or a handle. A struct with one of these does
+// not have the element in it, so it is not needed (5.4). An array length in them is needed all the same.
 fn mark_handled(tree: ref parser.Tree, facts: mut program.Facts) {
-    let count = tree.nodes.rows.len
-    for i in 0..count {
-        // Each type comes after those in it.
-        let node = count - 1 - i
-        if program.is_type(tree.nodes.rows[node].kind) {
-            let around = program.is_of_pool(facts.nodes.rows[node].id)
-            var child = tree.nodes.rows[node].child
-            for child != parser.nothing {
-                facts.nodes.rows[child].bad = around or facts.nodes.rows[node].bad
-                child = tree.nodes.rows[child].next
+    for top in 0..i32(tree.nodes.rows.len) {
+        let outer = tree.nodes.rows[top].parent
+        let inside = outer != parser.nothing and program.is_type(tree.nodes.rows[outer].kind)
+        var node = select(program.is_type(tree.nodes.rows[top].kind) and not inside, top, parser.nothing)
+        for node != parser.nothing {
+            let here = tree.nodes.rows[node]
+            var handled = false
+            if node != top {
+                let id = facts.nodes.rows[here.parent].id
+                let is_view = tree.nodes.rows[here.parent].kind == parser.node_slice_type or id == symbols.name_list
+                handled = is_view or program.is_of_pool(id) or facts.nodes.rows[here.parent].bad
             }
+            facts.nodes.rows[node].bad = handled
+            node = program.next_type(tree, node, top)
         }
     }
 }

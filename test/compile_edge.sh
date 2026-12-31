@@ -39,6 +39,9 @@ if [ "${1:-}" = --part ]; then
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
     case $file in
+    */stops_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
+    esac
+    case $file in
     test/programs/* | */small_* | */grid_*)
         # With only a missing `main`, only a statement in a wrong place, or errors
         # after the 20th, a part of what they are for is not tested.
@@ -421,7 +424,8 @@ fn put_at(s: mut []i64, i: i64, v: i64) {
 }
 fn fill(l: mut List[i64], v: i64) {
     append(mut l, v)
-    append(mut l, l[l.len - 1] + 1)
+    let last = l[l.len - 1]
+    append(mut l, last + 1)
 }
 fn first_of(s: ref []i64) -> i64 {
     return s[0]

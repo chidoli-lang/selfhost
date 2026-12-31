@@ -12,38 +12,52 @@ import texts
 import types
 import values
 
-// Each type comes after those in it, so this is flat. The size and the alignment that the
-// compiler has computed with must be those of C.
+// Each type must come after those in it. They were not finished in this order: a field with a handle is checked
+// a second time and can have another type then. But a type is always deeper than those in it (5.6), so this
+// writes them by their depth.
 pub fn write_types(facts: ref program.Facts, out: mut []u8, used: mut i64) {
-    for i in 0..facts.finished.rows.len {
-        let t = facts.finished.rows[i]
-        let row = facts.types.rows[i32(t)]
-        output.write_text("typedef struct {", mut out, mut used)
-        if row.form == types.form_struct {
-            for field in row.first..row.first + row.length {
-                output.write_text(" ", mut out, mut used)
-                texts.write_type(facts, facts.fields.rows[field].kind, mut out, mut used)
-                texts.write_label(" f", field, mut out, mut used)
-                output.write_text(";", mut out, mut used)
+    var left = facts.finished.rows.len
+    var depth: i32 = 0
+    for left > 0 and depth <= types.max_depth {
+        for i in 0..facts.finished.rows.len {
+            let t = facts.finished.rows[i]
+            if facts.types.rows[i32(t)].depth == depth {
+                define_type(facts, t, mut out, mut used)
+                left -= 1
             }
-        } else if row.form != types.form_array {
-            write_cases(facts, t, mut out, mut used)
-        } else if row.length == 0 {
-            output.write_text(" char unused;", mut out, mut used)
-        } else {
-            output.write_text(" ", mut out, mut used)
-            texts.write_type(facts, row.element, mut out, mut used)
-            texts.write_label(" e[", row.length, mut out, mut used)
-            output.write_text("];", mut out, mut used)
         }
-        texts.write_label(" } y", i32(t), mut out, mut used)
-        texts.write_label(";\n_Static_assert(sizeof(y", i32(t), mut out, mut used)
-        texts.write_label(") == ", row.size, mut out, mut used)
-        texts.write_label(" && _Alignof(y", i32(t), mut out, mut used)
-        texts.write_label(") == ", row.alignment, mut out, mut used)
-        output.write_text(", \"layout\");\n", mut out, mut used)
+        depth += 1
     }
     output.write_text("\n", mut out, mut used)
+}
+
+// The size and the alignment that the compiler has computed with must be those of C.
+fn define_type(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
+    let row = facts.types.rows[i32(t)]
+    output.write_text("typedef struct {", mut out, mut used)
+    if row.form == types.form_struct {
+        for field in row.first..row.first + row.length {
+            output.write_text(" ", mut out, mut used)
+            texts.write_type(facts, facts.fields.rows[field].kind, mut out, mut used)
+            texts.write_label(" f", field, mut out, mut used)
+            output.write_text(";", mut out, mut used)
+        }
+    } else if row.form != types.form_array {
+        write_cases(facts, t, mut out, mut used)
+    } else if row.length == 0 {
+        output.write_text(" char unused;", mut out, mut used)
+    } else {
+        output.write_text(" ", mut out, mut used)
+        texts.write_type(facts, row.element, mut out, mut used)
+        texts.write_label(" e[", row.length, mut out, mut used)
+        output.write_text("];", mut out, mut used)
+    }
+    texts.write_label(" } y", i32(t), mut out, mut used)
+    texts.write_label(";\n_Static_assert(sizeof(y", i32(t), mut out, mut used)
+    texts.write_label(") == ", row.size, mut out, mut used)
+    texts.write_label(" && _Alignof(y", i32(t), mut out, mut used)
+    texts.write_label(") == ", row.alignment, mut out, mut used)
+    output.write_text(", \"layout\");\n", mut out, mut used)
 }
 
 // The tag, and the payloads of a union, an `Option` or a `Result`, if it has any (14.3).

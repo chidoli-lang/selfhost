@@ -41,7 +41,7 @@ let first_own: Type = 15
 // What is 5.6: in bytes, and in types inside each other.
 let max_size = 16777216
 
-let max_depth: i32 = 1000
+pub let max_depth: i32 = 1000
 
 // The number of the case, before the payload (5.5).
 let tag_size: i32 = 4

@@ -36,9 +36,9 @@ arena a(100) {\nvar p: Pool[i64] = alloc_pool(mut a, 3)\np.rows[note(0)] = note(
 arena a(200) {\nvar p: Pool[T] = alloc_pool(mut a, 3)\nlet h = insert(mut p, T{a: 1, b: 2})\np.rows[0].b += 254\n}
 arena a(200) {\nvar p: Pool[i64] = alloc_pool(mut a, 3)\nlet h = insert(mut p, 1)\nlet g = insert(mut p, 2)\nput_at(mut p.rows, 1, 7)\nprint(total(p.rows))\nput_at(mut p.rows, 2, 7)\n}
 arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(2)), q: alloc_pool(mut a, note(2)), n: note(3)}\nprint(w.n)\nw.n = 4\nlet h = insert(mut w.q, w.n)\nprint(w.q.rows[0])\n}
-arena a(200) {\nvar w = W{q: alloc_pool(mut a, note(2)), n: note(3), p: alloc_pool(mut a, note(-2))}\n}
-arena a(200) {\nvar w = W{n: note(3), p: alloc_pool(mut a, note(6)), q: alloc_pool(mut a, stopper(0))}\n}
-arena a(200) {\nvar w = W{n: note(3), p: alloc_pool(mut a, note(60)), q: alloc_pool(mut a, stopper(0))}\n}
+arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(2)), q: alloc_pool(mut a, note(-2)), n: note(3)}\n}
+arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(6)), q: alloc_pool(mut a, stopper(0)), n: note(3)}\n}
+arena a(200) {\nvar w = W{p: alloc_pool(mut a, note(60)), q: alloc_pool(mut a, stopper(0)), n: note(3)}\n}
 for i in 0..3 {\narena a(100) {\nlet s: []u8 = alloc_zeroed(mut a, 90)\nvar n = 0\nfor k in 0..90 {\nn += i64(s[k])\n}\nprint(n)\nvar t: []u8 = alloc_filled(mut a, 10, 255)\n}\narena b(100) {\nlet f: []u8 = alloc_filled(mut b, 100, 77)\n}\n}
 arena a(100) {\nlet s: []T = alloc_zeroed(mut a, 3)\nprint(s[2].a)\nprint(s[2].b)\n}
 arena a(100) {\nvar h: Handle[i64] = zeroed()\narena b(100) {\nvar p: Pool[i64] = alloc_pool(mut b, 2)\nh = insert(mut p, 4)\nshow(get(p, h))\n}\narena c(100) {\nvar q: Pool[i64] = alloc_pool(mut c, 2)\nlet g = insert(mut q, 5)\nshow(get(q, h))\nshow(set(mut q, h, 9))\nshow(remove(mut q, h))\nprint(g == h)\nshow(get(q, g))\n}\n}

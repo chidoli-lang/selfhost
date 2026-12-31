@@ -233,12 +233,14 @@ fn check_elements(
 
 // Whether a `Pool` or a `Handle` with more than a name in its brackets is in this type.
 fn names_pool(tree: ref parser.Tree, facts: ref program.Facts, written: i32) -> bool {
-    for node in program.first_part(tree, written)..written + 1 {
+    var node = written
+    for node != parser.nothing {
         let child = tree.nodes.rows[node].child
         let whole = tree.nodes.rows[node].kind == parser.node_type and child != parser.nothing
         if whole and program.is_of_pool(facts.nodes.rows[node].id) and tree.nodes.rows[child].child != parser.nothing {
             return true
         }
+        node = program.next_type(tree, node, written)
     }
     return false
 }
