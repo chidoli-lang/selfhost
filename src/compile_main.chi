@@ -55,7 +55,7 @@ export "compile_run" fn run(source: ref []u8, path: ref []u8, out: mut []u8, sta
             state: parser.start(length),
         }
         match read(source, mut found, mut tree, mut work) {
-            Ok(count) {
+            Ok {
                 status = compile(source, path, found.tokens, tree, mut work, mut out, mut used)
             }
             Err(fault) {
@@ -72,8 +72,8 @@ fn read(
     found: mut lexer.Tokens,
     tree: mut parser.Tree,
     work: mut Arena,
-) -> Result[i64, lexer.Fault] {
-    let count = lexer.scan(source, mut found)?
+) -> Result[lexer.Fault] {
+    lexer.scan(source, mut found)?
     return parser.parse(source, mut found.tokens, mut tree, mut work)
 }
 

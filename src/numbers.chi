@@ -189,11 +189,8 @@ pub fn float_value(source: ref []u8, token: lexer.Token, small: bool) -> f64 {
     if number.zero {
         return 0.0
     }
-    match short_value(source, number, small) {
-        Some(value) {
-            return value
-        }
-        None {}
+    if short_value(source, number, small) is Some(value) {
+        return value
     }
     let bits: i64 = select(small, 24, 53)
     let lowest: i64 = select(small, -149, -1074)

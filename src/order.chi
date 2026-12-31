@@ -51,7 +51,7 @@ pub fn find(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.
             open: false,
             loops: false,
         }
-        let h = insert(mut order.marks, mark)
+        drop insert(mut order.marks, mark)
     }
     mark_handled(tree, mut facts)
     walk_all(tree, names, mut facts, mut order, false)
@@ -193,7 +193,7 @@ fn close(
             facts.declarations.rows[row].cycle = first
         }
         if not types_only {
-            let h = insert(mut order.sorted, row)
+            drop insert(mut order.sorted, row)
         }
         if row == root {
             return

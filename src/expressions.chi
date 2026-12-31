@@ -537,7 +537,7 @@ fn enter_built_in(
         }
         var both = passed_on(wish)
         both.role = program.role_used
-        let first = expect_pair(tree, mut facts, tree.nodes.rows[here.child].next, both)
+        drop expect_pair(tree, mut facts, tree.nodes.rows[here.child].next, both)
     } else if id == symbols.name_wrapping_neg {
         expect(tree, mut facts, here.child, passed_on(wish))
     } else if id == symbols.name_wrapping_shl {

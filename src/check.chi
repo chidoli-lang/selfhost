@@ -175,7 +175,7 @@ fn check_assign(
     if sign == lexer.kind_shl_assign or sign == lexer.kind_shr_assign {
         let amount = expressions.default(types.type_u32)
         expressions.check_expression(source, tokens, tree, names, mut facts, value, amount, mut s)
-        let right = expressions.check_shift(facts, target, value, operator, mut s)
+        drop expressions.check_shift(facts, target, value, operator, mut s)
         return
     }
     if sign == lexer.kind_assign {
@@ -248,12 +248,12 @@ fn check_is(
         let kind = facts.nodes.rows[value].kind
         if types.has_form(facts.types, kind, types.form_option) {
             expressions.use_value(tokens, tree, mut facts, value, mut s)
-            // This comes before an error in the shape of the pattern, at the same token.
-            let asks_none = case_in(tree, names, facts, kind, pattern) == types.case_none
-            if asks_none and types.is_kept(facts.types, kind) {
+            let number = check_case(tokens, tree, names, facts, kind, pattern, mut s)
+            if number == types.case_none and types.is_kept(facts.types, kind) {
                 state.report(mut s, 4039, tree.nodes.rows[pattern].first)
-            } else {
-                drop check_pattern(tokens, tree, names, mut facts, kind, pattern, mut s)
+            }
+            if number != parser.nothing {
+                take_payload(tokens, tree, mut facts, kind, pattern, number, mut s)
             }
         } else {
             state.report(mut s, 4040, state.anchor(tokens, tree, value))
@@ -339,13 +339,13 @@ fn check_case_block(
     }
 }
 
-// A pattern for a value of this type, which has cases (7.10). Gives the number of its case, or
-// `nothing`, and gives the pattern the type of its payload.
-fn check_pattern(
+// The number of the case that a pattern names, for a value of this type, which has cases (7.10), or `nothing`
+// after an error.
+fn check_case(
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     names: ref symbols.Names,
-    facts: mut program.Facts,
+    facts: ref program.Facts,
     kind: types.Type,
     pattern: i32,
     s: mut state.State,
@@ -356,15 +356,28 @@ fn check_pattern(
         let known_union = is_name_of(tree, names, facts, kind, facts.nodes.rows[pattern].symbol)
         let code: i32 = select(known_union, 4005, 4024)
         state.report(mut s, code, select(known_union, program.case_token(tokens, here), here.first))
-        return number
     }
+    return number
+}
+
+// Gives a pattern for this case the type of its payload. An error in its shape comes after the others at the
+// same token, such as that of a second arm for the case.
+fn take_payload(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    kind: types.Type,
+    pattern: i32,
+    number: i32,
+    s: mut state.State,
+) {
+    let here = tree.nodes.rows[pattern]
     let payload = types.payload_of(facts.types, facts.fields, kind, number)
     if program.has_payload_name(tokens, here) != (payload != types.type_none) {
         state.report(mut s, 4007, program.case_token(tokens, here))
     } else {
         facts.nodes.rows[pattern].kind = payload
     }
-    return number
 }
 
 // The patterns of a `match` whose value has a type with cases (7.10). Each gets the type of its
@@ -397,7 +410,7 @@ fn check_patterns(
     arm = tree.nodes.rows[value].next
     for arm != parser.nothing {
         let pattern = tree.nodes.rows[arm].child
-        let number = check_pattern(tokens, tree, names, mut facts, kind, pattern, mut s)
+        let number = check_case(tokens, tree, names, facts, kind, pattern, mut s)
         arm = tree.nodes.rows[arm].next
         if number == parser.nothing {
             right = false
@@ -416,6 +429,7 @@ fn check_patterns(
         } else {
             count += 1
         }
+        take_payload(tokens, tree, mut facts, kind, pattern, number, mut s)
     }
     if right and count < types.case_count(facts.types, kind) {
         state.report(mut s, 4026, tree.nodes.rows[node].first)
@@ -575,7 +589,7 @@ pub fn check(
         return
     }
     if is_main_missing(facts) {
-        let missing = insert(mut faults, program.Fault{code: 3006, token: parser.nothing})
+        drop insert(mut faults, program.Fault{code: 3006, token: parser.nothing})
     }
     declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, true)
     check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)
@@ -637,7 +651,7 @@ fn check_bodies(
             fault = program.Fault{code: 9001, token: tree.nodes.rows[facts.declarations.rows[row].node].name}
         }
         if fault.code != 0 {
-            let h = insert(mut faults, fault)
+            drop insert(mut faults, fault)
             if not doubt {
                 return
             }

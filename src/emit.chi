@@ -901,7 +901,6 @@ fn write_index(
 ) {
     let base = tree.nodes.rows[node].child
     let index = tree.nodes.rows[base].next
-    let kind = facts.nodes.rows[base].kind
     texts.write_label("  t", node, mut out, mut used)
     // A negative index of any size gives a number larger than all lengths.
     output.write_text(" = chd_index((u64)", mut out, mut used)

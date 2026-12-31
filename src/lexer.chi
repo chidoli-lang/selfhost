@@ -199,9 +199,8 @@ pub fn pool_bytes(length: i64) -> i64 {
     return token_capacity(length) * (20 + 12) + comment_capacity(length) * (12 + 12) + 32
 }
 
-// Fills `out`, which is empty and has the capacities above, and gives the
-// number of tokens without terminators.
-pub fn scan(source: ref []u8, out: mut Tokens) -> Result[i64, Fault] {
+// Fills `out`, which is empty and has the capacities above.
+pub fn scan(source: ref []u8, out: mut Tokens) -> Result[Fault] {
     if source.len > max_source {
         return Err(Fault{code: 9001, at: max_source})
     }
@@ -235,14 +234,11 @@ pub fn scan(source: ref []u8, out: mut Tokens) -> Result[i64, Fault] {
             scan_symbol(source, mut out, mut s)
         }
     }
-    match s.fault {
-        Some(fault) {
-            return Err(fault)
-        }
-        None {}
+    if s.fault is Some(fault) {
+        return Err(fault)
     }
     end_line(mut out, mut s)
-    return Ok(s.count)
+    return Ok
 }
 
 // Line and column of an offset (13.1).
@@ -260,11 +256,8 @@ pub fn place_of(source: ref []u8, at: i64) -> Place {
 
 // Keeps the first error only.
 fn report(s: mut State, code: i32, at: i64) {
-    match s.fault {
-        Some(earlier) {}
-        None {
-            s.fault = Some(Fault{code: code, at: at})
-        }
+    if s.fault is None {
+        s.fault = Some(Fault{code: code, at: at})
     }
 }
 
@@ -282,19 +275,16 @@ fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
         return
     }
     s.count += 1
-    match s.fault {
-        Some(fault) {}
-        None {
-            let token = Token{
-                start: i32(s.at),
-                length: i32(end - s.at),
-                line: s.line,
-                hash: s.hash,
-                kind: kind,
-                class: class_lower,
-            }
-            let h = insert(mut out.tokens, token)
+    if s.fault is None {
+        let token = Token{
+            start: i32(s.at),
+            length: i32(end - s.at),
+            line: s.line,
+            hash: s.hash,
+            kind: kind,
+            class: class_lower,
         }
+        drop insert(mut out.tokens, token)
     }
     s.previous = kind
     s.at = end
@@ -306,19 +296,16 @@ fn end_line(out: mut Tokens, s: mut State) {
     if not ends_statement(s.previous) {
         return
     }
-    match s.fault {
-        Some(fault) {}
-        None {
-            let token = Token{
-                start: i32(s.end),
-                length: 0,
-                line: s.line,
-                hash: hash_start,
-                kind: kind_newline,
-                class: class_lower,
-            }
-            let h = insert(mut out.tokens, token)
+    if s.fault is None {
+        let token = Token{
+            start: i32(s.end),
+            length: 0,
+            line: s.line,
+            hash: hash_start,
+            kind: kind_newline,
+            class: class_lower,
         }
+        drop insert(mut out.tokens, token)
     }
     s.previous = kind_newline
 }
@@ -407,11 +394,8 @@ fn scan_comment(source: ref []u8, out: mut Tokens, s: mut State) {
             i += character_step(source, i)
         }
     }
-    match s.fault {
-        Some(fault) {}
-        None {
-            let h = insert(mut out.comments, Comment{start: i32(start), length: i32(i - start), line: s.line})
-        }
+    if s.fault is None {
+        drop insert(mut out.comments, Comment{start: i32(start), length: i32(i - start), line: s.line})
     }
     s.at = i
 }

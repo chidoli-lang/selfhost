@@ -38,7 +38,7 @@ pub fn pool_bytes(count: i64) -> i64 {
 pub fn begin(pairs: mut Pool[Pair], count: i64) {
     let heads = i32(head_count(count))
     for i in 0..heads {
-        let h = insert(mut pairs, Pair{a: heads, b: 0, row: parser.nothing, next: parser.nothing})
+        drop insert(mut pairs, Pair{a: heads, b: 0, row: parser.nothing, next: parser.nothing})
     }
 }
 
@@ -68,5 +68,5 @@ pub fn add(pairs: mut Pool[Pair], a: i32, b: i32, row: i32) {
     let head = head_of(pairs, a, b)
     let made = Pair{a: a, b: b, row: row, next: pairs.rows[head].next}
     pairs.rows[head].next = i32(pairs.rows.len)
-    let h = insert(mut pairs, made)
+    drop insert(mut pairs, made)
 }

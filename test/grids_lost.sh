@@ -107,7 +107,7 @@ if %X? {}
 match %X? {\nSome(v) {}\nNone {}\n}
 match %X? {\nOk {}\nErr(e) {}\n}
 for i in 0..%X? {}
-let y = %X?.a
+let y = (%X?).a
 let y = -%X?
 var y = 1\ny = %X?
 var y = 1\ny += %X?
@@ -184,10 +184,10 @@ uses() {
     awk -v results="$3" 'BEGIN { count = split(results, result, " ") }
         NR == FNR { call[++calls] = $0; next }
         {
-            # `None`, `Ok` and names are no calls: that is said before the checks (E2008, E2011).
+            # `None`, `Ok`, a case of a union and names are no calls: that is said before the checks (E2008, E2011).
             alone = /^(%X[?]?|drop %X[?]?|defer %X)$/
             for (c = 1; c <= calls; c++) {
-                if (alone && call[c] !~ /\)[?]?$/) continue
+                if (alone && call[c] !~ /^[a-zA-Z0-9_]+\(.*\)[?]?$/) continue
                 for (r = 1; r <= count; r++) {
                     text = $0; gsub(/%X/, call[c], text)
                     kind = result[r] == "-" ? "" : " -> " result[r]
@@ -283,6 +283,9 @@ cases() {
         NR == FNR { value[++values] = $0; next }
         {
             for (t = 1; t <= count; t++) for (v = 1; v <= values; v++) {
+                # The syntax does not allow these.
+                if (/mut %E/ && value[v] !~ /^(Ok|None)$/) continue
+                if (/== %E|%E ==|-%E/ && value[v] ~ /==|^not/) continue
                 text = $0; gsub(/%T/, type[t], text); gsub(/%N/, t, text); gsub(/%E/, value[v], text)
                 print text
             }
@@ -340,7 +343,7 @@ fn big(o: ref Option[[3]i64]) -> Option[[3]i64] {
 END
 awk -v head='o: Option[i64], m: mut Option[i64], t: mut T, e: mut E, l: mut List[Option[i64]], p: mut Pool[Option[i64]], h: Handle[Option[i64]], b: mut Option[[3]i64], c: ref Option[[3]i64], i: i64' 'BEGIN {
     count = split("o|m|t.o|e.k[0]|e.k[i]|l[0]|l[i]|l[l.len - 1]|p.rows[0]|copy(b)|copy(c)|copy(e.o)|(o)|(copy(b))|give(o)|give(m)|big(b)|big(c)|both(mut m, 1)|both(mut m, read(m))|both(mut m, read(o))|both(mut l[0], l.len)|get(p, h)|get(p, handle_at(p, 0))|remove(mut p, h)|remove(mut p, handle_at(p, 0))|checked_add(i, 1)|give(give(m))|select(true, o, m)|select(true, o, both(mut m, 1))", right, "|")
-    wrong = split("e.o|b|c|(b)|copy(o)|copy(e)|e|t|l|p|l.len|t.a|x|zork|o == m|(o == m)|give", value, "|")
+    wrong = split("e.o|b|c|(b)|copy(o)|copy(e)|e|t|l|p|l.len|t.a|x|zork|(o == m)|give", value, "|")
     for (i = 1; i <= count; i++) value[wrong + i] = right[i]
     fine = split("|m = None|m = Some(1)\\nprint(1)|change(mut m)|t.o = None|e.k[0] = None|l[0] = None|append(mut l, None)|clear(mut l)|grow(mut l)|drop remove(mut p, h)|p.rows[0] = None|b = None|x = 1|var w: i64\\nprint(w)|print(x)|return|defer change(mut m)|defer clear(mut l)|for w in 0..l.len {\\nif l[w] is None {\\nclear(mut l)\\n}\\n}|if m is Some(w) {}|change(mut l[0])", block, "|")
     blocks = fine + split("v = 1|v = zeroed()|change(mut v)|change(mut o)|o = None|let v = 1|let o = 1|print(v)|if m is Some(v) {}|if m is Some(w) {\\nprint(v + w)\\n}|v += 1|print(v[0])", other, "|")

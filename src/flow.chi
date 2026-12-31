@@ -89,7 +89,7 @@ pub fn begin(sets: mut Sets, variables: i64) {
         let h = insert(mut sets.rows, 0)
     }
     for i in 0..variables {
-        let h = insert(mut sets.depths, 0)
+        drop insert(mut sets.depths, 0)
     }
 }
 
@@ -128,7 +128,7 @@ pub fn check_flow(
             report(mut s.fault, 5005, tree.nodes.rows[body].last)
         }
         if s.fault.code != 0 {
-            let h = insert(mut faults, s.fault)
+            drop insert(mut faults, s.fault)
         }
     }
 }

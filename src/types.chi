@@ -198,7 +198,7 @@ pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
             alignment: select(kind >= type_str, 8, size),
             depth: 0,
         }
-        let h = insert(mut table, made)
+        drop insert(mut table, made)
     }
 }
 
@@ -446,7 +446,7 @@ pub fn array_of(
     if row == parser.nothing {
         let t = i32(table.rows.len)
         pairs.add(mut found, i32(element), length, t)
-        let h = insert(mut table, made)
+        drop insert(mut table, made)
         list(mut table, mut finished, Type(t))
         return Type(t)
     }
@@ -461,7 +461,7 @@ fn list(table: mut Pool[Row], finished: mut Pool[Type], t: Type) {
     let row = table.rows[i32(t)]
     if row.size != unknown and not row.listed {
         table.rows[i32(t)].listed = true
-        let h = insert(mut finished, t)
+        drop insert(mut finished, t)
     }
 }
 
@@ -497,7 +497,7 @@ pub fn with_elements(table: mut Pool[Row], found: mut Pool[pairs.Pair], form: Fo
     if row == parser.nothing {
         let t = i32(table.rows.len)
         pairs.add(mut found, i32(element), key, t)
-        let h = insert(mut table, made)
+        drop insert(mut table, made)
         return Type(t)
     }
     // As in `array_of`.
@@ -570,7 +570,7 @@ pub fn written_outside(table: mut Pool[Row], found: mut Pool[pairs.Pair], t: Typ
     }
     let twin = i32(table.rows.len)
     pairs.add(mut found, i32(row.element), key, twin)
-    let h = insert(mut table, row)
+    drop insert(mut table, row)
     return Type(twin)
 }
 
@@ -593,7 +593,7 @@ pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
         alignment: 1,
         depth: 0,
     }
-    let h = insert(mut table, made)
+    drop insert(mut table, made)
     return t
 }
 
@@ -609,7 +609,7 @@ pub fn add_field(
     if find_field(found, t, id) == parser.nothing {
         let row = i32(fields.rows.len)
         pairs.add(mut found, -i32(t), id, row)
-        let h = insert(mut fields, Field{id: id, node: node, kind: type_unknown, seen: parser.nothing})
+        drop insert(mut fields, Field{id: id, node: node, kind: type_unknown, seen: parser.nothing})
         table.rows[i32(t)].length += 1
     }
 }

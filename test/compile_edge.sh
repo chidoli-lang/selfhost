@@ -49,6 +49,10 @@ if [ "${1:-}" = --part ]; then
         case $codes in
         "E3006 " | "E2006 ") problem="only $codes: it does not test its subject" ;;
         esac
+        # An error of phases 1 to 3 hides those of all other functions.
+        case "$file $codes" in
+        */grid_*" E1"* | */grid_*" E2"* | */grid_*" E5008"*) problem="an error in the syntax: $codes" ;;
+        esac
         if grep -q '^more' "$part/want"; then problem="more errors than are reported"; fi
         ;;
     esac
@@ -93,8 +97,8 @@ if [ "${1:-}" = --part ]; then
     fi
     rm -rf "${part:?}"
     if [ -n "$problem" ]; then
-        echo "DIFFERS $(basename "$file"): $problem" | tr '\n' ' '
-        echo
+        # In one piece, since others write their lines at the same time.
+        printf '%s\n' "$(echo "DIFFERS $(basename "$file"): $problem" | tr '\n' ' ')"
     elif [ $long = yes ]; then
         echo "both accept it"
     elif [ $got -eq 0 ]; then
