@@ -6722,3 +6722,43 @@ struct C {
     f1: Pool[i64]
 }
 fn main() {}
+=== s8_count_of_unknown_type
+struct Bad {
+}
+struct P {
+    e: Pool[i64]
+    n: i64
+}
+struct V {
+    e: Pool[Bad]
+    n: i64
+}
+fn badf() -> Bad {
+    for {}
+}
+fn good() -> i64 {
+    return 1
+}
+fn f1(a: mut Arena) {
+    let v = P{e: alloc_zeroed(mut a, badf()), n: 1}
+    let x = v.n + "a"
+}
+fn f2(a: mut Arena) {
+    let v = P{e: alloc_pool(mut a, good()), n: 1}
+    let x = v.n + "a"
+}
+fn f3(a: mut Arena) {
+    var v = V{e: alloc_pool(mut a, badf()), n: 1}
+    v = v
+}
+fn f4(a: mut Arena) {
+    var v = V{e: alloc_pool(mut a, good()), n: 1}
+    v = v
+}
+fn f5(a: mut Arena) {
+    let x: i64 = P{e: alloc_pool(mut a, badf()), n: 1}
+}
+fn f6(a: mut Arena) {
+    let x: i64 = P{e: alloc_pool(mut a, good()), n: 1}
+}
+fn main() {}

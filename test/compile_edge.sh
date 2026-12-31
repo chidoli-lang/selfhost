@@ -7,7 +7,8 @@
 # programs has one error at most (13.3). Where both accept a program, its output, exit code and
 # stop must be the same. A program named long_* is only accepted by both: its C is too long to
 # build. A program written by hand that gives only E3006, only E2006 or more than 20 errors is a
-# difference too: a part of it would not be tested.
+# difference too: a part of it would not be tested. The programs in test/programs and those of test/stops.txt
+# run a second time with sanitizers.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
@@ -66,14 +67,29 @@ if [ "${1:-}" = --part ]; then
     elif [ -s "$part/message" ]; then
         problem="a warning for the C: $(head -n 1 "$part/message")"
     else
-        for name in official a; do
+        compared=a
+        # What sanitizers see is not always seen in a result: a pointer that is not aligned, for example.
+        case $file in
+        test/programs/* | */stops_*)
+            # shellcheck disable=SC2086
+            if $EDGE_CC $EDGE_FLAGS -g -fsanitize=undefined,address,float-cast-overflow -fno-sanitize-recover=all \
+                "$part/a.c" -o "$part/sanitized" -lm 2> "$part/message"; then
+                compared="a sanitized"
+            else
+                problem="C with sanitizers: $(head -n 1 "$part/message")"
+            fi
+            ;;
+        esac
+        for name in official $compared; do
             "$part/$name" > "$part/$name.out" 2> "$part/message"
             echo "exit $?" > "$part/$name.end"
             places "$part/message" >> "$part/$name.end"
         done
-        cmp -s "$part/official.out" "$part/a.out" || problem="other output"
-        cmp -s "$part/official.end" "$part/a.end" ||
-            problem="$problem end: $(cat "$part/a.end") official: $(cat "$part/official.end")"
+        for name in $compared; do
+            cmp -s "$part/official.out" "$part/$name.out" || problem="other output ($name)"
+            cmp -s "$part/official.end" "$part/$name.end" ||
+                problem="$problem end: $(cat "$part/$name.end") official: $(cat "$part/official.end")"
+        done
     fi
     rm -rf "${part:?}"
     if [ -n "$problem" ]; then

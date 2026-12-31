@@ -43,7 +43,7 @@ awk 'BEGIN {
     for (p = 1; p <= places; p++) for (f = 1; f <= count; f++) for (e = 1; e <= elements; e++) {
         # Two wrong types in one declaration would be two errors.
         inner = form[f]; outer = sub(/^(List|\[\]|Pool)/, "", inner)
-        if (e > 3 && f > 1 || outer && inner ~ /List|\[\]|Pool/ && p != 2 && p != 3 && p != 5 || p == 8 && inner ~ /^(Result|Option.List)/) continue
+        if (e > 3 && f > 1 || outer && inner ~ /List|\[\]|Pool/ && p != 2 && p != 3 && p != 5 || p == 8 && inner ~ /^(Result|Option.List|Handle.Pool)/) continue
         type = form[f]; gsub(/%/, element[e], type)
         text = place[p]; gsub(/%/, type, text); print text
     }
