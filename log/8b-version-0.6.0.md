@@ -275,6 +275,9 @@ rejected, and no output and no C was wrong. All that it found was in the tests a
 These are the mistakes that the logs of the steps before warned of: a test that does not test its subject passes in silence. The checks of
 the author looked for errors of syntax and for programs with only E3006, not for this.
 
+**A break of the rules, without effect.** While it waited for a test, the author used a file pattern that was too wide and saw about 2 KB of the output of another agent's task,
+the beginning of a test script of this repository. It used nothing of it and reported it itself. The same happened in step 8, so the instructions for the next steps forbid that folder by name.
+
 ## Hard to read
 
 - `failure == type_none` meant "an `Option`" in `with_brackets`, and `element == type_none` had no meaning. A `Result[E]` turned that around. Nothing
