@@ -1190,8 +1190,9 @@ fn has_failed(
         let is_case = here.kind == parser.node_call and fact.id != symbols.name_filled
         return is_case and fact.wanted == types.type_unknown or has_failed_part(tree, facts, here.child)
     }
-    if here.kind == parser.node_call and fact.id == symbols.name_zeroed {
-        return false
+    if here.kind == parser.node_call and (fact.id == symbols.name_zeroed or library.allocates(fact.id)) {
+        // Only what it should make is not known.
+        return has_failed_part(tree, facts, here.child)
     }
     if here.kind == parser.node_call and fact.symbol != parser.nothing {
         if program.sort_of(tree, facts, fact.symbol) == parser.node_fn {

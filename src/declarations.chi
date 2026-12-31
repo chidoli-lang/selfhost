@@ -564,6 +564,7 @@ fn find_type(
     for {
         let here = tree.nodes.rows[at]
         var kind = types.type_unknown
+        var form = types.form_primitive
         if here.kind == parser.node_array_type {
             var length = types.unknown
             if with_lengths {
@@ -571,14 +572,25 @@ fn find_type(
             }
             kind = array_type(tree, mut facts, here, length, mut s)
         } else if here.kind == parser.node_slice_type {
-            let element = facts.nodes.rows[here.child].kind
-            kind = expressions.with_elements(mut facts, types.form_slice, element)
+            form = types.form_slice
         } else if here.child != parser.nothing {
-            kind = bracket_type(tree, names, mut facts, at, mut s)
+            form = form_named(facts.nodes.rows[at].id)
+            if form == types.form_primitive or state.meaning_of(tree, names, facts, facts.nodes.rows[at].id, s) != state.means_built_in_type {
+                form = types.form_primitive
+                kind = bracket_type(tree, names, mut facts, at, mut s)
+            }
         } else {
             kind = named_type(tree, names, facts, at, mut s)
         }
-        if not takes_class(select(at == node, position, at_value), facts.types, kind) {
+        var shown = kind
+        if form != types.form_primitive {
+            // Where it may stand depends on its form only. This is asked also if the element is not known.
+            let element = facts.nodes.rows[here.child].kind
+            let some_element = select(types.is_known(element), element, types.type_i64)
+            shown = types.with_elements(mut facts.types, mut facts.found, form, some_element)
+            kind = select(types.is_known(element), shown, types.type_unknown)
+        }
+        if not takes_class(select(at == node, position, at_value), facts.types, shown) {
             state.report(mut s, 4020, here.first)
             kind = types.type_unknown
         }
@@ -621,7 +633,18 @@ fn array_type(tree: ref parser.Tree, facts: mut program.Facts, here: parser.Node
     return types.array_of(mut facts.types, mut facts.found, mut facts.finished, element, length)
 }
 
-// A name with types in brackets. The parser has seen to their number.
+// The form of a type with this name and an element, or `form_primitive` for all others.
+fn form_named(id: i32) -> types.Form {
+    if id == symbols.name_list {
+        return types.form_list
+    }
+    if id == symbols.name_pool {
+        return types.form_pool
+    }
+    return select(id == symbols.name_handle, types.form_handle, types.form_primitive)
+}
+
+// An `Option` or a `Result`, or a wrong name with types in brackets. The parser has seen to their number.
 fn bracket_type(
     tree: ref parser.Tree,
     names: ref symbols.Names,
@@ -637,15 +660,6 @@ fn bracket_type(
         return types.type_unknown
     }
     let element = facts.nodes.rows[here.child].kind
-    if id == symbols.name_list {
-        return expressions.with_elements(mut facts, types.form_list, element)
-    }
-    if id == symbols.name_pool {
-        return expressions.with_elements(mut facts, types.form_pool, element)
-    }
-    if id == symbols.name_handle {
-        return expressions.with_elements(mut facts, types.form_handle, element)
-    }
     var failure = types.type_none
     if id == symbols.name_result {
         failure = facts.nodes.rows[tree.nodes.rows[here.child].next].kind
