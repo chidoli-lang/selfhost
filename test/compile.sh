@@ -131,12 +131,7 @@ else
     find .tools/tests -mindepth 2 -maxdepth 2 \( -name '*.chi' -o -type d \) | sort > "$temp/files"
 fi
 if [ -n "$share" ]; then
-    case $share in
-    [1-9]/[1-9] | [1-9]/[1-9][0-9] | [1-9][0-9]/[1-9][0-9]) ;;
-    *) echo "compile.sh: wrong share $share" >&2; exit 2 ;;
-    esac
-    [ "${share%/*}" -le "${share#*/}" ] || { echo "compile.sh: wrong share $share" >&2; exit 2; }
-    awk -v k="${share%/*}" -v n="${share#*/}" 'NR % n == k % n' "$temp/files" > "$temp/share"
+    test/share.sh "$share" < "$temp/files" > "$temp/share" || exit 2
     mv "$temp/share" "$temp/files"
 fi
 tr '\n' '\0' < "$temp/files" | xargs -0 -n 20 -P 5 test/compile.sh --part > "$temp/first"

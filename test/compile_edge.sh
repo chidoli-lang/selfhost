@@ -7,6 +7,8 @@
 # programs has one error at most (13.3). Where both accept a program, its output, exit code and
 # stop must be the same. A program named long_* is only accepted by both: its C is too long to
 # build.
+#
+#   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
 cd "$(dirname "$0")/.." || exit 1
 LC_ALL=C
@@ -69,6 +71,14 @@ if [ "${1:-}" = --part ]; then
     exit 0
 fi
 
+share=1/1
+while [ $# -gt 0 ]; do
+    case $1 in
+    -s) share=$2; shift ;;
+    *) echo "compile_edge.sh: unknown argument $1" >&2; exit 2 ;;
+    esac
+    shift
+done
 EDGE_CC=${CC:-clang}
 EDGE_FLAGS=$(test/c_flags.sh "$EDGE_CC") || exit 1
 EDGE_TEMP=$(mktemp -d) || exit 1
@@ -228,7 +238,84 @@ sed 's/mut p.f29999)/mut p.f7)/' "$edge/long_mut_fields.chi" > "$edge/mut_fields
 { repeat 'struct S# {\n    a: u8\n}\n' 90000; echo 'fn main() {}'; } > "$edge/long_struct_types.chi"
 { repeat 'type T# = distinct u8\n' 150000; echo 'fn main() {}'; } > "$edge/long_distinct_types.chi"
 
-{ find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/files"
+# Many cases and arms: each arm calls, and leaves in its own way.
+arms() {
+    awk -v n="$2" -v shape="$3" 'BEGIN {
+        print "union U {"
+        for (i = 0; i < n; i++) printf "    C%d%s\n", i, i % 3 ? "(i64)" : ""
+        print "}\nfn show(n: i64) {\n    if n % 1000 < 2 {\n        print(n)\n    }\n}"
+        print "fn f(u: U, k: i64) -> i64 {\n    var n = 0"
+        if (shape == "defer") print "    defer show(k)"
+        print "    for n < 3 {\n        n += 1"
+        if (shape == "defer") print "        defer show(k + 1000)"
+        print "        match u {"
+        for (i = 0; i < n; i++) {
+            printf "            U.C%d%s {\n                show(%d)\n", i, i % 3 ? "(p)" : "", i
+            if (i % 5 == 0) print "                return " i
+            if (i % 5 == 1) print "                break"
+            if (i % 5 == 2) print "                continue"
+            if (i % 5 == 3) print "                n += k"
+            print "            }"
+        }
+        print "        }\n        show(n)\n    }\n    return n\n}\nfn main() {"
+        for (i = 0; i < 25; i++) printf "    print(f(U.C%d%s, %d))\n", i, i % 3 ? "(" i ")" : "", i % 3
+        printf "    print(f(U.C%d%s, 1))\n}\n", n - 1, (n - 1) % 3 ? "(1)" : ""
+    }' > "$edge/$1.chi"
+}
+arms arms_1000 1000 plain
+arms arms_defer_1000 1000 defer
+# Many deferred calls, with a way out after each.
+{ echo 'fn show(n: i64) {'; echo '    if n % 500 == 0 {'; echo '        print(n)'; echo '    }'; echo '}'
+  echo 'fn f(o: Option[i64]) -> Option[i64] {'; echo '    var n = 0'
+  repeat '    defer show(#)\n    n += o?\n    if n == # {\n        return Some(n)\n    }\n' 1000
+  echo '    return None'; echo '}'; echo 'fn main() {'
+  printf '    match f(Some(1)) {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n    match f(None) {\n        Some(x) {}\n        None {}\n    }\n}\n'
+} > "$edge/defers_1000.chi"
+{ echo '    let o: Option[i64] = Some(5)'; repeat 'match o {\nNone {}\nSome(p#) {\n' 126; echo 'print(p7)'; repeat '}\n}\n' 126; } | body matches_126
+{ printf '    let o: '; repeat 'Option[' 200; printf i32; repeat ']' 200; printf ' = '; repeat 'Some(' 200; printf 7; repeat ')' 200; echo
+  printf '    match o {\n        Some(p) {\n            print(1)\n        }\n        None {}\n    }\n'; } | body options_200
+{ printf 'union U0 {\n    A([2]i32)\n    B\n}\n'; awk 'BEGIN { for (i = 1; i < 999; i++) printf "union U%d {\n    A(U%d)\n    B\n}\n", i, i - 1 }'; } > "$EDGE_TEMP/unions"
+{ cat "$EDGE_TEMP/unions"; printf 'let g: U998 = zeroed()\nfn f(x: U998) -> U998 {\n    return copy(x)\n}\nfn main() {\n    let x: U998 = zeroed()\n    match f(copy(x)) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n    match copy(g) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n}\n'; } > "$edge/unions_1000.chi"
+{ cat "$EDGE_TEMP/unions"; printf 'fn f(x: ref Option[U998]) {}\nfn g(x: ref U998) {\n    let y = Some(copy(x))\n}\nfn main() {}\n'; } > "$edge/unions_1001.chi"
+{ echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    let u = U.C65535\n    let v = U.C65536\n}\n'; } > "$edge/cases_65536_wrong.chi"
+{ echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    match U.C65535 {\n'; repeat 'U.C# {}\n' 65535; printf 'U.C65535 {\nprint(1)\n}\n    }\n}\n'; } > "$edge/cases_65536.chi"
+{ echo 'union U {'; repeat '    C#(u8)\n' 65537; printf '}\nfn main() {}\n'; } > "$edge/cases_65537.chi"
+{ printf 'let c: [30000]Option[i32] = ['; repeat 'Some(#), None, ' 14999; printf 'Some(1), Some(77)]\nfn main() {\n    match c[29999] {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n    match c[1] {\n        Some(x) {}\n        None {\n            print(0)\n        }\n    }\n}\n'; } > "$edge/constant_options.chi"
+{ echo '    let v: i64 = 3'; printf '    let c: [2000]Option[i64] = ['; repeat 'Some(v), None, ' 999; printf 'Some(1), checked_add(v, v)]\n    match c[1999] {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n'; } | body options_values
+# Close to 1,000,000 tokens
+{ echo 'fn f(a: Option[i64]) -> Option[i64] {'; repeat 'let v# = a?\n' 160000; printf 'return None\n}\nfn main() {}\n'; } > "$edge/long_try.chi"
+{ echo 'fn f(a: Result[i64, i64]) -> Result[i64, i64] {'; repeat 'if a? == a? {}\n' 99900; printf 'return Ok(1)\n}\nfn main() {}\n'; } > "$edge/long_try_result.chi"
+{ echo 'fn g() {}'; echo 'fn f() {'; repeat 'defer g()\n' 199990; printf '}\nfn main() {}\n'; } > "$edge/long_defer.chi"
+{ echo 'fn g() {}'; echo 'fn f() {'; repeat 'if true {\ndefer g()\nreturn\n}\n' 83000; printf '}\nfn main() {}\n'; } > "$edge/long_defer_blocks.chi"
+{ echo '    let o: Option[u8] = None'; repeat 'match o {\nNone {}\nSome(p) {}\n}\n' 58000; } | body long_match
+{ echo '    let a: u8 = 1'; repeat 'var v#: Option[u8] = checked_mul(a, a)\n' 66000; } | body long_checked
+{ echo '    let a: Option[u8] = None'; repeat 'let v# = ok_or(a, 1)\n' 99000; } | body long_ok_or
+{ repeat 'let c#: Result[u8, Option[u8]] = Err(Some(1))\n' 52000; echo 'fn main() {}'; } > "$edge/long_constant_results.chi"
+{ repeat 'union U# {\nA\nB(u8)\n}\n' 70000; echo 'fn main() {}'; } > "$edge/long_unions.chi"
+{ repeat 'fn f#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } > "$edge/long_option_types.chi"
+
+# The small programs, one after the other in one file.
+awk -v edge="$edge" '/^=== / { if (file != "") close(file); file = edge "/small_" $2 ".chi"; next } file != "" { print > file }' \
+    test/small_programs.txt
+# The bytes of the frames of arms, payloads and deferred calls.
+while IFS='|' read -r name text; do
+    for n in 0 1 5; do
+        { printf 'union U {\n    A\n    B([3]u8)\n    C(f64)\n}\nfn s(n: i64) {}\nfn t(o: Option[i64], a: [5]u8) {}\n'
+          printf 'fn g(n: i64, o: Option[i64]) -> Option[i64] {\n'; repeat 'let a#: u8 = 1\n' "$n"; printf '%b\n' "$text"
+          printf 'print(n)\nreturn g(n + 1, o)\n}\nfn main() {\nlet e = g(0, Some(1))\n}\n'; } > "$edge/bytes_${name}_$n.chi"
+    done
+done << 'END'
+match|match Some(n) {\nSome(p) {\nlet z: u8 = 1\n}\nNone {}\n}
+two_matches|match o {\nSome(p) {\nlet z: u8 = 1\n}\nNone {}\n}\nmatch o {\nSome(p) {}\nNone {\nlet z = 1\nlet y: u8 = 1\n}\n}
+try|let q = (o?) + (checked_add(n, 1)?)
+result|let q = ok_or(o, true)
+defer|for i in 0..1 {\ndefer t(o, filled(1))\nlet z: u8 = 1\n}
+union|let u = U.B(filled(3))\nmatch copy(u) {\nU.A {\ndefer s(1)\n}\nU.B(p) {\nlet a: [3]u8 = copy(p)\n}\nU.C(p) {}\n}
+zeroed|let u: Result[U, Option[u8]] = zeroed()
+END
+
+{ find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
+test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
 tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 5 test/compile_edge.sh --part > "$EDGE_TEMP/results"
 grep '^DIFFERS' "$EDGE_TEMP/results" | sort
 grep -v '^DIFFERS' "$EDGE_TEMP/results" | sort | uniq -c

@@ -271,6 +271,17 @@ fn has_variable(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> b
     return here.kind == parser.node_let or here.kind == parser.node_var
 }
 
+// The ways out in a block after a `defer`. Only they do its call. A `break` or a `continue` can
+// belong to a loop in the block.
+fn find_ways(tree: ref parser.Tree, first: i32, block: i32, ways: mut [4]bool) {
+    for node in first..block {
+        let kind = tree.nodes.rows[node].kind
+        ways[way_break] = ways[way_break] or kind == parser.node_break
+        ways[way_continue] = ways[way_continue] or kind == parser.node_continue
+        ways[way_return] = ways[way_return] or kind == parser.node_return or kind == parser.node_try
+    }
+}
+
 // Statements.
 //
 fn write_block(
@@ -379,10 +390,14 @@ fn write_deferred(
     texts.write_label("  way = ", way_end, mut out, mut used)
     output.write_text(";\n", mut out, mut used)
     write_goto("d", last, mut out, mut used)
+    var ways: [4]bool = zeroed()
     var before = parser.nothing
     var node = tree.nodes.rows[block].child
     for node != parser.nothing {
         if tree.nodes.rows[node].kind == parser.node_defer {
+            if before == parser.nothing {
+                find_ways(tree, node, block, mut ways)
+            }
             write_place("d", node, mut out, mut used)
             write_expression(source, tokens, tree, facts, tree.nodes.rows[node].child, around, mut out, mut used)
             if before == parser.nothing {
@@ -396,12 +411,14 @@ fn write_deferred(
     }
     write_place("x", block, mut out, mut used)
     // The value stays the same for the calls of the next block outside.
-    let first: i32 = select(around.round == parser.nothing, way_return, way_break)
     output.write_text("  switch (way) {\n", mut out, mut used)
-    for way in first..way_return + 1 {
-        texts.write_label("  case ", way, mut out, mut used)
-        output.write_text(":", mut out, mut used)
-        write_next(around, way, mut out, mut used)
+    for way in way_break..way_return + 1 {
+        // Without a loop around, the loop of a `break` is in the block.
+        if ways[way] and (way == way_return or around.round != parser.nothing) {
+            texts.write_label("  case ", way, mut out, mut used)
+            output.write_text(":", mut out, mut used)
+            write_next(around, way, mut out, mut used)
+        }
     }
     output.write_text("  }\n", mut out, mut used)
 }

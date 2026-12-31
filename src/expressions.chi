@@ -296,7 +296,8 @@ pub fn gives_value(
 fn is_constant_call(meaning: state.Meaning, id: i32) -> bool {
     if id < symbols.name_clock_end {
         // A call of `None` is an error of its own.
-        return id <= symbols.name_bool or id >= symbols.name_copy and id <= symbols.name_err
+        let makes_case = id >= symbols.name_some and id <= symbols.name_err
+        return id <= symbols.name_bool or id >= symbols.name_copy and id <= symbols.name_filled or makes_case
     }
     return meaning == state.means_distinct
 }
