@@ -336,7 +336,7 @@ END
 
 { find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
-tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 5 test/compile_edge.sh --part > "$EDGE_TEMP/results"
+tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 4 test/compile_edge.sh --part > "$EDGE_TEMP/results"
 grep '^DIFFERS' "$EDGE_TEMP/results" | sort
 grep -v '^DIFFERS' "$EDGE_TEMP/results" | sort | uniq -c
 files=$(wc -l < "$EDGE_TEMP/files")

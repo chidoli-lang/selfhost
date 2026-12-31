@@ -297,7 +297,7 @@ done
 
 { cat test/compile.txt; find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/all"
 test/share.sh "$share" < "$STACK_TEMP/all" > "$STACK_TEMP/files" || exit 2
-tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 5 test/compile_stack.sh --part > "$STACK_TEMP/results"
+tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 4 test/compile_stack.sh --part > "$STACK_TEMP/results"
 grep '^DIFFERS' "$STACK_TEMP/results" | sort
 files=$(wc -l < "$STACK_TEMP/files")
 done=$(grep -c '^program' "$STACK_TEMP/results")

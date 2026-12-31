@@ -1,0 +1,101 @@
+// Two pools with many inserts and removals, and handles that are kept for a long time. The slots are used
+// again in the order of 10.10, and rows move when one before the last is removed.
+struct Body {
+    life: i64
+    kind: u8
+    at: [2]f32
+}
+
+struct World {
+    bodies: Pool[Body]
+    count: i64
+    marks: Pool[Handle[Body]]
+}
+
+fn next(seed: mut u64) -> i64 {
+    seed = wrapping_add(wrapping_mul(seed, 6364136223846793005), 1442695040888963407)
+    return i64(seed >> 33)
+}
+
+fn mix(sum: mut u64, x: i64) {
+    sum = wrapping_add(wrapping_mul(sum, 31), u64(x))
+}
+
+fn look(world: ref World, h: Handle[Body], sum: mut u64) {
+    match get(world.bodies, h) {
+        Some(body) {
+            mix(mut sum, body.life)
+            mix(mut sum, i64(body.at[1]))
+        }
+        None {
+            mix(mut sum, 7)
+        }
+    }
+}
+
+fn rows(bodies: ref []Body, marks: ref []Handle[Body], sum: mut u64) {
+    for i in 0..bodies.len {
+        mix(mut sum, bodies[i].life + i64(bodies[i].kind))
+    }
+    for i in 0..marks.len {
+        mix(mut sum, select(marks[i] == marks[0], 1, 2))
+    }
+}
+
+fn main() {
+    var seed: u64 = 42
+    var sum: u64 = 0
+    var stale = 0
+    for round in 0..40 {
+        arena a(1000 + round * 100) {
+            let cap = 1 + round % 17
+            var world = World{bodies: alloc_pool(mut a, cap), count: 0, marks: alloc_pool(mut a, 4)}
+            var kept: List[Handle[Body]] = alloc_list(mut a, 20)
+            append(mut kept, zeroed())
+            for step in 0..500 {
+                let what = next(mut seed) % 10
+                let pick = kept[next(mut seed) % kept.len]
+                if what < 5 and world.bodies.rows.len < cap {
+                    let h = insert(mut world.bodies, Body{life: step, kind: u8(step % 200), at: [0.5, f32(step % 90)]})
+                    assert(handle_at(world.bodies, world.bodies.rows.len - 1) == h)
+                    if kept.len == 20 {
+                        kept[next(mut seed) % 20] = h
+                    } else {
+                        append(mut kept, h)
+                    }
+                    world.count += 1
+                } else if what < 8 {
+                    match remove(mut world.bodies, pick) {
+                        Some(body) {
+                            mix(mut sum, body.life)
+                        }
+                        None {
+                            stale += 1
+                        }
+                    }
+                } else if what < 9 {
+                    match set(mut world.bodies, pick, Body{life: -step, kind: 1, at: filled(2.0)}) {
+                        Some(body) {
+                            mix(mut sum, body.life)
+                        }
+                        None {
+                            stale += 1
+                        }
+                    }
+                } else if world.bodies.rows.len > 0 {
+                    let h = handle_at(world.bodies, next(mut seed) % world.bodies.rows.len)
+                    if world.marks.rows.len == 4 {
+                        let first = handle_at(world.marks, step % 4)
+                        let old = remove(mut world.marks, first)
+                    }
+                    let mark = insert(mut world.marks, h)
+                }
+                look(world, pick, mut sum)
+                rows(world.bodies.rows, world.marks.rows, mut sum)
+            }
+            print(world.count)
+            print(sum)
+        }
+    }
+    print(stale)
+}

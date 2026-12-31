@@ -134,7 +134,7 @@ if [ -n "$share" ]; then
     test/share.sh "$share" < "$temp/files" > "$temp/share" || exit 2
     mv "$temp/share" "$temp/files"
 fi
-tr '\n' '\0' < "$temp/files" | xargs -0 -n 20 -P 5 test/compile.sh --part > "$temp/first"
+tr '\n' '\0' < "$temp/files" | xargs -0 -n 20 -P 4 test/compile.sh --part > "$temp/first"
 
 # What the lists say about a test that is unsupported.
 awk '
