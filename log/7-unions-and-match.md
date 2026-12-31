@@ -219,8 +219,8 @@ expression with an error has no type (13.3), but not which part of a value count
 Another checkout of the state after the merge was checked by others: all official tests, also with sanitizers, `test/compile_edge.sh`,
 `test/compile_stack.sh` and the tests of parser and formatter had 0 differences, and 822 programs did the same with GCC 15.2.
 No wrong program was accepted and no right one rejected. An independent generator of wrong programs found 6 differences in 9,676
-programs, and a review found three more things. The repairs were made from 20:13 to @END@. The work was interrupted from 21:07 to 23:26, because the machine was
-needed for a measurement. These 139 minutes are not working time: @WORK@ minutes are left. Other checks ran on the machine at the same
+programs, and a review found three more things. The repairs were made from 20:13 to 23:54. The work was interrupted from 21:07 to 23:26, because the machine was
+needed for a measurement. These 139 minutes are not working time: 82 minutes are left. Other checks ran on the machine at the same
 time, so nothing in this section is a measurement of speed. The source of the compiler was checked 7 times after changes, and no check was refused.
 
 **A. Extra errors for values of a partly unknown type** (all 6). In
