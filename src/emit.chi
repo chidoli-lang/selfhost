@@ -35,6 +35,11 @@ import values
 // its head twice, its cost and its end.
 let bytes_for_node = 360
 
+// An array literal with more elements is written through a pointer that the C compiler cannot
+// follow: its time grows with the square of the number of values that it sees going into one
+// variable (30,000 took a minute, and take three seconds so).
+let long_literal: i32 = 1000
+
 // Enough for the C of a source and a path of these lengths. A name of a function is written in
 // its two heads and at its calls, and a byte of a string or the path as four characters at
 // most.
@@ -539,11 +544,26 @@ fn write_aggregate(
     used: mut i64,
 ) {
     let is_array = tree.nodes.rows[node].kind == parser.node_array
+    let kind = facts.nodes.rows[node].kind
+    let is_long = is_array and facts.types.rows[i32(kind)].length > long_literal
+    if is_long {
+        output.write_text("  {\n  ", mut out, mut used)
+        texts.write_type(facts, kind, mut out, mut used)
+        output.write_text(" *volatile hidden = &", mut out, mut used)
+        values.write_result(tokens, tree, facts, node, mut out, mut used)
+        output.write_text(";\n  ", mut out, mut used)
+        texts.write_type(facts, kind, mut out, mut used)
+        output.write_text(" *whole = hidden;\n", mut out, mut used)
+    }
     var part = tree.nodes.rows[node].child
     var row = 0
     for part != parser.nothing {
         output.write_text("  ", mut out, mut used)
-        values.write_result(tokens, tree, facts, node, mut out, mut used)
+        if is_long {
+            output.write_text("(*whole)", mut out, mut used)
+        } else {
+            values.write_result(tokens, tree, facts, node, mut out, mut used)
+        }
         if is_array {
             texts.write_element(row, mut out, mut used)
         } else {
@@ -554,6 +574,9 @@ fn write_aggregate(
         write_set(source, tokens, tree, facts, value, mut out, mut used)
         row += 1
         part = tree.nodes.rows[part].next
+    }
+    if is_long {
+        output.write_text("  }\n", mut out, mut used)
     }
 }
 

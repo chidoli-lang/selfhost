@@ -289,7 +289,12 @@ pub fn check(
 ) {
     declarations.declare(tree, mut names, mut facts)
     order.find(tree, names, mut facts, mut around)
-    declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, false)
+    declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, true)
+    if facts.too_large != parser.nothing {
+        // What only a constant with an error needs has no value, and so no error from it.
+        order.find_needed(tree, names, mut facts, around)
+        declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, true)
+    }
     let any = find_doubtful(mut names, facts)
     if not any {
         check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)

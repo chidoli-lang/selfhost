@@ -190,7 +190,7 @@ fn fill(
             let part = fill_numbers(source, tokens, tree, facts, node, mut out, mut used)
             if part != parser.nothing {
                 write_address(tree, facts, node, part, parser.nothing, mut out, mut used)
-                node = program.inside(tree, part)
+                node = value_of(tree, part)
                 continue
             }
         }
@@ -213,11 +213,19 @@ fn fill(
         entering = next != parser.nothing
         if entering {
             write_address(tree, facts, whole, next, node, mut out, mut used)
-            node = program.inside(tree, next)
+            node = value_of(tree, next)
         } else {
             node = whole
         }
     }
+}
+
+// The value of a part, which has a `name:` before it in a struct.
+fn value_of(tree: ref parser.Tree, part: i32) -> i32 {
+    if tree.nodes.rows[part].kind == parser.node_init {
+        return program.inside(tree, tree.nodes.rows[part].child)
+    }
+    return program.inside(tree, part)
 }
 
 // The first of these parts that is an array or a struct, without its `name:`.
@@ -242,13 +250,19 @@ fn fill_numbers(
 ) -> i32 {
     let here = tree.nodes.rows[node]
     let fact = facts.nodes.rows[node]
-    if here.kind == parser.node_call {
-        if fact.id == symbols.name_copy {
-            texts.write_label("  *d", node, mut out, mut used)
-            texts.write_label(" = g", facts.nodes.rows[program.inside(tree, here.child)].symbol, mut out, mut used)
-            output.write_text(";\n", mut out, mut used)
-            return parser.nothing
+    let copied = here.kind == parser.node_call and fact.id == symbols.name_copy
+    if copied or here.kind == parser.node_name {
+        // The whole value of another constant.
+        var name = node
+        if copied {
+            name = program.inside(tree, here.child)
         }
+        texts.write_label("  *d", node, mut out, mut used)
+        texts.write_label(" = g", facts.nodes.rows[name].symbol, mut out, mut used)
+        output.write_text(";\n", mut out, mut used)
+        return parser.nothing
+    }
+    if here.kind == parser.node_call {
         if fact.id == symbols.name_zeroed or facts.types.rows[i32(fact.kind)].length == 0 {
             return parser.nothing
         }
@@ -311,11 +325,7 @@ fn write_address(
     used: mut i64,
 ) {
     texts.write_label("  y", i32(facts.nodes.rows[part].kind), mut out, mut used)
-    var value = part
-    if tree.nodes.rows[part].kind == parser.node_init {
-        value = tree.nodes.rows[part].child
-    }
-    texts.write_label(" *d", program.inside(tree, value), mut out, mut used)
+    texts.write_label(" *d", value_of(tree, part), mut out, mut used)
     if tree.nodes.rows[part].kind == parser.node_init {
         texts.write_label(" = &d", whole, mut out, mut used)
         texts.write_label("->f", facts.nodes.rows[part].symbol, mut out, mut used)

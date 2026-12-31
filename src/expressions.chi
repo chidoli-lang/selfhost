@@ -660,7 +660,10 @@ fn leave(
         facts.nodes.rows[node].kind = part.kind
         facts.nodes.rows[node].bad = part.bad
         facts.nodes.rows[node].place = part.place
-        let changed = here.kind == parser.node_mut and facts.nodes.rows[node].role == program.role_mut
+        let role = facts.nodes.rows[node].role
+        // A call that is wrong itself, or whose function has an error, checks no argument (13.3).
+        let right = here.kind == parser.node_mut and not facts.nodes.rows[here.parent].bad
+        let changed = right and role == program.role_mut
         if changed and not places.can_change(tokens, tree, facts, here.child, false) {
             state.report(mut s, 5003, state.anchor(tokens, tree, here.child))
         }

@@ -207,9 +207,13 @@ fn next_needed(
 }
 
 // Marks the constants whose value the length of an array outside of a body needs, also
-// through others.
-fn find_needed(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, order: ref Order) {
+// through others. One with an error has no value, so it needs no others: this is done again when
+// the errors are known.
+pub fn find_needed(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, order: ref Order) {
     let count = facts.declarations.rows.len
+    for i in 0..count {
+        facts.declarations.rows[i].needed = false
+    }
     for i in 0..count {
         let declaration = facts.declarations.rows[i]
         var end = declaration.node
@@ -228,7 +232,7 @@ fn find_needed(tree: ref parser.Tree, names: ref symbols.Names, facts: mut progr
     for i > 0 {
         i -= 1
         let declaration = facts.declarations.rows[order.sorted.rows[i]]
-        if declaration.needed {
+        if declaration.needed and declaration.fault.code == 0 {
             need(tree, names, mut facts, declaration.first, declaration.node)
         }
     }

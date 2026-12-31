@@ -1,0 +1,88 @@
+// Global constants of every kind, in any order, and what is built from them (6.9, 6.10).
+struct Pair {
+    a: i8
+    b: [size]u16
+    ok: bool
+}
+
+struct Big {
+    rows: [200]Pair
+    low: f64
+}
+
+type Id = distinct u32
+
+let last = Id(4294967295)
+
+let sum = size * 3 + offset
+
+let offset = -7
+
+let size: i64 = 2 + 2
+
+let row: [size]u16 = [1, 2, 3, 65535]
+
+let pair: Pair = Pair{a: -128, b: copy(row), ok: size > 3 and not (sum == 0)}
+
+let pairs: [2]Pair = [copy(pair), zeroed()]
+
+let big: Big = Big{rows: filled(copy(pair)), low: -0.0}
+
+let bigs: [2][2]Big = filled([copy(big), zeroed()])
+
+let third: f32 = 1.0 / 3.0
+
+let huge = 1.0e308 * 10.0
+
+let tiny = 4.9e-324
+
+let mask: u64 = ~0
+
+let shifted: i8 = -1 << 7
+
+let grid: [3][2]f64 = filled([0.1, third_wide])
+
+let third_wide = 1.0 / 3.0
+
+let letter = 'z' - 'a' + '\n'
+
+fn total(b: ref Big) -> i64 {
+    var n = 0
+    for i in 0..b.rows.len {
+        n += i64(b.rows[i].a)
+        for k in 0..b.rows[i].b.len {
+            n += i64(b.rows[i].b[k])
+        }
+    }
+    return n
+}
+
+fn main() {
+    print(u32(last))
+    print(sum)
+    print(pair.a)
+    print(pair.b[3])
+    print(pair.ok)
+    print(pairs[0].b[2])
+    print(pairs[1].ok)
+    print(total(big))
+    for i in 0..bigs.len {
+        for k in 0..bigs[i].len {
+            print(total(bigs[i][k]))
+            print(bigs[i][k].low)
+            print(1.0 / bigs[i][k].low)
+        }
+    }
+    print(third)
+    print(huge)
+    print(tiny)
+    print(mask)
+    print(shifted)
+    print(grid[2][0])
+    print(grid[1][1])
+    print(letter)
+    var own = copy(pairs)
+    own[0].b[0] = 9
+    print(own[0].b[0])
+    print(pairs[0].b[0])
+}

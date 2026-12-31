@@ -1,0 +1,27 @@
+// Strings: every escape, bytes of UTF-8, lengths.
+fn bytes(s: ref str) -> i64 {
+    var sum = 0
+    for i in 0..s.len {
+        print(s[i])
+        sum += i64(s[i])
+    }
+    return sum
+}
+
+fn main() {
+    let greeting = "hello"
+    print("")
+    print("\n\t\\\"\u{d}\u{0}'?")
+    print("??=??/")
+    print("%d%s%%")
+    print(bytes("\n\t\\\"\u{d}\u{0}\u{1F600}"))
+    print(bytes("é日😀"))
+    print(greeting.len)
+    print(greeting)
+    print(bytes(greeting))
+    let first = greeting[0] == 'h'
+    print(first)
+    print(greeting[4])
+    let at = greeting.len
+    print(greeting[at])
+}

@@ -1,0 +1,183 @@
+// Values of structs and arrays: who keeps its own copy, and in what order things are done.
+struct Pair {
+    a: i32
+    b: [3]i32
+}
+
+struct Outer {
+    left: Pair
+    rows: [2][2]Pair
+    right: Pair
+}
+
+struct Small {
+    a: u8
+    b: f64
+    c: bool
+}
+
+struct Nothing {
+    none: [0]i64
+}
+
+type Meters = distinct f32
+
+fn say(n: i32) -> i32 {
+    print(n)
+    return n
+}
+
+fn at(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn pair(n: i32) -> Pair {
+    return Pair{a: n, b: [n + 1, n + 2, n + 3]}
+}
+
+fn show(p: ref Pair) {
+    print(p.a)
+    for i in 0..p.b.len {
+        print(p.b[i])
+    }
+}
+
+fn change(p: mut Pair) {
+    p.a = 100
+    p.b[1] = 200
+    p.b[2] -= 7
+}
+
+fn through(p: mut Pair) {
+    change(mut p)
+    p.b[0] += p.a
+}
+
+fn swap(a: mut Pair, b: mut Pair) {
+    let old = copy(a)
+    a = copy(b)
+    b = copy(old)
+}
+
+fn swap_numbers(a: mut i32, b: mut i32) {
+    let old = a
+    a = b
+    b = old
+}
+
+fn by_value(p: Pair) -> Pair {
+    let q = copy(p)
+    return Pair{a: q.a + 1, b: copy(p.b)}
+}
+
+fn filled_with(p: ref Pair) -> [4]Pair {
+    return filled(copy(p))
+}
+
+fn own_copies() {
+    var p = pair(1)
+    var q = copy(p)
+    q.b[0] = 50
+    show(p)
+    show(q)
+    through(mut p)
+    show(p)
+    swap(mut p, mut q)
+    show(p)
+    show(q)
+    let r = by_value(copy(p))
+    show(r)
+    var many = filled_with(r)
+    many[2].b[1] = 9
+    show(many[1])
+    show(many[2])
+}
+
+fn parts() {
+    var o: Outer = zeroed()
+    o.rows[1][0] = pair(10)
+    o.rows[0][1] = copy(o.rows[1][0])
+    o.left = copy(o.rows[0][1])
+    o.right = Pair{a: o.left.b[2], b: filled(o.left.a)}
+    swap(mut o.left, mut o.right)
+    swap_numbers(mut o.left.a, mut o.right.b[1])
+    swap_numbers(mut o.rows[1][0].a, mut o.left.b[0])
+    show(o.left)
+    show(o.right)
+    for i in 0..o.rows.len {
+        for k in 0..o.rows[i].len {
+            show(o.rows[i][k])
+        }
+    }
+}
+
+// A value that is made from the variable that it replaces.
+fn from_itself() {
+    var p = pair(1)
+    p = Pair{a: p.b[0], b: [p.b[2], p.b[1], p.a]}
+    show(p)
+    var row: [3]i32 = [1, 2, 3]
+    row = [row[2], row[0], row[1]]
+    print(row[0])
+    print(row[1])
+    print(row[2])
+    p = by_value(copy(p))
+    show(p)
+    p.b = [p.a, p.a, p.b[0]]
+    show(p)
+}
+
+fn orders() {
+    let p = Pair{a: say(1), b: [say(2), say(3), say(4)]}
+    show(p)
+    var rows: [2][2]i32 = [[say(5), say(6)], filled(say(7))]
+    rows[at(1)][at(0)] = say(8)
+    rows[at(0)][at(1)] += say(9)
+    print(rows[1][0])
+    print(rows[0][1])
+    let n = pair(say(10)).b[at(2)]
+    print(n)
+}
+
+fn small() {
+    var s: [3]Small = filled(Small{a: 255, b: 0.1, c: true})
+    s[1].a = 1
+    s[1].b *= 3.0
+    s[2].c = not s[1].c
+    for i in 0..s.len {
+        print(s[i].a)
+        print(s[i].b)
+        print(s[i].c)
+    }
+}
+
+fn empty() {
+    let none: [0]i64 = []
+    let nothing = Nothing{none: filled(3)}
+    let several: [3]Nothing = filled(copy(nothing))
+    let no_rows: [0][4]i64 = zeroed()
+    print(none.len + nothing.none.len + several[2].none.len + no_rows.len)
+    print(several.len)
+    for i in 0..none.len {
+        print(none[i])
+    }
+}
+
+fn own_types() {
+    let m = Meters(1.5)
+    var way: [2]Meters = [m, Meters(2.0)]
+    way[1] = Meters(f32(way[0]) + f32(way[1]))
+    print(f32(way[1]))
+    print(way[0] == m)
+}
+
+fn main() {
+    own_copies()
+    parts()
+    from_itself()
+    orders()
+    small()
+    empty()
+    own_types()
+}

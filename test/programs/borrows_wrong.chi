@@ -1,0 +1,102 @@
+// Exclusive access (8.7), one error in each function. The functions named right_ have none.
+struct Pair {
+    a: i32
+    b: i32
+}
+
+struct Deep {
+    rows: [4]Pair
+    other: [4]Pair
+    n: i64
+}
+
+fn two(x: mut i32, y: mut i32) {}
+
+fn one(x: mut i32, y: ref i32) {}
+
+fn value(x: mut i32, y: i32) -> i32 {
+    return y
+}
+
+fn whole(x: mut Deep, y: i32) {}
+
+fn place(x: mut i64) -> i64 {
+    return 0
+}
+
+fn right_paths(d: mut Deep, e: mut Deep) {
+    two(mut d.rows[0].a, mut d.rows[0].b)
+    two(mut d.rows[0].a, mut d.other[0].a)
+    one(mut d.rows[0].a, d.rows[1].b)
+    one(mut d.rows[0].a, e.rows[0].a)
+    whole(mut d, e.rows[d_length()].a)
+    d.rows[0].a = value(mut d.rows[0].b, d.other[0].a)
+    e.rows[d.n].a = value(mut d.rows[0].b, 1)
+    print(value(mut d.rows[0].a, d.rows[0].b) + d.rows[0].b)
+}
+
+fn right_reads(d: ref Deep) {
+    let n = d.rows[d.n].a + d.rows[d.n].a
+}
+
+fn d_length() -> i64 {
+    return 1
+}
+
+fn same_place(d: mut Deep) {
+    two(mut d.rows[0].a, mut d.rows[0].a)
+}
+
+fn other_index(d: mut Deep) {
+    two(mut d.rows[0].a, mut d.rows[1].a)
+}
+
+fn read_too(d: mut Deep) {
+    one(mut d.rows[0].a, d.rows[1].a)
+}
+
+fn part_of_whole(d: mut Deep) {
+    whole(mut d, d.rows[0].a)
+}
+
+fn length_is_no_read(d: mut Deep) {
+    whole(mut d, i32(d.rows.len))
+}
+
+fn as_index(d: mut Deep) {
+    d.n = i64(d.rows[place(mut d.n)].a)
+}
+
+fn in_target(d: mut Deep) {
+    d.rows[d.n].a = i32(place(mut d.n))
+}
+
+fn is_target(d: mut Deep) {
+    d.rows[0].a = value(mut d.rows[0].a, 1)
+}
+
+fn is_target_again(d: mut Deep) {
+    d.n += place(mut d.n)
+}
+
+fn beside(d: mut Deep) {
+    print(place(mut d.n) + d.n)
+}
+
+fn beside_before(d: mut Deep) {
+    print(d.n + place(mut d.n))
+}
+
+fn two_calls(d: mut Deep) {
+    print(place(mut d.n) + place(mut d.n))
+}
+
+fn in_condition(d: mut Deep) {
+    if d.n == 0 and place(mut d.n) == 0 {}
+}
+
+fn in_range(d: mut Deep) {
+    for i in d.n..place(mut d.n) {}
+}
+
+fn main() {}
