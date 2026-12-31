@@ -1,0 +1,16 @@
+// Arguments are worked out from left to right, also when one of them changes something.
+fn f(a: i64, b: ref i64, c: i64) -> i64 {
+    return a * 100 + b * 10 + c
+}
+fn g(x: mut i64) -> i64 {
+    x += 1
+    return x
+}
+fn main() {
+    var n = 1
+    var m = 5
+    print(f(n, n + 1, g(mut m)))
+    print(f(m, m, m))
+    let k = n + g(mut m) * 2
+    print(k)
+}

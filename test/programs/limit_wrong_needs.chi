@@ -1,0 +1,18 @@
+// The constant with a type error needs `unused`, but has no value itself.
+let a: [16777216]u8 = zeroed()
+
+let b: [16777216]u8 = zeroed()
+
+let c: [16777216]u8 = zeroed()
+
+let d: [16777216]u8 = zeroed()
+
+let e: u8 = 1
+
+let length: bool = 2 + unused
+
+let unused = 1 / 0
+
+let wrong: [length]i32 = zeroed()
+
+fn main() {}

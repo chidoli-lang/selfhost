@@ -38,11 +38,24 @@ pub fn byte_value(source: ref []u8, token: lexer.Token) -> u8 {
     if b != '\\' {
         return b
     }
-    let escaped = source[token.start + 2]
-    if escaped == 'n' {
+    return escaped(source[token.start + 2])
+}
+
+// The byte that `\` and this one stand for.
+pub fn escaped(b: u8) -> u8 {
+    if b == 'n' {
         return '\n'
     }
-    return select(escaped == 't', '\t', escaped)
+    return select(b == 't', '\t', b)
+}
+
+// The number that these digits are in base 16.
+pub fn base_16_value(source: ref []u8, start: i64, end: i64) -> u32 {
+    var value: u32 = 0
+    for i in start..end {
+        value = value * 16 + u32(digit_value(source[i]))
+    }
+    return value
 }
 
 // A float literal as 0.d1d2d3... times a power of ten, where d1 is not 0. The digits stay in
@@ -151,25 +164,223 @@ pub fn is_infinite_f64(source: ref []u8, token: lexer.Token) -> bool {
     return order >= 0
 }
 
-// Whether a float literal is 0 after rounding: up to half of the smallest number of the type,
-// because 0 is even. Here 2^-150.
-pub fn is_zero_f32(source: ref []u8, token: lexer.Token) -> bool {
-    let order = compare(
-        source,
-        token,
-        "700649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015625",
-        -45,
-    )
-    return order <= 0
+// A number below 10 to this power is 0 in both float types (6.3).
+let smallest_scale = -400
+
+// The digits of a number while it is turned into binary: 0.d1d2d3... times a power of ten.
+// More than `max_digits` are never needed: a number halfway between two others has at most
+// 767. For the digits after them it is enough whether one of them is not 0.
+let max_digits = 800
+
+struct Digits {
+    digits: [800]u8
+    count: i64
+    scale: i64
+    more: bool
 }
 
-// 2^-1075.
-pub fn is_zero_f64(source: ref []u8, token: lexer.Token) -> bool {
-    let order = compare(
-        source,
-        token,
-        "24703282292062327208828439643411068618252990130716238221279284125033775363510437593264991818081799618989828234772285886546332835517796989819938739800539093906315035659515570226392290858392449105184435931802849936536152500319370457678249219365623669863658480757001585769269903706311928279558551332927834338409351978015531246597263579574622766465272827220056374006485499977096599470454020828166226237857393450736339007967761930577506740176324673600968951340535537458516661134223766678604162159680461914467291840300530057530849048765391711386591646239524912623653881879636239373280423891018672348497668235089863388587925628302755995657524455507255189313690836254779186948667994968324049705821028513185451396213837722826145437693412532098591327667236328125",
-        -323,
-    )
-    return order <= 0
+// The largest shift at once: 10 times the rest must fit.
+let max_shift = 59
+
+// The value of a float literal that is not infinite, rounded once: to the nearest number
+// of its type, with ties to the even one (6.3).
+pub fn float_value(source: ref []u8, token: lexer.Token, small: bool) -> f64 {
+    let number = decimal(source, token)
+    if number.zero {
+        return 0.0
+    }
+    match short_value(source, number, small) {
+        Some(value) {
+            return value
+        }
+        None {}
+    }
+    let bits: i64 = select(small, 24, 53)
+    let lowest: i64 = select(small, -149, -1074)
+    if number.scale < smallest_scale {
+        return 0.0
+    }
+    var d = Digits{digits: zeroed(), count: 0, scale: number.scale, more: false}
+    for i in number.first..number.end {
+        let b = source[i]
+        if b >= '0' and b <= '9' {
+            if d.count < max_digits {
+                d.digits[d.count] = b - '0'
+                d.count += 1
+            } else if b != '0' {
+                d.more = true
+            }
+        }
+    }
+    trim(mut d)
+    // The value is 0.ddd times 2 to `power`, times the power of ten. It is brought to at least
+    // 1/2 and below 1.
+    var power = 0
+    for d.scale > 0 {
+        let n = select(d.scale > 17, max_shift, shift_for(d.scale))
+        shift_right(mut d, n)
+        power += n
+    }
+    for d.scale < 0 or d.digits[0] < 5 {
+        let n = select(d.scale < -17, max_shift, select(d.scale == 0, 1, shift_for(-d.scale)))
+        shift_left(mut d, n)
+        power -= n
+    }
+    // Now the digits before the binary point are made: fewer for a number near 0.
+    let kept = select(power - bits < lowest, power - lowest, bits)
+    if kept < 0 {
+        return 0.0
+    }
+    return scaled(rounded(mut d, kept), power - kept)
+}
+
+// The value of a number whose digits and whose power of ten the type has exactly. Then one
+// operation gives the value, and it is rounded once.
+fn short_value(source: ref []u8, number: Decimal, small: bool) -> Option[f64] {
+    let most_digits: i64 = select(small, 7, 15)
+    let most_power: i64 = select(small, 10, 22)
+    var whole = 0.0
+    var count = 0
+    for i in number.first..number.end {
+        let b = source[i]
+        if b >= '0' and b <= '9' {
+            count += 1
+            if count > most_digits {
+                return None
+            }
+            whole = whole * 10.0 + f64(b - '0')
+        }
+    }
+    let power = number.scale - count
+    if power > most_power or power < -most_power {
+        return None
+    }
+    var factor = 1.0
+    for i in 0..select(power < 0, -power, power) {
+        factor *= 10.0
+    }
+    if small {
+        return Some(f64(select(power < 0, f32(whole) / f32(factor), f32(whole) * f32(factor))))
+    }
+    return Some(select(power < 0, whole / factor, whole * factor))
+}
+
+// So many powers of 2 are surely below this many powers of 10.
+fn shift_for(scale: i64) -> i64 {
+    return scale * 3
+}
+
+fn trim(d: mut Digits) {
+    for d.count > 0 and d.digits[d.count - 1] == 0 {
+        d.count -= 1
+    }
+}
+
+// Divides by 2 to the power `n`.
+fn shift_right(d: mut Digits, n: i64) {
+    let low: u64 = (1 << u64(n)) - 1
+    var read = 0
+    var written = 0
+    var rest: u64 = 0
+    // The digits before the first one that is not 0.
+    for rest >> u64(n) == 0 {
+        rest = rest * 10
+        if read < d.count {
+            rest += u64(d.digits[read])
+        }
+        read += 1
+    }
+    d.scale -= read - 1
+    for read < d.count or rest != 0 {
+        let digit = u8(rest >> u64(n))
+        rest = (rest & low) * 10
+        if read < d.count {
+            rest += u64(d.digits[read])
+        }
+        read += 1
+        if written < max_digits {
+            d.digits[written] = digit
+            written += 1
+        } else if digit != 0 {
+            d.more = true
+        }
+    }
+    d.count = written
+    trim(mut d)
+}
+
+// Multiplies by 2 to the power `n`.
+fn shift_left(d: mut Digits, n: i64) {
+    // First how many digits come before, with the carry of all digits.
+    var carry: u64 = 0
+    var i = d.count
+    for i > 0 {
+        i -= 1
+        carry = (carry + (u64(d.digits[i]) << u64(n))) / 10
+    }
+    var extra = 0
+    for carry > 0 {
+        extra += 1
+        carry /= 10
+    }
+    carry = 0
+    var from = d.count
+    var to = d.count + extra
+    for to > 0 {
+        to -= 1
+        if from > 0 {
+            from -= 1
+            carry += u64(d.digits[from]) << u64(n)
+        }
+        let digit = u8(carry % 10)
+        carry /= 10
+        if to < max_digits {
+            d.digits[to] = digit
+        } else if digit != 0 {
+            d.more = true
+        }
+    }
+    d.count = select(d.count + extra > max_digits, max_digits, d.count + extra)
+    d.scale += extra
+    trim(mut d)
+}
+
+// 0.ddd times 2 to the power `bits`, rounded to a whole number.
+fn rounded(d: mut Digits, bits: i64) -> u64 {
+    if bits > 0 {
+        shift_left(mut d, bits)
+    }
+    var whole: u64 = 0
+    for i in 0..d.scale {
+        whole *= 10
+        if i < d.count {
+            whole += u64(d.digits[i])
+        }
+    }
+    if d.scale < 0 or d.scale >= d.count {
+        return whole
+    }
+    let next = d.digits[d.scale]
+    let half = next == 5 and d.scale + 1 == d.count and not d.more
+    if next > 5 or next == 5 and not half or half and whole & 1 == 1 {
+        whole += 1
+    }
+    return whole
+}
+
+// `whole` times 2 to `power`. The result is a number of the type, so nothing is rounded.
+fn scaled(whole: u64, power: i64) -> f64 {
+    var value = f64(whole)
+    var rest = power
+    for rest > 0 {
+        let n = select(rest > 30, 30, rest)
+        value *= f64(1 << u64(n))
+        rest -= n
+    }
+    for rest < 0 {
+        let n = select(rest < -30, 30, -rest)
+        value /= f64(1 << u64(n))
+        rest += n
+    }
+    return value
 }

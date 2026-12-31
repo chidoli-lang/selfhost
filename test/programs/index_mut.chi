@@ -1,0 +1,27 @@
+// A place for `mut` is checked before the arguments after it.
+struct Pair {
+    a: i32
+    b: [3]i32
+}
+
+fn at(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn say(n: i32) -> i32 {
+    print(n)
+    return n
+}
+
+fn change(a: mut i32, n: i32) {
+    a = n
+}
+
+fn main() {
+    var p: [2]Pair = zeroed()
+    let one = at(1)
+    change(mut p[at(1)].b[at(1)], say(4))
+    print(p[1].b[1])
+    change(mut p[at(1)].b[at(4)], say(4))
+}

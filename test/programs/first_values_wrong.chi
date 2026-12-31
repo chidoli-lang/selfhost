@@ -1,0 +1,100 @@
+// First values of arrays and structs (8.2), one error in each function. The functions named right_
+// have none.
+struct Pair {
+    a: i32
+    b: [2]i32
+}
+
+fn look(p: ref Pair) {}
+
+fn change(p: mut Pair) {}
+
+fn right_whole(yes: bool) -> i32 {
+    var p: Pair
+    if yes {
+        p = Pair{a: 1, b: [1, 2]}
+    } else {
+        p = zeroed()
+    }
+    p.a = 1
+    p.b[1] = 2
+    change(mut p)
+    return p.b[0]
+}
+
+fn right_length() -> i64 {
+    var p: Pair
+    return p.b.len
+}
+
+fn part_first() {
+    var p: Pair
+    p.a = 1
+}
+
+fn element_first() {
+    var p: [2]i32
+    p[0] = 1
+}
+
+fn part_changed() {
+    var p: Pair
+    p.a += 1
+}
+
+fn part_on_one_path(yes: bool) {
+    var p: Pair
+    if yes {
+        p = zeroed()
+    }
+    p.b[0] = 1
+}
+
+fn read_part() {
+    var p: Pair
+    print(p.a)
+}
+
+fn read_element(yes: bool) {
+    var p: [2]i32
+    if yes {
+        p = zeroed()
+    }
+    print(p[0])
+}
+
+fn borrowed() {
+    var p: Pair
+    look(p)
+}
+
+fn changed() {
+    var p: Pair
+    change(mut p)
+}
+
+fn copied() {
+    var p: Pair
+    let q = copy(p)
+}
+
+fn as_index() {
+    var n: i64
+    var p: [2]i32 = zeroed()
+    p[n] = 1
+}
+
+fn twice() {
+    let p: Pair
+    p = zeroed()
+    p = zeroed()
+}
+
+fn in_loop() {
+    let p: Pair
+    for i in 0..2 {
+        p = zeroed()
+    }
+}
+
+fn main() {}

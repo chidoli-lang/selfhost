@@ -1,0 +1,45 @@
+// An array of structs that is read and changed in place, and small structs by value.
+struct Vector {
+    x: f64
+    y: f64
+    z: f64
+}
+
+struct Body {
+    place: Vector
+    speed: Vector
+    mass: f64
+}
+
+fn minus(a: Vector, b: Vector) -> Vector {
+    return Vector{x: a.x - b.x, y: a.y - b.y, z: a.z - b.z}
+}
+
+fn step(bodies: mut [16]Body) {
+    for i in 0..bodies.len {
+        for j in 0..bodies.len {
+            let d = minus(bodies[j].place, bodies[i].place)
+            let f = bodies[j].mass / (d.x * d.x + d.y * d.y + d.z * d.z + 0.01) * 0.0001
+            bodies[i].speed.x += d.x * f
+            bodies[i].speed.y += d.y * f
+            bodies[i].speed.z += d.z * f
+        }
+    }
+    for i in 0..bodies.len {
+        bodies[i].place.x += bodies[i].speed.x
+        bodies[i].place.y += bodies[i].speed.y
+        bodies[i].place.z += bodies[i].speed.z
+    }
+}
+
+fn main() {
+    var bodies: [16]Body = zeroed()
+    for i in 0..bodies.len {
+        let at = f64(i)
+        bodies[i] = Body{place: Vector{x: at, y: at * at, z: 1.0}, speed: zeroed(), mass: at + 1.0}
+    }
+    for round in 0..300000 {
+        step(mut bodies)
+    }
+    print(bodies[3].place.x)
+}

@@ -1,0 +1,123 @@
+// The rules for `mut`, `ref` and places that change, one error in each function. The functions
+// named right_ are one small step apart and have none.
+struct Pair {
+    a: i32
+    b: [2]i32
+    len: i64
+}
+
+let fixed: [2]i32 = [1, 2]
+
+fn take(x: mut i32) {}
+
+fn take_long(x: mut i64) {}
+
+fn take_byte(x: mut u8) {}
+
+fn look(x: ref i32) {}
+
+fn value(x: i32) {}
+
+fn right_marks(p: mut Pair) {
+    take(mut p.a)
+    look(p.a)
+    value(p.a)
+    take_long(mut p.len)
+    p.len += 1
+}
+
+fn missing_mark(p: mut Pair) {
+    take(p.a)
+}
+
+fn mark_for_ref(p: mut Pair) {
+    look(mut p.a)
+}
+
+fn mark_for_value(p: mut Pair) {
+    value(mut p.a)
+}
+
+fn mark_for_built_in(p: mut Pair) {
+    print(mut p.a)
+}
+
+fn mark_for_conversion(p: mut Pair) {
+    print(i64(mut p.a))
+}
+
+fn wrong_type(p: mut Pair) {
+    take(mut p.len)
+}
+
+fn changes_ref(p: ref Pair) {
+    p.b[0] = 1
+}
+
+fn passes_ref(p: ref Pair) {
+    take(mut p.b[0])
+}
+
+fn changes_value(p: Pair) {
+    p.a = 1
+}
+
+fn passes_let(n: i64) {
+    let p: [2]i32 = [1, 2]
+    take(mut p[n])
+}
+
+fn changes_let() {
+    let p: [2]i32 = [1, 2]
+    p[0] = 1
+}
+
+fn right_later() {
+    let p: [2]i32
+    p = [1, 2]
+}
+
+fn part_of_later() {
+    let p: [2]i32
+    p[0] = 1
+}
+
+fn passes_later() {
+    let p: i32
+    take(mut p)
+}
+
+fn changes_constant() {
+    fixed[0] = 1
+}
+
+fn passes_constant() {
+    take(mut fixed[0])
+}
+
+fn changes_round() {
+    for i in 0..2 {
+        i = 1
+    }
+}
+
+fn changes_string(s: ref str) {
+    s[0] = 'a'
+}
+
+fn passes_string() {
+    var s = "abc"
+    take_byte(mut s[0])
+}
+
+fn changes_whole_string() {
+    var s = "abc"
+    s = "b"
+}
+
+fn changes_length() {
+    var p: [2]i32 = [1, 2]
+    p.len = 1
+}
+
+fn main() {}

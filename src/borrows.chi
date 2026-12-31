@@ -1,0 +1,121 @@
+// Exclusive borrows (8.7): what is passed as `mut` may appear nowhere else in its statement.
+//
+// The paths of all places of a statement are put into a tree of steps, so that a statement with
+// 100,000 of them takes no longer than the sum of their lengths. A field is one step, and all
+// indices are the same step.
+
+import pairs
+import parser
+import program
+
+pub struct Row {
+    // How many places end here, and how many end here or go on from here.
+    ends: i32
+    through: i32
+}
+
+pub struct Paths {
+    rows: Pool[Row]
+    // From a row and a step to the next row.
+    found: Pool[pairs.Pair]
+}
+
+// A name or a step gives at most one row, a statement with a `mut` one more.
+pub fn capacity(length: i64) -> i64 {
+    return parser.node_capacity(length)
+}
+
+pub fn pool_bytes(length: i64) -> i64 {
+    return capacity(length) * (8 + 12) + pairs.pool_bytes(capacity(length)) + 16
+}
+
+// Gives the first `mut` of a statement whose place is used elsewhere in it, as a node, or
+// `nothing`. `first` to before `end` are the nodes of its expressions.
+pub fn find_wrong(
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    first: i32,
+    end: i32,
+    length: i64,
+    paths: mut Paths,
+) -> i32 {
+    if paths.found.rows.len == 0 {
+        pairs.begin(mut paths.found, capacity(length))
+    }
+    let top = add_row(mut paths)
+    for node in first..end {
+        if tree.nodes.rows[node].kind == parser.node_name {
+            add_path(tree, facts, top, node, mut paths)
+        }
+    }
+    for node in first..end {
+        let borrowed = facts.nodes.rows[node].role == program.role_mut
+        if borrowed and tree.nodes.rows[node].kind == parser.node_name {
+            let wrong = check_path(tree, facts, top, node, paths)
+            if wrong != parser.nothing {
+                return wrong
+            }
+        }
+    }
+    return parser.nothing
+}
+
+fn add_row(paths: mut Paths) -> i32 {
+    let row = i32(paths.rows.rows.len)
+    let h = insert(mut paths.rows, Row{ends: 0, through: 0})
+    return row
+}
+
+// The number of a step, or of the name where a path begins.
+fn step_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
+    if tree.nodes.rows[node].kind == parser.node_index {
+        return parser.nothing
+    }
+    return facts.nodes.rows[node].symbol
+}
+
+// The next node of a path, or `nothing`. A length is no part of it.
+fn next_of_path(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
+    let next = program.next_step(tree, node)
+    if next != parser.nothing and program.is_length(tree, facts, next) {
+        return parser.nothing
+    }
+    return next
+}
+
+fn add_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32, paths: mut Paths) {
+    var row = top
+    var node = name
+    for node != parser.nothing {
+        let step = step_of(tree, facts, node)
+        var next = pairs.find(paths.found, row, step)
+        if next == parser.nothing {
+            next = add_row(mut paths)
+            pairs.add(mut paths.found, row, step, next)
+        }
+        row = next
+        paths.rows.rows[row].through += 1
+        node = next_of_path(tree, facts, node)
+    }
+    paths.rows.rows[row].ends += 1
+}
+
+// Gives the `mut` at the end of this path if another path overlaps it.
+fn check_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32, paths: ref Paths) -> i32 {
+    var row = top
+    var node = name
+    var above = false
+    for {
+        row = pairs.find(paths.found, row, step_of(tree, facts, node))
+        let next = next_of_path(tree, facts, node)
+        if next == parser.nothing {
+            break
+        }
+        above = above or paths.rows.rows[row].ends > 0
+        node = next
+    }
+    if above or paths.rows.rows[row].through > 1 {
+        return tree.nodes.rows[node].parent
+    }
+    return parser.nothing
+}

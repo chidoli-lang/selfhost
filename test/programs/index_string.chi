@@ -1,0 +1,27 @@
+// An index in a string.
+struct Pair {
+    a: i32
+    b: [3]i32
+}
+
+fn at(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn say(n: i32) -> i32 {
+    print(n)
+    return n
+}
+
+fn change(a: mut i32, n: i32) {
+    a = n
+}
+
+fn main() {
+    var p: [2]Pair = zeroed()
+    let one = at(1)
+    let s = "abc"
+    print(s[at(2)])
+    print(s[at(3)])
+}

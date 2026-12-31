@@ -1,0 +1,39 @@
+// More of modes_wrong.chi: an output has 20 errors at most.
+fn value(x: i32) {}
+
+fn take(x: mut i32) {}
+
+fn take_long(x: mut i64) {}
+
+fn passes_length() {
+    var p: [2]i32 = [1, 2]
+    take_long(mut p.len)
+}
+
+fn after_length() {
+    let p: [2]i32 = [1, 2]
+    p.len.more[unknown] = unknown_too
+}
+
+fn length_without_mark() {
+    var p: [2]i32 = [1, 2]
+    take_long(p.len)
+}
+
+fn function_as_place() {
+    take = 1
+}
+
+fn part_of_function() {
+    take[0] = 1
+}
+
+fn passes_function() {
+    take(mut value)
+}
+
+fn no_name() {
+    nowhere[0] = 1
+}
+
+fn main() {}

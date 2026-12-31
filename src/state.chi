@@ -1,0 +1,137 @@
+// What the checks of one declaration share: its first error, and what a name means here
+// (4, 17.2).
+
+import lexer
+import parser
+import program
+import symbols
+import types
+
+pub struct State {
+    // A row of `declarations`.
+    declaration: i32
+    // Of the function.
+    result: types.Type
+    // Whether the names of 17.2 count as doubtful.
+    doubt: bool
+    // Whether the expression has to be a constant one (6.9).
+    constant: bool
+    // Whether it is the length of an array type.
+    length: bool
+    // The number of errors found.
+    errors: i32
+    fault: program.Fault
+}
+
+pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
+    return State{
+        declaration: declaration,
+        result: types.type_none,
+        doubt: doubt,
+        constant: false,
+        length: false,
+        errors: 0,
+        fault: facts.declarations.rows[declaration].fault,
+    }
+}
+
+// An error after the first one may only follow from it, so it is left out. Any error of a
+// declaration may be the one that is reported (13.3).
+pub fn report(s: mut State, code: i32, token: i32) {
+    s.errors += 1
+    if s.fault.code == 0 {
+        s.fault = program.Fault{code: code, token: token}
+    }
+}
+
+pub type Meaning = distinct u8
+
+pub let means_nothing: Meaning = 0
+
+// Any name with an error of its own (17.2).
+pub let means_doubtful: Meaning = 1
+
+pub let means_local: Meaning = 2
+
+// A primitive type or `str`.
+pub let means_built_in_type: Meaning = 3
+
+pub let means_built_in: Meaning = 4
+
+pub let means_constant: Meaning = 5
+
+pub let means_function: Meaning = 6
+
+pub let means_struct: Meaning = 7
+
+pub let means_distinct: Meaning = 8
+
+pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, id: i32, s: ref State) -> Meaning {
+    let name = names.list.rows[id]
+    if name.local != parser.nothing {
+        return means_local
+    }
+    if s.doubt and name.doubtful and name.declaration != s.declaration {
+        return means_doubtful
+    }
+    if id < symbols.name_clock_end {
+        let is_type = id <= symbols.name_bool or id == symbols.name_str
+        return select(is_type, means_built_in_type, means_built_in)
+    }
+    if name.declaration == parser.nothing {
+        return means_nothing
+    }
+    let sort = program.sort_of(tree, facts, name.declaration)
+    if sort == parser.node_const {
+        return means_constant
+    }
+    if sort == parser.node_struct {
+        return means_struct
+    }
+    return select(sort == parser.node_distinct, means_distinct, means_function)
+}
+
+// The error of a name that means something else than it should, or nothing.
+pub fn report_role(meaning: Meaning, token: i32, s: mut State) {
+    if meaning != means_doubtful {
+        report(mut s, select(meaning == means_nothing, 3001, 3005), token)
+    }
+}
+
+// Makes a local visible, if its name is right (4.4).
+pub fn bind(
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: ref program.Facts,
+    node: i32,
+    s: mut State,
+) {
+    let id = facts.nodes.rows[node].id
+    let token = tree.nodes.rows[node].name
+    let name = names.list.rows[id]
+    if id < symbols.name_clock_end or name.local != parser.nothing or name.declaration != parser.nothing {
+        report(mut s, 3002, token)
+        return
+    }
+    if not name.snake {
+        report(mut s, 3003, token)
+    }
+    names.list.rows[id].local = node
+}
+
+// Hides a local, if it is visible.
+pub fn unbind(names: mut symbols.Names, facts: ref program.Facts, node: i32) {
+    let id = facts.nodes.rows[node].id
+    if names.list.rows[id].local == node {
+        names.list.rows[id].local = parser.nothing
+    }
+}
+
+// The first token of an expression that is no `(` (13.3).
+pub fn anchor(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> i32 {
+    var token = tree.nodes.rows[node].first
+    for tokens.rows[token].kind == lexer.kind_open_paren {
+        token += 1
+    }
+    return token
+}

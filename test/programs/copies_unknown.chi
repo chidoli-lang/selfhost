@@ -1,0 +1,29 @@
+// `copy` of what has no type, of what only has an unknown field, and of a literal.
+let bad
+
+struct Hole {
+    a: Empty
+}
+
+struct Outer {
+    a: Hole
+}
+
+struct Empty {}
+
+let hole: Hole = zeroed()
+
+let of_copy = copy(copy(bad))
+
+let of_literal = copy(Outer{a: copy(hole)})
+
+let of_name: bool = copy(hole)
+
+let around: bool = Outer{a: copy(hole)}
+
+fn of_call(a: Empty) -> i32 {
+    var b = copy(of_call(Empty{}))
+    return 1
+}
+
+fn main() {}

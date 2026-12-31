@@ -1,0 +1,19 @@
+// One long array of small values.
+fn main() {
+    var found = 0
+    for round in 0..40 {
+        var crossed: [8000000]bool = zeroed()
+        found = 0
+        for i in 2..crossed.len {
+            if not crossed[i] {
+                found += 1
+                var j = i * i
+                for j < crossed.len {
+                    crossed[j] = true
+                    j += i
+                }
+            }
+        }
+    }
+    print(found)
+}

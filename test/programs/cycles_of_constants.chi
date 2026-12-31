@@ -1,0 +1,40 @@
+// Constants in a cycle: a type that is written can be used, one that is not written cannot (6.10).
+let written: i32 = other + 1
+
+let other: i32 = written
+
+let from_written: bool = written
+
+let open = also_open
+
+let also_open = open
+
+let from_open: bool = open
+
+let start: Second = zeroed()
+
+struct First {
+    x: [middle][start]bool
+}
+
+let middle: Second = middle
+
+struct Second {
+    y: First
+}
+
+let missing: Third = zeroed()
+
+struct Third {
+    x: [missing]bool
+}
+
+fn use_written() {
+    let a: bool = other
+}
+
+fn use_open() {
+    let a: bool = also_open
+}
+
+fn main() {}

@@ -1,0 +1,264 @@
+// The order in which constants and structs are checked and evaluated: each after those it
+// needs (5.4, 6.10). It follows from the names as they are written.
+//
+// This is the search for strongly connected components by Tarjan, without calls: a chain can
+// be as long as the file.
+
+import parser
+import program
+import symbols
+
+// One for each declaration.
+pub struct Mark {
+    // When it was reached first, from 1 on, or 0.
+    number: i32
+    // The lowest number that can be reached from it among those still open.
+    low: i32
+    // The node that is looked at next.
+    next: i32
+    // Of a struct, the field that this node is in, or `nothing`.
+    field: i32
+    // The declaration that needed this one first.
+    from: i32
+    // The one that was opened before it, or `nothing`.
+    under: i32
+    open: bool
+    // It needs itself directly.
+    loops: bool
+}
+
+pub struct Order {
+    marks: Pool[Mark]
+    // The constants and structs, as rows of `declarations`.
+    sorted: Pool[i32]
+}
+
+pub fn pool_bytes(length: i64) -> i64 {
+    return program.declaration_capacity(length) * (28 + 12 + 4 + 12) + 32
+}
+
+// Fills `order`, finds the cycles, and which constants an array length outside of a body
+// needs.
+pub fn find(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, order: mut Order) {
+    for i in 0..facts.declarations.rows.len {
+        let mark = Mark{
+            number: 0,
+            low: 0,
+            next: 0,
+            field: parser.nothing,
+            from: parser.nothing,
+            under: parser.nothing,
+            open: false,
+            loops: false,
+        }
+        let h = insert(mut order.marks, mark)
+    }
+    walk_all(tree, names, mut facts, mut order, false)
+    for i in 0..facts.declarations.rows.len {
+        order.marks.rows[i].number = 0
+        order.marks.rows[i].loops = false
+    }
+    // Structs that contain each other are a cycle also where a constant makes a larger one.
+    walk_all(tree, names, mut facts, mut order, true)
+    find_needed(tree, names, mut facts, order)
+}
+
+fn walk_all(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    order: mut Order,
+    structs_only: bool,
+) {
+    var count: i32 = 0
+    let declarations = facts.declarations.rows.len
+    for i in 0..declarations {
+        let sort = program.sort_of(tree, facts, i32(i))
+        let taken = sort == parser.node_struct or sort == parser.node_const and not structs_only
+        if taken and order.marks.rows[i].number == 0 {
+            walk(tree, names, mut facts, mut order, i32(i), structs_only, mut count)
+        }
+    }
+}
+
+fn walk(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: mut program.Facts,
+    order: mut Order,
+    start: i32,
+    structs_only: bool,
+    count: mut i32,
+) {
+    var top = parser.nothing
+    var at = start
+    open(tree, facts, mut order, at, parser.nothing, mut top, mut count)
+    for {
+        let needed = next_needed(tree, names, facts, mut order, at, structs_only)
+        if needed != parser.nothing {
+            if needed == at {
+                order.marks.rows[at].loops = true
+            }
+            let mark = order.marks.rows[needed]
+            if mark.number == 0 {
+                open(tree, facts, mut order, needed, at, mut top, mut count)
+                at = needed
+            } else if mark.open {
+                lower(mut order, at, mark.number)
+            }
+            continue
+        }
+        let mark = order.marks.rows[at]
+        if mark.low == mark.number {
+            close(tree, mut facts, mut order, at, structs_only, mut top)
+        }
+        if mark.from == parser.nothing {
+            return
+        }
+        lower(mut order, mark.from, mark.low)
+        at = mark.from
+    }
+}
+
+fn open(tree: ref parser.Tree, facts: ref program.Facts, order: mut Order, row: i32, from: i32, top: mut i32, count: mut i32) {
+    count += 1
+    let is_struct = program.sort_of(tree, facts, row) == parser.node_struct
+    order.marks.rows[row] = Mark{
+        number: count,
+        low: count,
+        next: facts.declarations.rows[row].first,
+        field: select(is_struct, tree.nodes.rows[facts.declarations.rows[row].node].child, parser.nothing),
+        from: from,
+        under: top,
+        open: true,
+        loops: false,
+    }
+    top = row
+}
+
+fn lower(order: mut Order, row: i32, number: i32) {
+    if number < order.marks.rows[row].low {
+        order.marks.rows[row].low = number
+    }
+}
+
+// Takes the declarations down to `root` from the open ones: they all need each other.
+fn close(
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    order: mut Order,
+    root: i32,
+    structs_only: bool,
+    top: mut i32,
+) {
+    let cycle = top != root or order.marks.rows[root].loops
+    let sort = select(structs_only, parser.node_struct, parser.node_const)
+    var first = parser.nothing
+    var row = top
+    for {
+        if program.sort_of(tree, facts, row) == sort and (first == parser.nothing or row < first) {
+            first = row
+        }
+        if row == root {
+            break
+        }
+        row = order.marks.rows[row].under
+    }
+    for {
+        row = top
+        top = order.marks.rows[row].under
+        order.marks.rows[row].open = false
+        if cycle and program.sort_of(tree, facts, row) == sort {
+            facts.declarations.rows[row].cycle = first
+        }
+        if not structs_only {
+            let h = insert(mut order.sorted, row)
+        }
+        if row == root {
+            return
+        }
+    }
+}
+
+// The next constant or struct that this one names, or `nothing`.
+fn next_needed(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: ref program.Facts,
+    order: mut Order,
+    row: i32,
+    structs_only: bool,
+) -> i32 {
+    let is_const = program.sort_of(tree, facts, row) == parser.node_const
+    let end = facts.declarations.rows[row].node
+    for order.marks.rows[row].next < end {
+        let node = order.marks.rows[row].next
+        let field = order.marks.rows[row].field
+        if field != parser.nothing {
+            if node > field {
+                order.marks.rows[row].field = tree.nodes.rows[field].next
+                continue
+            }
+            if facts.nodes.rows[field].symbol == parser.nothing {
+                // It repeats a name, so it is no field and the struct does not need it.
+                order.marks.rows[row].next = field + 1
+                continue
+            }
+        }
+        order.marks.rows[row].next += 1
+        let kind = tree.nodes.rows[node].kind
+        var sort = parser.node_start
+        if kind == parser.node_name and not structs_only {
+            sort = parser.node_const
+        } else if kind == parser.node_type or kind == parser.node_struct_lit and is_const {
+            sort = parser.node_struct
+        }
+        if sort != parser.node_start {
+            let needed = names.list.rows[facts.nodes.rows[node].id].declaration
+            if needed != parser.nothing and program.sort_of(tree, facts, needed) == sort {
+                return needed
+            }
+        }
+    }
+    return parser.nothing
+}
+
+// Marks the constants whose value the length of an array needs, also through others. One with an
+// error in its type has no value, so it needs no others: this is done again when the errors are
+// known.
+pub fn find_needed(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, order: ref Order) {
+    let count = facts.declarations.rows.len
+    for i in 0..count {
+        facts.declarations.rows[i].needed = false
+    }
+    for i in 0..count {
+        let declaration = facts.declarations.rows[i]
+        for node in declaration.first..declaration.node {
+            if tree.nodes.rows[node].kind == parser.node_array_type {
+                let length = tree.nodes.rows[node].child
+                need(tree, names, mut facts, program.first_part(tree, length), length + 1)
+            }
+        }
+    }
+    // Each one comes after those it needs.
+    var i = order.sorted.rows.len
+    for i > 0 {
+        i -= 1
+        let declaration = facts.declarations.rows[order.sorted.rows[i]]
+        let code = declaration.fault.code
+        if declaration.needed and (code == 0 or code == 7001) {
+            need(tree, names, mut facts, declaration.first, declaration.node)
+        }
+    }
+}
+
+fn need(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.Facts, first: i32, end: i32) {
+    for node in first..end {
+        if tree.nodes.rows[node].kind == parser.node_name {
+            let row = names.list.rows[facts.nodes.rows[node].id].declaration
+            if row != parser.nothing {
+                facts.declarations.rows[row].needed = true
+            }
+        }
+    }
+}

@@ -1,0 +1,61 @@
+// Constant expressions (6.9, 6.10), one error in each.
+struct Pair {
+    a: i32
+    b: i32
+}
+
+type Id = distinct i64
+
+fn give() -> i32 {
+    return 1
+}
+
+let row: [2]i32 = [1, 2]
+
+let element = row[0]
+
+let length = row.len
+
+let called = give()
+
+let text = "abc"
+
+let changed = 200 + 100
+
+let over: u8 = byte + byte
+
+let byte: u8 = 200
+
+let smallest: i8 = -128
+
+let quotient = smallest / -1
+
+let remainder = smallest % -1
+
+let negated = -smallest
+
+let shifted = byte << (4 + 4)
+
+let converted = i8(byte)
+
+let not_a_number = i64(0.0 / nothing)
+
+let nothing = 0.0
+
+let first = second
+
+let second = first + 1
+
+let itself: i64 = itself + 1
+
+let not_run = true or 1 / 0 == 1
+
+let run = false or 1 / 0 == 1
+
+let id = Id(3) + 1
+
+let wrong_id: i64 = Id(3)
+
+let part = Pair{a: 1, b: 2}.a
+
+fn main() {}

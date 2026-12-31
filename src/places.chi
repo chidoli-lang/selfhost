@@ -1,0 +1,46 @@
+// Places (9.2): a name, then `.field` and `[index]`.
+
+import lexer
+import parser
+import program
+import symbols
+import types
+
+// Whether an assignment or a function may change this place (7.3, 6.20, 8.3).
+// `initializes` is whether it would give a `let` its value. A name with an error is no
+// error of the place.
+pub fn can_change(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    place: i32,
+    initializes: bool,
+) -> bool {
+    if facts.nodes.rows[place].kind == types.type_str {
+        return false
+    }
+    var node = place
+    for program.is_step(tree.nodes.rows[node].kind) {
+        let fact = facts.nodes.rows[node]
+        if fact.id == symbols.name_len and fact.symbol == parser.nothing and tree.nodes.rows[node].kind == parser.node_member {
+            // A length, which has another error, or perhaps one: the type before it is unknown.
+            return true
+        }
+        node = tree.nodes.rows[node].child
+        if facts.nodes.rows[node].kind == types.type_str {
+            return false
+        }
+    }
+    let declaration = facts.nodes.rows[node].symbol
+    if declaration == parser.nothing {
+        return true
+    }
+    let kind = tree.nodes.rows[declaration].kind
+    if kind == parser.node_let {
+        return initializes and node == place and program.initializer(tree, declaration) == parser.nothing
+    }
+    if kind == parser.node_param {
+        return program.mode_of(tokens, tree, declaration) == lexer.kind_mut
+    }
+    return kind == parser.node_var
+}

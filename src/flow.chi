@@ -1,4 +1,5 @@
-// Initialization and flow: the errors of phase 6 (8.1, 8.4 to 8.6, 7.7).
+// Initialization and flow: the errors of phase 6 (8.1, 8.2, 8.4 to 8.6, 7.7). Those of 8.7 and
+// 11.5 are of this phase too, so they are asked for here.
 //
 // Conditions are not evaluated, so the paths follow from the statements alone. A
 // variable declared without a value is followed: the others always have one. For each
@@ -6,7 +7,8 @@
 // this point, and those that have one on at least one way. A block, a branch and a loop
 // need a copy of them only while they are open, and at most 256 blocks are.
 
-import check
+import borrows
+import costs
 import lexer
 import parser
 import program
@@ -16,7 +18,8 @@ import types
 let sets_for_each = 2
 
 struct Flow {
-    function: i32
+    // Of the source.
+    length: i64
     // How many variables are followed.
     count: i32
     // How many loops are around this point.
@@ -26,7 +29,7 @@ struct Flow {
     // Of the innermost loop: its place in the sets, and whether a `break` is reached.
     loop_depth: i64
     left: bool
-    fault: check.Fault
+    fault: program.Fault
 }
 
 // Bits of the sets, 64 in a row, one set after the other: first the two of this point,
@@ -72,24 +75,32 @@ pub fn check_flow(
     tree: ref parser.Tree,
     facts: mut program.Facts,
     sets: mut Sets,
-    faults: mut Pool[check.Fault],
+    paths: mut borrows.Paths,
+    length: i64,
+    faults: mut Pool[program.Fault],
 ) {
-    let count = facts.functions.rows.len
+    let count = facts.declarations.rows.len
     for i in 0..count {
-        let function = facts.functions.rows[i]
+        let function = facts.declarations.rows[i]
+        if tree.nodes.rows[function.node].kind != parser.node_fn {
+            continue
+        }
         var s = Flow{
-            function: i32(i),
+            length: length,
             count: 0,
             loops: 0,
             reached: true,
             loop_depth: 0,
             left: false,
-            fault: check.Fault{code: 0, token: 0},
+            fault: program.no_fault,
+        }
+        if function.cost > costs.budget {
+            report(mut s.fault, 4019, tree.nodes.rows[function.node].name)
         }
         number_variables(tree, mut facts, function, mut s)
         let body = last_child(tree, function.node)
-        follow_block(tokens, tree, facts, body, 0, mut sets, mut s)
-        if s.reached and s.fault.code == 0 and function.result != types.type_none {
+        follow_block(tokens, tree, facts, body, 0, mut sets, mut paths, mut s)
+        if s.reached and s.fault.code == 0 and function.kind != types.type_none {
             report(mut s.fault, 5005, tree.nodes.rows[body].last)
         }
         if s.fault.code != 0 {
@@ -98,7 +109,7 @@ pub fn check_flow(
     }
 }
 
-fn number_variables(tree: ref parser.Tree, facts: mut program.Facts, function: program.Function, s: mut Flow) {
+fn number_variables(tree: ref parser.Tree, facts: mut program.Facts, function: program.Declaration, s: mut Flow) {
     for i in function.first..function.node {
         let kind = tree.nodes.rows[i].kind
         if kind == parser.node_let or kind == parser.node_var {
@@ -122,9 +133,9 @@ fn last_child(tree: ref parser.Tree, node: i32) -> i32 {
 
 // Of two errors, the one that is first in the file is kept, and at the same place the one with
 // the lower code (13.3).
-fn report(fault: mut check.Fault, code: i32, token: i32) {
+fn report(fault: mut program.Fault, code: i32, token: i32) {
     if fault.code == 0 or token < fault.token or token == fault.token and code < fault.code {
-        fault = check.Fault{code: code, token: token}
+        fault = program.Fault{code: code, token: token}
     }
 }
 
@@ -178,6 +189,7 @@ fn follow_block(
     block: i32,
     depth: i64,
     sets: mut Sets,
+    paths: mut borrows.Paths,
     s: mut Flow,
 ) {
     var node = tree.nodes.rows[block].child
@@ -188,22 +200,22 @@ fn follow_block(
             return
         }
         if here.kind == parser.node_let or here.kind == parser.node_var {
-            follow_let(tree, facts, node, mut sets, mut s)
+            follow_let(tree, facts, node, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_assign {
-            follow_assign(tokens, tree, facts, node, mut sets, mut s)
+            follow_assign(tokens, tree, facts, node, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_if {
-            follow_if(tokens, tree, facts, node, depth, mut sets, mut s)
+            follow_if(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_for {
-            follow_for(tokens, tree, facts, node, depth, mut sets, mut s)
+            follow_for(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_return {
             if here.child != parser.nothing {
-                read(tree, facts, here.child, sets, mut s)
+                read(tree, facts, program.first_part(tree, here.child), here.child, sets, mut paths, mut s)
             }
             s.reached = false
         } else if here.kind == parser.node_break or here.kind == parser.node_continue {
             follow_jump(here, mut sets, mut s)
         } else {
-            read(tree, facts, node, sets, mut s)
+            read(tree, facts, program.first_part(tree, node), node, sets, mut paths, mut s)
         }
         node = here.next
     }
@@ -222,16 +234,58 @@ fn follow_jump(here: parser.Node, sets: mut Sets, s: mut Flow) {
     s.reached = false
 }
 
-// Every variable that an expression reads must have a value. Nothing in an expression
-// gives one, so the order and `and` and `or` do not matter.
-fn read(tree: ref parser.Tree, facts: ref program.Facts, expression: i32, sets: ref Sets, s: mut Flow) {
-    for i in program.first_part(tree, expression)..expression + 1 {
-        if tree.nodes.rows[i].kind == parser.node_name {
-            let variable = facts.nodes.rows[facts.nodes.rows[i].symbol].symbol
-            if is_followed(tree, facts, facts.nodes.rows[i].symbol) and not has(sets, 0, variable) {
+// The expressions of one statement: all from the one that begins with the node `first` to
+// `last`. Every variable that they read must have a value. Nothing in an expression gives one,
+// so the order and `and` and `or` do not matter. What is passed with `ref` or `mut` is read too.
+fn read(
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    first: i32,
+    last: i32,
+    sets: ref Sets,
+    paths: mut borrows.Paths,
+    s: mut Flow,
+) {
+    var has_mut = false
+    for i in first..last + 1 {
+        let kind = tree.nodes.rows[i].kind
+        has_mut = has_mut or kind == parser.node_mut
+        if kind == parser.node_name and facts.nodes.rows[i].role != program.role_target {
+            if not has_value(tree, facts, i, sets) and not is_of_length(tree, facts, i) {
                 report(mut s.fault, 5001, tree.nodes.rows[i].name)
             }
         }
+    }
+    if has_mut {
+        let wrong = borrows.find_wrong(tree, facts, first, last + 1, s.length, mut paths)
+        if wrong != parser.nothing {
+            report(mut s.fault, 5009, tree.nodes.rows[wrong].first)
+        }
+    }
+}
+
+// Whether a name surely has a value here.
+fn has_value(tree: ref parser.Tree, facts: ref program.Facts, name: i32, sets: ref Sets) -> bool {
+    let declaration = facts.nodes.rows[name].symbol
+    if not is_followed(tree, facts, declaration) {
+        return true
+    }
+    return has(sets, 0, facts.nodes.rows[declaration].symbol)
+}
+
+// Whether only the length of the place that begins with this name is asked for. The type gives it,
+// so nothing is read.
+fn is_of_length(tree: ref parser.Tree, facts: ref program.Facts, name: i32) -> bool {
+    var node = name
+    for {
+        let next = program.next_step(tree, node)
+        if next == parser.nothing {
+            return false
+        }
+        if program.is_length(tree, facts, next) {
+            return true
+        }
+        node = next
     }
 }
 
@@ -241,10 +295,17 @@ fn is_followed(tree: ref parser.Tree, facts: ref program.Facts, declaration: i32
     return local and facts.nodes.rows[declaration].symbol != parser.nothing
 }
 
-fn follow_let(tree: ref parser.Tree, facts: ref program.Facts, node: i32, sets: mut Sets, s: mut Flow) {
+fn follow_let(
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    sets: mut Sets,
+    paths: mut borrows.Paths,
+    s: mut Flow,
+) {
     let value = program.initializer(tree, node)
     if value != parser.nothing {
-        read(tree, facts, value, sets, mut s)
+        read(tree, facts, program.first_part(tree, value), value, sets, mut paths, mut s)
         return
     }
     // In a loop, it starts again without a value each time.
@@ -260,12 +321,19 @@ fn follow_assign(
     facts: ref program.Facts,
     node: i32,
     sets: mut Sets,
+    paths: mut borrows.Paths,
     s: mut Flow,
 ) {
     let here = tree.nodes.rows[node]
-    read(tree, facts, tree.nodes.rows[here.child].next, sets, mut s)
-    if tokens.rows[here.name].kind != lexer.kind_assign {
-        read(tree, facts, here.child, sets, mut s)
+    let root = program.root_of(tree, here.child)
+    read(tree, facts, root, tree.nodes.rows[here.child].next, sets, mut paths, mut s)
+    let whole = root == here.child
+    if tokens.rows[here.name].kind != lexer.kind_assign or not whole {
+        if not has_value(tree, facts, root, sets) {
+            // Only as a whole it can get its first value (8.2), and `op=` reads it.
+            let code: i32 = select(tokens.rows[here.name].kind != lexer.kind_assign, 5001, 5004)
+            report(mut s.fault, code, tree.nodes.rows[here.child].first)
+        }
         return
     }
     let declaration = facts.nodes.rows[here.child].symbol
@@ -300,6 +368,7 @@ fn follow_if(
     node: i32,
     depth: i64,
     sets: mut Sets,
+    paths: mut borrows.Paths,
     s: mut Flow,
 ) {
     // Conditions give no variable a value, so all branches of a chain begin with the same
@@ -312,11 +381,11 @@ fn follow_if(
         var next = parser.nothing
         if tree.nodes.rows[part].kind == parser.node_if {
             let condition = tree.nodes.rows[part].child
-            read(tree, facts, condition, sets, mut s)
+            read(tree, facts, program.first_part(tree, condition), condition, sets, mut paths, mut s)
             body = tree.nodes.rows[condition].next
             next = tree.nodes.rows[body].next
         }
-        follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut s)
+        follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut paths, mut s)
         if s.reached {
             join(mut sets, s, place_after(depth), not joined)
             joined = true
@@ -343,6 +412,7 @@ fn follow_for(
     node: i32,
     depth: i64,
     sets: mut Sets,
+    paths: mut borrows.Paths,
     s: mut Flow,
 ) {
     let outer = s.left
@@ -353,15 +423,22 @@ fn follow_for(
     copy_sets(mut sets, s, 0, place_before(depth))
     var body = tree.nodes.rows[node].child
     var endless = true
-    for tree.nodes.rows[body].kind != parser.node_block {
-        read(tree, facts, body, sets, mut s)
+    if tree.nodes.rows[body].kind != parser.node_block {
+        // A condition, or both ends of a range.
         endless = false
-        body = tree.nodes.rows[body].next
+        var last = body
+        body = tree.nodes.rows[last].next
+        if tree.nodes.rows[node].name != parser.nothing {
+            last = body
+            body = tree.nodes.rows[last].next
+        }
+        let first = program.first_part(tree, tree.nodes.rows[node].child)
+        read(tree, facts, first, last, sets, mut paths, mut s)
     }
     // Once through the body is enough. The way back to its start has every value that the way
     // into the loop has, so it takes none away. And a `let` from outside is an error at its
     // first assignment in the body already.
-    follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut s)
+    follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut paths, mut s)
     s.loops -= 1
     if endless {
         s.reached = s.left

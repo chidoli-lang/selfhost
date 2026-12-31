@@ -1,4 +1,7 @@
-// Types as numbers. Two types are the same if their numbers are.
+// Types as numbers: rows of a table. Two types are the same if their numbers are.
+
+import pairs
+import parser
 
 pub type Type = distinct i32
 
@@ -10,6 +13,8 @@ pub let type_unknown: Type = 1
 
 // The primitive types, in the order of their names in symbols.chi.
 pub let type_i8: Type = 2
+
+pub let type_i32: Type = 4
 
 pub let type_i64: Type = 5
 
@@ -25,10 +30,122 @@ pub let type_f64: Type = 11
 
 pub let type_bool: Type = 12
 
+pub let type_str: Type = 13
+
+// The types of the program begin here.
+let first_own: Type = 14
+
+// What is 5.6: in bytes, and in types inside each other.
+let max_size = 16777216
+
+let max_depth: i32 = 1000
+
+// For a length, a size, or a field that is not known (13.3).
+pub let unknown: i32 = -1
+
+pub type Form = distinct u8
+
+pub let form_primitive: Form = 0
+
+pub let form_str: Form = 1
+
+pub let form_array: Form = 2
+
+pub let form_struct: Form = 3
+
+pub let form_distinct: Form = 4
+
+// Whether a type is an explicit-copy type (5.7).
+pub type Copied = distinct u8
+
+pub let copied_no: Copied = 0
+
+pub let copied_yes: Copied = 1
+
+pub let copied_unknown: Copied = 2
+
+pub struct Row {
+    form: Form
+    copied: Copied
+    // In `finished`.
+    listed: bool
+    // Of an array the type of its elements, of a distinct type its base type.
+    element: Type
+    // Of an array, or `unknown`. Of a struct the number of its fields.
+    length: i32
+    // The row of the first field of a struct. The others follow.
+    first: i32
+    // 5.5 and 5.6. With a size that is `unknown`, the other two have no meaning.
+    size: i32
+    alignment: i32
+    depth: i32
+}
+
+pub struct Field {
+    // The number of its name.
+    id: i32
+    node: i32
+    kind: Type
+}
+
+// A program has four pools for its types (program.chi):
+//
+// - `types`: a row for each type;
+// - `fields`: the fields of all structs, without those that repeat a name (5.2);
+// - `found`: from the element and the length of an array to its type, and from a struct, as
+//   a negative number, and a name to a field;
+// - `finished`: the arrays and structs of known size, each after the types in it.
+//
+// Each token gives at most one: `[n][n]i32` has two types with their length, two more where only
+// `n` in the outer or the inner one is not known, and two for a constant in a cycle.
+pub fn capacity(length: i64) -> i64 {
+    return parser.node_capacity(length) + i64(i32(first_own))
+}
+
+pub fn pool_bytes(length: i64) -> i64 {
+    let count = capacity(length)
+    return count * (32 + 12 + 12 + 12 + 4 + 12) + pairs.pool_bytes(count) + 48
+}
+
+pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
+    pairs.begin(mut found, capacity(length))
+    for i in 0..i32(first_own) {
+        let kind = Type(i)
+        let size = primitive_size(kind)
+        let made = Row{
+            form: select(kind == type_str, form_str, form_primitive),
+            copied: copied_no,
+            listed: false,
+            element: type_none,
+            length: 0,
+            first: 0,
+            size: size,
+            alignment: select(kind == type_str, 8, size),
+            depth: 0,
+        }
+        let h = insert(mut table, made)
+    }
+}
+
+fn primitive_size(kind: Type) -> i32 {
+    if kind <= type_unknown {
+        return select(kind == type_none, 0, unknown)
+    }
+    if kind == type_str {
+        return 16
+    }
+    if kind >= type_f32 {
+        return select(kind == type_bool, 1, select(kind == type_f32, 4, 8))
+    }
+    let first = select(is_signed(kind), type_i8, type_u8)
+    return 1 << u32(i32(kind - first))
+}
+
 pub fn is_known(t: Type) -> bool {
     return t > type_unknown
 }
 
+// These ask about a primitive type: a distinct type is none of them (5.15).
 pub fn is_signed(t: Type) -> bool {
     return t >= type_i8 and t <= type_i64
 }
@@ -49,24 +166,255 @@ pub fn is_numeric(t: Type) -> bool {
     return t >= type_i8 and t <= type_f64
 }
 
-// In bytes (5.5).
-pub fn size_of(t: Type) -> i64 {
-    if not is_known(t) {
-        return 0
-    }
-    if t == type_bool {
-        return 1
-    }
-    if t >= type_f32 {
-        return select(t == type_f32, 4, 8)
-    }
-    let first = select(is_signed(t), type_i8, type_u8)
-    return 1 << u32(i32(t - first))
+pub fn is_primitive(t: Type) -> bool {
+    return t >= type_i8 and t <= type_bool
+}
+
+// The base type of a distinct type; any other type itself.
+pub fn base_of(table: ref Pool[Row], t: Type) -> Type {
+    let row = table.rows[i32(t)]
+    return select(row.form == form_distinct, row.element, t)
+}
+
+pub fn is_array(table: ref Pool[Row], t: Type) -> bool {
+    return table.rows[i32(t)].form == form_array
+}
+
+pub fn is_struct(table: ref Pool[Row], t: Type) -> bool {
+    return table.rows[i32(t)].form == form_struct
+}
+
+// Whether a value of this type is one C value without parts.
+pub fn is_scalar(table: ref Pool[Row], t: Type) -> bool {
+    return is_primitive(base_of(table, t))
+}
+
+// The types of 5.9 that this compiler knows and that are no views.
+pub fn is_value(t: Type) -> bool {
+    return is_known(t) and t != type_str
+}
+
+// In bytes (5.5), or `unknown`.
+pub fn size_of(table: ref Pool[Row], t: Type) -> i64 {
+    return i64(table.rows[i32(t)].size)
 }
 
 // The largest value of an integer type.
 pub fn largest(t: Type) -> u64 {
     let all: u64 = 18446744073709551615
-    let bits = size_of(t) * 8
-    return all >> u64(64 - bits + select(is_signed(t), 1, 0))
+    let sign: i32 = select(is_signed(t), 1, 0)
+    return all >> u64(64 - width_of(t) + sign)
+}
+
+// The number of bits of an integer type.
+pub fn width_of(t: Type) -> i32 {
+    return primitive_size(t) * 8
+}
+
+// Whether two known types are surely not the same: a length that is not known may be
+// any.
+pub fn differ(table: ref Pool[Row], a: Type, b: Type) -> bool {
+    var left = a
+    var right = b
+    for left != right {
+        let one = table.rows[i32(left)]
+        let other = table.rows[i32(right)]
+        if one.form != form_array or other.form != form_array {
+            return true
+        }
+        if one.length != other.length and one.length != unknown and other.length != unknown {
+            return true
+        }
+        left = one.element
+        right = other.element
+    }
+    return false
+}
+
+// Whether a length that is not known is in it. Then it cannot be compared with another type that
+// has the same form.
+pub fn is_unsure(table: ref Pool[Row], t: Type) -> bool {
+    var at = t
+    for table.rows[i32(at)].form == form_array {
+        if table.rows[i32(at)].length == unknown {
+            return true
+        }
+        at = table.rows[i32(at)].element
+    }
+    return false
+}
+
+// Whether an array meets the limits of 5.6. They do not apply where something is unknown.
+pub fn array_fits(table: ref Pool[Row], element: Type, length: i32) -> bool {
+    let row = table.rows[i32(element)]
+    if length == unknown or row.size == unknown {
+        return true
+    }
+    return i64(row.size) * i64(length) <= max_size and row.depth < max_depth
+}
+
+// The array type of this known element type and this length.
+pub fn array_of(
+    table: mut Pool[Row],
+    found: mut Pool[pairs.Pair],
+    finished: mut Pool[Type],
+    element: Type,
+    length: i32,
+) -> Type {
+    let inner = table.rows[i32(element)]
+    var made = Row{
+        form: form_array,
+        copied: copied_yes,
+        listed: false,
+        element: element,
+        length: length,
+        first: 0,
+        size: unknown,
+        alignment: 1,
+        depth: inner.depth + 1,
+    }
+    if length != unknown and inner.size != unknown {
+        made.size = select(length == 0, 1, inner.size * length)
+        made.alignment = select(length == 0, 1, inner.alignment)
+    }
+    let row = pairs.find(found, i32(element), length)
+    if row == parser.nothing {
+        let t = i32(table.rows.len)
+        pairs.add(mut found, i32(element), length, t)
+        let h = insert(mut table, made)
+        list(mut table, mut finished, Type(t))
+        return Type(t)
+    }
+    // With the names of 17.2, a type can be unknown now that was not before.
+    made.listed = table.rows[row].listed
+    table.rows[row] = made
+    list(mut table, mut finished, Type(row))
+    return Type(row)
+}
+
+fn list(table: mut Pool[Row], finished: mut Pool[Type], t: Type) {
+    let row = table.rows[i32(t)]
+    if row.size != unknown and not row.listed {
+        table.rows[i32(t)].listed = true
+        let h = insert(mut finished, t)
+    }
+}
+
+// A new struct without fields, whose first one will be the row `first`, or a distinct type
+// without its base type.
+pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
+    let t = Type(i32(table.rows.len))
+    let made = Row{
+        form: form,
+        copied: copied_unknown,
+        listed: false,
+        element: type_unknown,
+        length: 0,
+        first: i32(first),
+        size: unknown,
+        alignment: 1,
+        depth: 0,
+    }
+    let h = insert(mut table, made)
+    return t
+}
+
+// Adds a field to the struct that was declared last. Another one with its name is kept.
+pub fn add_field(
+    table: mut Pool[Row],
+    fields: mut Pool[Field],
+    found: mut Pool[pairs.Pair],
+    t: Type,
+    id: i32,
+    node: i32,
+) {
+    if find_field(found, t, id) == parser.nothing {
+        let row = i32(fields.rows.len)
+        pairs.add(mut found, -i32(t), id, row)
+        let h = insert(mut fields, Field{id: id, node: node, kind: type_unknown})
+        table.rows[i32(t)].length += 1
+    }
+}
+
+// The row of the field of a struct, or `nothing`.
+pub fn find_field(found: ref Pool[pairs.Pair], t: Type, id: i32) -> i32 {
+    return pairs.find(found, -i32(t), id)
+}
+
+pub fn set_base(table: mut Pool[Row], t: Type, base: Type) {
+    let inner = table.rows[i32(base)]
+    table.rows[i32(t)].element = base
+    table.rows[i32(t)].copied = select(is_known(base), copied_no, copied_unknown)
+    table.rows[i32(t)].size = inner.size
+    table.rows[i32(t)].alignment = inner.alignment
+}
+
+pub fn round_up(n: i64, step: i64) -> i64 {
+    return (n + step - 1) / step * step
+}
+
+// For a struct whose fields are not known yet, or that contains itself: whether it needs `copy` is
+// not known.
+pub fn forget_copied(table: mut Pool[Row], t: Type) {
+    table.rows[i32(t)].copied = copied_unknown
+}
+
+// Finds whether a struct needs `copy`, if that was not known. Gives whether it is new.
+pub fn find_copied(table: mut Pool[Row], fields: ref Pool[Field], t: Type) -> bool {
+    let row = table.rows[i32(t)]
+    if row.copied != copied_unknown {
+        return false
+    }
+    var copied = copied_no
+    for i in row.first..row.first + row.length {
+        let kind = fields.rows[i].kind
+        copied = add_copied(copied, select(is_known(kind), table.rows[i32(kind)].copied, copied_unknown))
+    }
+    table.rows[i32(t)].copied = copied
+    return copied != copied_unknown
+}
+
+// One field that needs `copy` is enough.
+fn add_copied(whole: Copied, field: Copied) -> Copied {
+    return select(field == copied_yes or whole == copied_no, field, whole)
+}
+
+// Finds what follows from the fields of a struct. Gives false if it breaks 5.6.
+pub fn finish_struct(
+    table: mut Pool[Row],
+    finished: mut Pool[Type],
+    fields: ref Pool[Field],
+    t: Type,
+) -> bool {
+    var row = table.rows[i32(t)]
+    row.copied = copied_no
+    row.size = unknown
+    row.alignment = 1
+    row.depth = 1
+    var size = 0
+    var complete = row.length > 0
+    var fits = true
+    for i in row.first..row.first + row.length {
+        let kind = fields.rows[i].kind
+        let inner = table.rows[i32(kind)]
+        let copied = select(is_known(kind), inner.copied, copied_unknown)
+        row.copied = add_copied(row.copied, copied)
+        complete = complete and inner.size != unknown
+        if complete and fits {
+            row.alignment = select(inner.alignment > row.alignment, inner.alignment, row.alignment)
+            row.depth = select(inner.depth >= row.depth, inner.depth + 1, row.depth)
+            size = round_up(size, i64(inner.alignment)) + i64(inner.size)
+            fits = size <= max_size
+        }
+    }
+    if complete and fits {
+        size = round_up(size, i64(row.alignment))
+        fits = size <= max_size and row.depth <= max_depth
+    }
+    if complete and fits {
+        row.size = i32(size)
+    }
+    table.rows[i32(t)] = row
+    list(mut table, mut finished, t)
+    return fits or not complete
 }

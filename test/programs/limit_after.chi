@@ -1,0 +1,22 @@
+// After the limit of 64 MiB (12.6) only the lengths of arrays outside of bodies are worked out.
+let a: [16777216]u8 = zeroed()
+
+let b: [16777216]u8 = zeroed()
+
+let c: [16777216]u8 = zeroed()
+
+let d: [16777216]u8 = zeroed()
+
+let e = 1
+
+let unused = 1 / 0
+
+let length = 2 / zero
+
+let zero = 0
+
+let wrong: [length]i32 = zeroed()
+
+fn main() {
+    let more: [unused]i32 = zeroed()
+}

@@ -1,0 +1,39 @@
+// A field that repeats a name is no field, so it makes no cycle. Whether a struct in a cycle needs
+// `copy` is not known.
+struct Doubled {
+    x: Back
+    x: i32
+}
+
+struct Back {
+    x: i32
+    x: Doubled
+}
+
+struct Self {
+    a: Self
+}
+
+struct Holder {
+    a: Self
+}
+
+fn given(a: [from_copy]i32) {}
+
+let from_copy = Holder{a: copy(value)}
+
+let value: Self
+
+fn call() {
+    given()
+}
+
+fn used(a: ref Holder) {
+    let b = a.a
+}
+
+fn copied(a: ref Holder) {
+    let b: bool = copy(a.a)
+}
+
+fn main() {}

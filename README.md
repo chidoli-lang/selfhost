@@ -22,9 +22,9 @@ experiment was then [judged](log/4-judgement.md): AI agents can write a program 
 size in Chidoli, and two detours are proposed as changes of the language.
 
 The second goal has begun: a [compiler](docs/compiler.md) for the part of the language
-that `src/` itself uses, so that in the end it compiles itself. Its first step compiles
-programs with numbers, `bool`, functions and all statements for them; anything else is
-reported as `unsupported`.
+that `src/` itself uses, so that in the end it compiles itself. So far it
+compiles programs of one module with numbers, `bool`, strings, arrays, structs, constants and
+borrows; anything else is reported as `unsupported`.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for

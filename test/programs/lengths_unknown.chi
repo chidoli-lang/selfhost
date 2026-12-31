@@ -1,0 +1,48 @@
+// Two arrays of which one has an unknown length: whether they are of one type is not known.
+let bad
+
+struct Items {
+    values: [bad]i32
+}
+
+fn give() -> [bad]i32 {
+    return zeroed()
+}
+
+fn assigned(a: ref [bad]i32) {
+    var b: [2]i32 = a
+}
+
+fn equal(a: ref [bad]i32) -> bool {
+    return a == a
+}
+
+fn chosen(a: ref [bad]i32) {
+    let b: [2]i32 = select(true, a, true)
+}
+
+fn literal_and_number() {
+    let b: [bad]i32 = select(true, [], 1)
+}
+
+fn call_and_number() {
+    let b: [bad]i32 = select(true, 1, give())
+}
+
+fn in_array(a: ref [bad]i32) {
+    let b = [a, true]
+}
+
+fn in_struct(a: ref Items) {
+    let b = Items{values: a.values}
+}
+
+fn other_kind(a: ref [bad]i32) {
+    let b: i32 = a
+}
+
+let first = [Items{values: zeroed()}, true]
+
+let second: bool = first
+
+fn main() {}

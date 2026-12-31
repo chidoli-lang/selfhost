@@ -9,9 +9,9 @@
 # program, the sum of its reports, each with 16 bytes more, may be four times its cost (11.8). The
 # cost stands in the C at each call. The programs are the ones that test/compile.txt and
 # test/programs have, and programs made here: many values that are needed at the same time, of each
-# type, in functions that call themselves, that call each other in a circle, and that a small
-# recursive function calls in one place, so that a C compiler would like to put them into it.
-# These also run until their budget ends, which must be R0401 and not a crash.
+# type, and arrays, structs and strings, in functions that call themselves, that call each other in
+# a circle, and that a small recursive function calls in one place, so that a C compiler would like
+# to put them into it. These also run until their budget ends, which must be R0401 and not a crash.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 LC_ALL=C
@@ -24,8 +24,11 @@ if [ "${1:-}" = --part ]; then
     part=$(mktemp -d "$STACK_TEMP/part.XXXXXX") || exit 1
     for file; do
         if ! out/compile "$file" > "$part/a.c" 2> "$part/message"; then
-            # A test with errors.
-            echo "none $file"
+            # A test with errors. What is made here has none.
+            case $file in
+            "$STACK_TEMP"/*) echo "DIFFERS $file: $(head -n 1 "$part/a.c")" ;;
+            *) echo "none $file" ;;
+            esac
             continue
         fi
         rm -f "$part/a.su"
@@ -105,6 +108,7 @@ made() {
     awk -v type="$1" -v count="$2" -v shape="$3" 'BEGIN {
         if (type == "bool") { first = "n % 3 == 0"; zero = "false" }
         else if (type ~ /^f/) { first = type "(n % 100)"; zero = "0.0" }
+        else if (type == "i64") { first = "n % 100"; zero = "0" }
         else { first = type "(n % 100)"; zero = "0" }
         print "fn large(n: i64) -> " type " {"
         print "    let a0 = " first
@@ -157,6 +161,57 @@ for type in u8 i64; do
         print "))\n}"
     }' > "$STACK_TEMP/made/many_$type.chi"
 done
+
+# whole <element> <length> <shape>: arrays, and structs with one, in a function that calls itself.
+#   value:   as parameter, as result, copied, and made at once for a call
+#   borrow:  `ref` and `mut`, with a new array in each round
+#   parts:   an array and a struct are built from parts, and a part of a result is read
+#   strings: strings are passed on
+whole() {
+    awk -v type="$1" -v length_="$2" -v shape="$3" 'BEGIN {
+        array = "[" length_ "]" type
+        one = "1"
+        if (type ~ /^f/) one = "1.5"
+        if (type == "bool") one = "true"
+        print "struct Whole {\n    rows: " array "\n    last: " type "\n}"
+        if (shape == "value") {
+            print "fn large(n: i64, a: " array ", w: Whole) -> " array " {"
+            print "    let b = large(n + 1, copy(w.rows), Whole{rows: copy(a), last: a[n % " length_ "]})"
+            print "    var c = large(n + 2, filled(b[0]), copy(w))"
+            print "    c[0] = b[n % " length_ "]"
+            print "    return copy(c)\n}"
+            print "fn main() {\n    let a = large(0, filled(" one "), zeroed())\n}"
+        } else if (shape == "borrow") {
+            print "fn large(n: i64, a: mut " array ", w: ref Whole, last: ref " type ") -> i64 {"
+            print "    var b = copy(w.rows)"
+            print "    b[n % " length_ "] = a[0]"
+            print "    let v = Whole{rows: copy(b), last: last}"
+            print "    let x = large(n + 1, mut b, v, a[0])"
+            print "    let y = large(n + 1, mut a, w, v.rows[0])"
+            print "    a[0] = b[0]"
+            print "    return x + y\n}"
+            print "fn main() {\n    var a: " array " = filled(" one ")"
+            print "    print(large(0, mut a, zeroed(), " one "))\n}"
+        } else if (shape == "parts") {
+            print "fn large(n: i64) -> Whole {"
+            print "    let many: [3]" array " = [large(n + 1).rows, large(n + 2).rows, zeroed()]"
+            print "    let part = large(n + 3).rows[n % " length_ "]"
+            print "    return Whole{rows: copy(many[n % 3]), last: part}\n}"
+            print "fn main() {\n    let a = large(0)\n}"
+        } else {
+            print "fn large(n: i64, s: ref str, t: ref str) -> i64 {"
+            print "    let u = \"abc\""
+            print "    return large(n + 1, t, s) + large(n + 2, u, \"d\") + i64(s[n % 3]) + t.len\n}"
+            print "fn main() {\n    print(large(0, \"abc\", \"def\"))\n}"
+        }
+    }' > "$STACK_TEMP/made/$3_$1_$2.chi"
+}
+for type in bool u8 i32 f64; do
+    for length in 1 3 100 5000 200000; do
+        for shape in value borrow parts; do whole $type $length $shape; done
+    done
+done
+whole u8 1 strings
 
 { cat test/compile.txt; find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/files"
 tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 6 test/compile_stack.sh --part > "$STACK_TEMP/results"

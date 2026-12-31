@@ -1,0 +1,111 @@
+// Copies (9), one error in each function. The functions named right_ have none.
+struct Plain {
+    a: i32
+}
+
+struct Heavy {
+    rows: [2]i32
+}
+
+let fixed: [2]i32 = [1, 2]
+
+let copied: [2]i32 = fixed
+
+let plain: Plain = Plain{a: 1}
+
+let plain_again: Plain = plain
+
+let plain_copied: Plain = copy(plain)
+
+fn give() -> [2]i32 {
+    return [1, 2]
+}
+
+fn heavy(h: Heavy) {}
+
+fn right_copies(p: Plain, h: ref Heavy) -> Heavy {
+    let q = p
+    let g = copy(h)
+    let rows = copy(h.rows)
+    let row = h.rows[0]
+    let made = give()
+    heavy(copy(h))
+    heavy(Heavy{rows: copy(rows)})
+    return copy(g)
+}
+
+fn in_let(h: ref Heavy) {
+    let g = h
+}
+
+fn in_assignment(h: ref Heavy) {
+    var g: Heavy = zeroed()
+    g = h
+}
+
+fn in_itself() {
+    var g: Heavy = zeroed()
+    g = g
+}
+
+fn in_argument(h: ref Heavy) {
+    heavy(h)
+}
+
+fn in_return(h: Heavy) -> Heavy {
+    return h
+}
+
+fn in_field(rows: ref [2]i32) {
+    let h = Heavy{rows: rows}
+}
+
+fn in_element(rows: ref [2]i32) {
+    let h = [copy(rows), rows]
+}
+
+fn in_first_element(rows: ref [2]i32) {
+    let h = [rows, copy(rows)]
+}
+
+fn in_filled(rows: ref [2]i32) {
+    let h: [3][2]i32 = filled(rows)
+}
+
+fn in_select(rows: ref [2]i32) {
+    let h = select(true, copy(rows), rows)
+}
+
+fn in_parentheses(rows: ref [2]i32) {
+    let h = ((rows))
+}
+
+fn of_part(h: ref [2]Heavy) {
+    let rows = h[1].rows
+}
+
+fn of_constant() {
+    let rows = fixed
+}
+
+fn needless(p: Plain) {
+    let q = copy(p)
+}
+
+fn needless_number(p: i32) {
+    let q = copy(p)
+}
+
+fn needless_call() {
+    let q = copy(give())
+}
+
+fn needless_literal() {
+    let q: [2]i32 = copy([1, 2])
+}
+
+fn in_operator(rows: ref [2]i32) {
+    let same = rows == rows
+}
+
+fn main() {}

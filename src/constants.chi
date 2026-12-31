@@ -1,0 +1,398 @@
+// The values of constant expressions (6.9). Only numbers and `bool` get one: nothing in a
+// constant expression takes an array or a struct apart, so their value is the expression.
+
+import lexer
+import numbers
+import parser
+import program
+import state
+import symbols
+import types
+
+struct Value {
+    whole: u64
+    number: f64
+    // The run would stop: E7001.
+    stops: bool
+}
+
+fn whole(value: u64) -> Value {
+    return Value{whole: value, number: 0.0, stops: false}
+}
+
+fn number(value: f64) -> Value {
+    return Value{whole: 0, number: value, stops: false}
+}
+
+fn truth(value: bool) -> Value {
+    return whole(select(value, 1, 0))
+}
+
+let stop = Value{whole: 0, number: 0.0, stops: true}
+
+// The number that these bits are in a signed type.
+pub fn signed(bits: u64) -> i64 {
+    if bits >> 63 == 0 {
+        return i64(bits)
+    }
+    return -i64(~bits) - 1
+}
+
+fn bits_of(value: i64) -> u64 {
+    if value >= 0 {
+        return u64(value)
+    }
+    return ~u64(-(value + 1))
+}
+
+// Finds the values of an expression and its parts, in the order of a run. Gives false if
+// something it needs is not known; that is no error of its own. A stop is E7001.
+//
+// `facts` has the types of all parts, without an error.
+pub fn evaluate(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    root: i32,
+    s: mut state.State,
+) -> bool {
+    let first = program.first_part(tree, root)
+    for i in first..root + 1 {
+        if types.size_of(facts.types, facts.nodes.rows[i].kind) == i64(types.unknown) {
+            return false
+        }
+        if tree.nodes.rows[i].kind == parser.node_name and not facts.nodes.rows[facts.nodes.rows[i].symbol].known {
+            // A constant in it has no value because of an error. Then nothing in it is evaluated.
+            return false
+        }
+    }
+    var node = first
+    for node <= root {
+        let here = tree.nodes.rows[node]
+        if here.kind == parser.node_name {
+            let value = facts.nodes.rows[facts.nodes.rows[node].symbol]
+            facts.nodes.rows[node].whole = value.whole
+            facts.nodes.rows[node].number = value.number
+        } else if types.is_scalar(facts.types, facts.nodes.rows[node].kind) {
+            let value = value_of(source, tokens, tree, facts, node)
+            if value.stops {
+                state.report(mut s, 7001, here.name)
+                return false
+            }
+            facts.nodes.rows[node].whole = value.whole
+            facts.nodes.rows[node].number = value.number
+        }
+        // Where the left operand decides `and` or `or`, the right one is not evaluated.
+        var next = node + 1
+        let parent = here.parent
+        if node != root and tree.nodes.rows[parent].child == node and program.is_logic(tokens, tree.nodes.rows[parent]) {
+            let value = facts.nodes.rows[node].whole
+            let is_or = tokens.rows[tree.nodes.rows[parent].name].kind == lexer.kind_or
+            if (value == 1) == is_or {
+                let end = tree.nodes.rows[node].next
+                facts.nodes.rows[end].whole = value
+                next = parent
+            }
+        }
+        node = next
+    }
+    return true
+}
+
+// Whether the value of a number is never asked for, because it is a part of an array or a
+// struct. A long literal takes time.
+fn is_part(tree: ref parser.Tree, node: i32) -> bool {
+    let kind = tree.nodes.rows[tree.nodes.rows[node].parent].kind
+    return kind == parser.node_array or kind == parser.node_init
+}
+
+fn value_of(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+) -> Value {
+    let here = tree.nodes.rows[node]
+    let kind = types.base_of(facts.types, facts.nodes.rows[node].kind)
+    let token = tokens.rows[here.first]
+    if here.kind == parser.node_int {
+        return whole(numbers.integer_value(source, token))
+    }
+    if here.kind == parser.node_float {
+        if is_part(tree, node) {
+            return number(0.0)
+        }
+        return number(numbers.float_value(source, token, kind == types.type_f32))
+    }
+    if here.kind == parser.node_byte {
+        return whole(u64(numbers.byte_value(source, token)))
+    }
+    if here.kind == parser.node_bool {
+        return truth(token.kind == lexer.kind_true)
+    }
+    if here.child == parser.nothing {
+        // `zeroed()`.
+        return whole(0)
+    }
+    let left = value_at(facts, here.child)
+    if here.kind == parser.node_unary {
+        return unary_value(tokens, tree, here, kind, left)
+    }
+    if here.kind == parser.node_binary {
+        let right = value_at(facts, tree.nodes.rows[here.child].next)
+        let operands = types.base_of(facts.types, facts.nodes.rows[here.child].kind)
+        return binary_value(tokens.rows[here.name].kind, operands, left, right)
+    }
+    let from = types.base_of(facts.types, facts.nodes.rows[here.child].kind)
+    if here.kind == parser.node_paren or from == kind {
+        // Parentheses, or a distinct type and its base type.
+        return left
+    }
+    return converted(from, kind, left)
+}
+
+fn value_at(facts: ref program.Facts, node: i32) -> Value {
+    let fact = facts.nodes.rows[node]
+    return Value{whole: fact.whole, number: fact.number, stops: false}
+}
+
+fn unary_value(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    here: parser.Node,
+    kind: types.Type,
+    operand: Value,
+) -> Value {
+    let operator = tokens.rows[here.name].kind
+    if operator == lexer.kind_not {
+        return truth(operand.whole == 0)
+    }
+    if operator == lexer.kind_tilde {
+        let bits = ~operand.whole
+        return whole(select(types.is_signed(kind), bits, bits & types.largest(kind)))
+    }
+    if types.is_float(kind) {
+        return number(-operand.number)
+    }
+    if program.is_folded(tokens, tree, here.child) {
+        return whole(wrapping_neg(operand.whole))
+    }
+    return integer_operation(lexer.kind_minus, kind, whole(0), operand)
+}
+
+fn binary_value(operator: lexer.Kind, kind: types.Type, a: Value, b: Value) -> Value {
+    if operator == lexer.kind_and or operator == lexer.kind_or {
+        // The left operand has not decided.
+        return b
+    }
+    if types.is_float(kind) {
+        return float_operation(operator, kind, a.number, b.number)
+    }
+    if program.is_comparison(operator) {
+        if types.is_signed(kind) {
+            let x = signed(a.whole)
+            let y = signed(b.whole)
+            return compared(operator, x < y, x == y, x > y)
+        }
+        return compared(operator, a.whole < b.whole, a.whole == b.whole, a.whole > b.whole)
+    }
+    return integer_operation(operator, kind, a, b)
+}
+
+// With a NaN, all three are false.
+fn compared(operator: lexer.Kind, less: bool, equal: bool, greater: bool) -> Value {
+    if operator == lexer.kind_equal {
+        return truth(equal)
+    }
+    if operator == lexer.kind_not_equal {
+        return truth(not equal)
+    }
+    if operator == lexer.kind_less {
+        return truth(less)
+    }
+    if operator == lexer.kind_less_equal {
+        return truth(less or equal)
+    }
+    return truth(greater or operator == lexer.kind_greater_equal and equal)
+}
+
+fn float_operation(operator: lexer.Kind, kind: types.Type, a: f64, b: f64) -> Value {
+    if program.is_comparison(operator) {
+        return compared(operator, a < b, a == b, a > b)
+    }
+    if kind == types.type_f32 {
+        return number(f64(float_result_f32(operator, f32(a), f32(b))))
+    }
+    if operator == lexer.kind_plus {
+        return number(a + b)
+    }
+    if operator == lexer.kind_minus {
+        return number(a - b)
+    }
+    return number(select(operator == lexer.kind_star, a * b, a / b))
+}
+
+fn float_result_f32(operator: lexer.Kind, a: f32, b: f32) -> f32 {
+    if operator == lexer.kind_plus {
+        return a + b
+    }
+    if operator == lexer.kind_minus {
+        return a - b
+    }
+    return select(operator == lexer.kind_star, a * b, a / b)
+}
+
+fn integer_operation(operator: lexer.Kind, kind: types.Type, a: Value, b: Value) -> Value {
+    if operator == lexer.kind_amp {
+        return whole(a.whole & b.whole)
+    }
+    if operator == lexer.kind_pipe {
+        return whole(a.whole | b.whole)
+    }
+    if operator == lexer.kind_caret {
+        return whole(a.whole ^ b.whole)
+    }
+    if operator == lexer.kind_shl or operator == lexer.kind_shr {
+        return shifted(operator, kind, a.whole, b.whole)
+    }
+    if (operator == lexer.kind_slash or operator == lexer.kind_percent) and b.whole == 0 {
+        return stop
+    }
+    if types.is_signed(kind) {
+        // The remainder of the smallest value and -1 is 0, but it stops, as the quotient does.
+        let smallest = -i64(types.largest(kind)) - 1
+        if operator == lexer.kind_percent and signed(a.whole) == smallest and signed(b.whole) == -1 {
+            return stop
+        }
+        match signed_result(operator, signed(a.whole), signed(b.whole)) {
+            Some(result) {
+                return in_range(kind, result)
+            }
+            None {
+                return stop
+            }
+        }
+    }
+    match unsigned_result(operator, a.whole, b.whole) {
+        Some(result) {
+            if result > types.largest(kind) {
+                return stop
+            }
+            return whole(result)
+        }
+        None {
+            return stop
+        }
+    }
+}
+
+fn signed_result(operator: lexer.Kind, a: i64, b: i64) -> Option[i64] {
+    if operator == lexer.kind_plus {
+        return checked_add(a, b)
+    }
+    if operator == lexer.kind_minus {
+        return checked_sub(a, b)
+    }
+    if operator == lexer.kind_star {
+        return checked_mul(a, b)
+    }
+    if operator == lexer.kind_slash {
+        return checked_div(a, b)
+    }
+    return checked_rem(a, b)
+}
+
+fn unsigned_result(operator: lexer.Kind, a: u64, b: u64) -> Option[u64] {
+    if operator == lexer.kind_plus {
+        return checked_add(a, b)
+    }
+    if operator == lexer.kind_minus {
+        return checked_sub(a, b)
+    }
+    if operator == lexer.kind_star {
+        return checked_mul(a, b)
+    }
+    if operator == lexer.kind_slash {
+        return checked_div(a, b)
+    }
+    return checked_rem(a, b)
+}
+
+// A signed value, if its type has it.
+fn in_range(kind: types.Type, value: i64) -> Value {
+    let most = i64(types.largest(kind))
+    if value > most or value < -most - 1 {
+        return stop
+    }
+    return whole(bits_of(value))
+}
+
+fn shifted(operator: lexer.Kind, kind: types.Type, value: u64, amount: u64) -> Value {
+    if amount >= u64(types.width_of(kind)) {
+        return stop
+    }
+    let is_negative = types.is_signed(kind) and value >> 63 == 1
+    if operator == lexer.kind_shr {
+        // The bits of a negative number are filled with 1, as those of -1 are.
+        return whole(select(is_negative, ~(~value >> amount), value >> amount))
+    }
+    let result = wrapping_shl(value, amount)
+    if types.is_signed(kind) {
+        let back = signed(result) >> amount
+        if back != signed(value) {
+            return stop
+        }
+        return in_range(kind, signed(result))
+    }
+    if result >> amount != value or result > types.largest(kind) {
+        return stop
+    }
+    return whole(result)
+}
+
+fn converted(from: types.Type, to: types.Type, value: Value) -> Value {
+    if types.is_float(from) {
+        if types.is_float(to) {
+            return number(select(to == types.type_f32, f64(f32(value.number)), value.number))
+        }
+        return float_to_integer(to, value.number)
+    }
+    if types.is_float(to) {
+        // Each is rounded once.
+        if types.is_signed(from) {
+            let n = signed(value.whole)
+            return number(select(to == types.type_f32, f64(f32(n)), f64(n)))
+        }
+        return number(select(to == types.type_f32, f64(f32(value.whole)), f64(value.whole)))
+    }
+    if types.is_signed(from) and value.whole >> 63 == 1 {
+        if types.is_unsigned(to) {
+            return stop
+        }
+        return in_range(to, signed(value.whole))
+    }
+    if value.whole > types.largest(to) {
+        return stop
+    }
+    return value
+}
+
+fn float_to_integer(to: types.Type, x: f64) -> Value {
+    // The first number above the type. It is a power of 2, so an `f64` has it.
+    let half = f64(types.largest(to) / 2 + 1)
+    let end = half * 2.0
+    if types.is_unsigned(to) {
+        if not (x > -1.0 and x < end) {
+            return stop
+        }
+        return whole(u64(x))
+    }
+    // Above the smallest value minus 1. An `i64` has no such number between: there is no `f64`.
+    let fits = x > -end - 1.0 or x == -end
+    if not (fits and x < end) {
+        return stop
+    }
+    return whole(bits_of(i64(x)))
+}

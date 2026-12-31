@@ -1,0 +1,87 @@
+// Structs, arrays, distinct types and constants with an error, and what uses them (17.2, 13.3).
+// Only what does not need the unknown part has an error of its own.
+struct Bad {
+    x: Missing
+    len: i64
+}
+
+type Lost = distinct Missing
+
+let zero = 1 / 0
+
+let short: [2]i32 = [1]
+
+fn take_bad(x: mut Bad, y: i32) {}
+
+fn take_unknown(x: mut Missing, y: i32) {}
+
+fn take_length(x: mut [zero]i32) {}
+
+fn take_lost(x: mut Lost) {}
+
+fn as_argument() {
+    let q = 1
+    take_bad(mut q, 1)
+}
+
+fn beside_argument() {
+    var q = 1
+    take_bad(mut q, true)
+}
+
+fn no_mark() {
+    var q = 1
+    take_bad(q, 1)
+}
+
+fn unknown_argument() {
+    let q = 1
+    take_unknown(mut q, true)
+}
+
+fn unknown_length() {
+    let q = 1
+    take_length(mut q)
+}
+
+fn lost_argument() {
+    let q = 1
+    take_lost(mut q)
+}
+
+fn field_of_bad(b: ref Bad) {
+    b.x = 1
+}
+
+fn length_of_bad(b: ref Bad) {
+    b.len = 1
+}
+
+fn literal() {
+    let b = Bad{x: true and 1, len: 2}
+}
+
+fn literal_shape() {
+    let b = Bad{y: nowhere}
+}
+
+fn elements() {
+    let a: [zero]i32 = [1, true]
+}
+
+fn no_length() {
+    let a: [zero]i32 = [1, 2, 3]
+    let b: i64 = a.len
+    let c: bool = a[0]
+}
+
+fn copied(a: ref [zero]i32) {
+    let b = a
+}
+
+fn compared() {
+    let a: bool = short == 1
+    let b: i32 = short[true]
+}
+
+fn main() {}

@@ -1,0 +1,28 @@
+// Arrays in arrays, with checked indices.
+fn multiply(a: ref [300][300]f64, b: ref [300][300]f64, c: mut [300][300]f64) {
+    for i in 0..a.len {
+        for j in 0..a.len {
+            var sum = 0.0
+            for k in 0..a.len {
+                sum += a[i][k] * b[k][j]
+            }
+            c[i][j] = sum
+        }
+    }
+}
+
+fn main() {
+    var a: [300][300]f64 = zeroed()
+    for i in 0..a.len {
+        for j in 0..a.len {
+            a[i][j] = f64(i * j % 10)
+        }
+    }
+    var b = copy(a)
+    for round in 0..20 {
+        var c: [300][300]f64 = zeroed()
+        multiply(a, b, mut c)
+        b[round][7] = c[round][round] * 0.001
+    }
+    print(b[7][7])
+}

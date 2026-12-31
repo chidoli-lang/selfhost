@@ -1,178 +1,17 @@
-// Names and types: the errors of phases 4 and 5 (13.3), and which of them are
-// reported (17). Each expression gets its type, each name its declaration.
-//
-// Expressions are walked along the links of the tree, without a call for each level:
-// they can be as deep as the file has tokens. `enter` gives a node its expected type
-// and says which operand comes first, `follow` says which one comes next, `leave`
-// finds the type. Blocks are at most 256 deep, so they are done with calls.
+// Which errors of phases 4 and 5 are reported (17), and the statements in the bodies of
+// functions. Blocks are at most 256 deep, so they are done with calls.
 
+import declarations
+import expressions
 import lexer
-import numbers
+import literals
+import order
 import parser
+import places
 import program
+import state
 import symbols
 import types
-
-// An error, at a token.
-pub struct Fault {
-    // 0 for none.
-    code: i32
-    token: i32
-}
-
-struct State {
-    // A row of `functions`.
-    function: i32
-    result: types.Type
-    // Whether the names of 17.2 count as doubtful.
-    doubt: bool
-    fault: Fault
-}
-
-let no_fault = Fault{code: 0, token: 0}
-
-// An error after the first one may only follow from it, so it is left out. Any error of a
-// declaration may be the one that is reported (13.3).
-fn report(fault: mut Fault, code: i32, token: i32) {
-    if fault.code == 0 {
-        fault = Fault{code: code, token: token}
-    }
-}
-
-// Declarations.
-//
-// Lets each function be found by its name, but only the first one of a name (4.2). Also
-// finds the first wrong `main`: with a parameter or a result, so its body comes later.
-fn declare(tree: ref parser.Tree, names: mut symbols.Names, facts: mut program.Facts) {
-    let count = facts.functions.rows.len
-    for i in 0..count {
-        let id = facts.nodes.rows[facts.functions.rows[i].node].id
-        if id >= symbols.name_clock_end and names.list.rows[id].function == parser.nothing {
-            names.list.rows[id].function = i32(i)
-        }
-        let first = tree.nodes.rows[facts.functions.rows[i].node].child
-        let wrong = id == symbols.name_main and tree.nodes.rows[first].kind != parser.node_block
-        if wrong and facts.wrong_main == parser.nothing {
-            facts.wrong_main = i32(i)
-        }
-    }
-}
-
-// The error in the head of a function, if any, and its types.
-fn check_head(
-    tree: ref parser.Tree,
-    names: mut symbols.Names,
-    facts: mut program.Facts,
-    s: mut State,
-) {
-    let row = s.function
-    let node = tree.nodes.rows[facts.functions.rows[row].node]
-    let id = facts.nodes.rows[facts.functions.rows[row].node].id
-    if row == facts.wrong_main {
-        // It can be a second `main` too, but then this is what 4.7 asks for.
-        report(mut s.fault, 3006, node.name)
-    } else if id < symbols.name_clock_end or names.list.rows[id].function != row {
-        report(mut s.fault, 3002, node.name)
-    } else if not names.list.rows[id].snake {
-        report(mut s.fault, 3003, node.name)
-    }
-    // The types first: no parameter is visible in them.
-    var count: i32 = 0
-    var result = types.type_none
-    var child = node.child
-    for tree.nodes.rows[child].kind != parser.node_block {
-        if tree.nodes.rows[child].kind == parser.node_param {
-            let kind = check_type(tree, names, mut facts, tree.nodes.rows[child].child, mut s)
-            facts.nodes.rows[child].kind = kind
-            count += 1
-        } else {
-            result = check_type(tree, names, mut facts, child, mut s)
-        }
-        child = tree.nodes.rows[child].next
-    }
-    facts.functions.rows[row].parameters = count
-    facts.functions.rows[row].result = result
-    s.result = result
-    child = node.child
-    for tree.nodes.rows[child].kind == parser.node_param {
-        bind(tree, mut names, facts, child, mut s)
-        child = tree.nodes.rows[child].next
-    }
-    unbind(tree, mut names, facts, node.child)
-}
-
-// The type that a node names, or an unknown one.
-fn check_type(
-    tree: ref parser.Tree,
-    names: ref symbols.Names,
-    facts: mut program.Facts,
-    node: i32,
-    s: mut State,
-) -> types.Type {
-    let id = facts.nodes.rows[node].id
-    let token = tree.nodes.rows[node].name
-    var kind = types.type_unknown
-    if is_doubtful(names, id, s) {
-        // No error, by 17.2.
-    } else if id <= symbols.name_bool {
-        kind = types.type_i8 + types.Type(id)
-    } else if is_visible(names, id) {
-        report(mut s.fault, 3005, token)
-    } else {
-        report(mut s.fault, 3001, token)
-    }
-    facts.nodes.rows[node].kind = kind
-    return kind
-}
-
-fn is_visible(names: ref symbols.Names, id: i32) -> bool {
-    if id < symbols.name_clock_end {
-        return true
-    }
-    return names.list.rows[id].local != parser.nothing or names.list.rows[id].function != parser.nothing
-}
-
-// Whether a name counts as one with an error here. A local never does, and neither does
-// the declaration that is checked.
-fn is_doubtful(names: ref symbols.Names, id: i32, s: ref State) -> bool {
-    let name = names.list.rows[id]
-    return s.doubt and name.doubtful and name.local == parser.nothing and name.function != s.function
-}
-
-// Makes a local visible, if its name is right (4.4).
-fn bind(
-    tree: ref parser.Tree,
-    names: mut symbols.Names,
-    facts: ref program.Facts,
-    declaration: i32,
-    s: mut State,
-) {
-    let id = facts.nodes.rows[declaration].id
-    let token = tree.nodes.rows[declaration].name
-    if is_visible(names, id) {
-        report(mut s.fault, 3002, token)
-        return
-    }
-    if not names.list.rows[id].snake {
-        report(mut s.fault, 3003, token)
-    }
-    names.list.rows[id].local = declaration
-}
-
-// Hides the locals that are declared by this node and those after it.
-fn unbind(tree: ref parser.Tree, names: mut symbols.Names, facts: ref program.Facts, first: i32) {
-    var node = first
-    for node != parser.nothing {
-        let kind = tree.nodes.rows[node].kind
-        if kind == parser.node_param or kind == parser.node_let or kind == parser.node_var {
-            let id = facts.nodes.rows[node].id
-            if names.list.rows[id].local == node {
-                names.list.rows[id].local = parser.nothing
-            }
-        }
-        node = tree.nodes.rows[node].next
-    }
-}
 
 // Statements.
 //
@@ -182,18 +21,17 @@ fn check_body(
     tree: ref parser.Tree,
     names: mut symbols.Names,
     facts: mut program.Facts,
-    s: mut State,
+    s: mut state.State,
 ) {
-    let parameters = tree.nodes.rows[facts.functions.rows[s.function].node].child
-    var child = parameters
-    for tree.nodes.rows[child].kind != parser.node_block {
-        if tree.nodes.rows[child].kind == parser.node_param {
-            bind(tree, mut names, facts, child, mut s)
-        }
-        child = tree.nodes.rows[child].next
+    let node = facts.declarations.rows[s.declaration].node
+    var body = tree.nodes.rows[node].child
+    for tree.nodes.rows[body].kind != parser.node_block {
+        body = tree.nodes.rows[body].next
     }
-    check_block(source, tokens, tree, mut names, mut facts, child, mut s)
-    unbind(tree, mut names, facts, parameters)
+    s.result = facts.declarations.rows[s.declaration].kind
+    declarations.bind_parameters(tree, mut names, facts, node, mut s)
+    check_block(source, tokens, tree, mut names, mut facts, body, mut s)
+    declarations.unbind_parameters(tree, mut names, facts, node)
 }
 
 fn check_block(
@@ -203,7 +41,7 @@ fn check_block(
     names: mut symbols.Names,
     facts: mut program.Facts,
     block: i32,
-    s: mut State,
+    s: mut state.State,
 ) {
     var node = tree.nodes.rows[block].child
     for node != parser.nothing {
@@ -219,29 +57,24 @@ fn check_block(
         } else if kind == parser.node_return {
             check_return(source, tokens, tree, names, mut facts, node, mut s)
         } else if kind == parser.node_call {
-            if gives_value(names, facts, node, s) {
+            let id = facts.nodes.rows[node].id
+            if expressions.gives_value(tree, names, facts, id, s) {
                 // Not checked further (7.4).
-                report(mut s.fault, 4017, tree.nodes.rows[node].name)
+                state.report(mut s, 4017, tree.nodes.rows[node].name)
             } else {
-                check_expression(source, tokens, tree, names, mut facts, node, types.type_none, false, mut s)
+                check_expression(source, tokens, tree, names, mut facts, node, types.type_none, mut s)
             }
         }
         node = tree.nodes.rows[node].next
     }
-    unbind(tree, mut names, facts, tree.nodes.rows[block].child)
-}
-
-// Whether the function that is called has a result.
-fn gives_value(names: ref symbols.Names, facts: ref program.Facts, call: i32, s: ref State) -> bool {
-    let id = facts.nodes.rows[call].id
-    let name = names.list.rows[id]
-    if is_doubtful(names, id, s) or name.local != parser.nothing {
-        return false
+    node = tree.nodes.rows[block].child
+    for node != parser.nothing {
+        let kind = tree.nodes.rows[node].kind
+        if kind == parser.node_let or kind == parser.node_var {
+            state.unbind(mut names, facts, node)
+        }
+        node = tree.nodes.rows[node].next
     }
-    if id < symbols.name_clock_end {
-        return id != symbols.name_print and id != symbols.name_assert
-    }
-    return name.function != parser.nothing and facts.functions.rows[name.function].result != types.type_none
 }
 
 fn check_let(
@@ -251,25 +84,29 @@ fn check_let(
     names: mut symbols.Names,
     facts: mut program.Facts,
     node: i32,
-    s: mut State,
+    s: mut state.State,
 ) {
     let child = tree.nodes.rows[node].child
     let value = program.initializer(tree, node)
     var kind = types.type_none
     if child != value {
-        kind = check_type(tree, names, mut facts, child, mut s)
+        // A string has no value that could be there before the first one (7.1).
+        kind = declarations.check_type(source, tokens, tree, names, mut facts, child, true, mut s)
+        if kind == types.type_str and value == parser.nothing {
+            state.report(mut s, 4022, tree.nodes.rows[node].name)
+        }
     }
     if value != parser.nothing {
-        check_expression(source, tokens, tree, names, mut facts, value, kind, true, mut s)
+        check_expression(source, tokens, tree, names, mut facts, value, kind, mut s)
         if kind == types.type_none {
             kind = facts.nodes.rows[value].kind
         }
     } else if child == parser.nothing {
-        report(mut s.fault, 4009, tree.nodes.rows[node].name)
+        state.report(mut s, 4009, tree.nodes.rows[node].name)
         kind = types.type_unknown
     }
     facts.nodes.rows[node].kind = kind
-    bind(tree, mut names, facts, node, mut s)
+    state.bind(tree, mut names, facts, node, mut s)
 }
 
 fn check_assign(
@@ -279,26 +116,37 @@ fn check_assign(
     names: ref symbols.Names,
     facts: mut program.Facts,
     node: i32,
-    s: mut State,
+    s: mut state.State,
 ) {
     let operator = tree.nodes.rows[node].name
     let sign = tokens.rows[operator].kind
     let target = tree.nodes.rows[node].child
     let value = tree.nodes.rows[target].next
-    check_target(source, tokens, tree, names, mut facts, node, mut s)
+    let changed = expressions.no_type(program.role_target)
+    expressions.check_expression(source, tokens, tree, names, mut facts, target, changed, mut s)
+    if not places.can_change(tokens, tree, facts, target, sign == lexer.kind_assign) {
+        state.report(mut s, 5003, tree.nodes.rows[target].first)
+    }
     let kind = facts.nodes.rows[target].kind
     if sign == lexer.kind_shl_assign or sign == lexer.kind_shr_assign {
-        check_expression(source, tokens, tree, names, mut facts, value, types.type_u32, false, mut s)
-        let right = check_shift(facts, target, value, operator, mut s)
+        let amount = expressions.default(types.type_u32)
+        expressions.check_expression(source, tokens, tree, names, mut facts, value, amount, mut s)
+        let right = expressions.check_shift(facts, target, value, operator, mut s)
         return
     }
-    // For `op=` this is a pair, but its first operand has the expected type, so a value
-    // that does not fit gives the same error.
-    check_expression(source, tokens, tree, names, mut facts, value, kind, true, mut s)
-    if sign != lexer.kind_assign and types.is_known(kind) and types.is_known(facts.nodes.rows[value].kind) {
-        if not facts.nodes.rows[value].bad and not takes(operator_of(sign), kind) {
-            report(mut s.fault, 4002, operator)
-        }
+    if sign == lexer.kind_assign {
+        check_expression(source, tokens, tree, names, mut facts, value, kind, mut s)
+        return
+    }
+    // This is a pair, but its first operand has the expected type, so a value that does not fit
+    // gives the same error.
+    let same = expressions.want(kind, program.role_operand)
+    expressions.check_expression(source, tokens, tree, names, mut facts, value, same, mut s)
+    if not types.is_known(kind) or not expressions.has_type(facts, value) {
+        return
+    }
+    if not literals.takes(operator_of(sign), types.base_of(facts.types, kind)) {
+        state.report(mut s, 4002, operator)
     }
 }
 
@@ -310,36 +158,6 @@ pub fn operator_of(sign: lexer.Kind) -> lexer.Kind {
     return sign - lexer.kind_plus_assign + lexer.kind_plus
 }
 
-fn check_target(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    names: ref symbols.Names,
-    facts: mut program.Facts,
-    node: i32,
-    s: mut State,
-) {
-    let target = tree.nodes.rows[node].child
-    check_expression(source, tokens, tree, names, mut facts, target, types.type_none, false, mut s)
-    if tree.nodes.rows[target].kind != parser.node_name {
-        // A part of a number: that is an error already.
-        return
-    }
-    let declaration = facts.nodes.rows[target].symbol
-    if declaration == parser.nothing {
-        return
-    }
-    let kind = tree.nodes.rows[declaration].kind
-    if kind == parser.node_var {
-        return
-    }
-    let first = tokens.rows[tree.nodes.rows[node].name].kind == lexer.kind_assign
-    let open = kind == parser.node_let and program.initializer(tree, declaration) == parser.nothing
-    if not first or not open {
-        report(mut s.fault, 5003, tree.nodes.rows[target].first)
-    }
-}
-
 fn check_if(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
@@ -347,7 +165,7 @@ fn check_if(
     names: mut symbols.Names,
     facts: mut program.Facts,
     node: i32,
-    s: mut State,
+    s: mut state.State,
 ) {
     // A chain of `else if` can be as long as the file.
     var part = node
@@ -371,19 +189,13 @@ fn check_condition(
     names: ref symbols.Names,
     facts: mut program.Facts,
     node: i32,
-    s: mut State,
+    s: mut state.State,
 ) {
-    check_expression(source, tokens, tree, names, mut facts, node, types.type_bool, false, mut s)
-    if fails(facts, node) {
-        report(mut s.fault, 4003, anchor(tokens, tree, node))
+    let wish = expressions.default(types.type_bool)
+    expressions.check_expression(source, tokens, tree, names, mut facts, node, wish, mut s)
+    if expressions.fails(facts, node) {
+        state.report(mut s, 4003, state.anchor(tokens, tree, node))
     }
-}
-
-// Whether an operand that has to be a `bool` is something else, without an error of
-// its own.
-fn fails(facts: ref program.Facts, node: i32) -> bool {
-    let fact = facts.nodes.rows[node]
-    return types.is_known(fact.kind) and fact.kind != types.type_bool and not fact.bad
 }
 
 fn check_for(
@@ -393,35 +205,34 @@ fn check_for(
     names: mut symbols.Names,
     facts: mut program.Facts,
     node: i32,
-    s: mut State,
+    s: mut state.State,
 ) {
     let low = tree.nodes.rows[node].child
     var body = low
     if tree.nodes.rows[node].name != parser.nothing {
         let high = tree.nodes.rows[low].next
         body = tree.nodes.rows[high].next
-        let first = first_of_pair(tree, facts, low)
-        check_expression(source, tokens, tree, names, mut facts, first, types.type_none, false, mut s)
+        let first = expressions.first_of_pair(tree, facts, low)
+        let alone = expressions.no_type(program.role_operand)
+        expressions.check_expression(source, tokens, tree, names, mut facts, first, alone, mut s)
         let second = select(first == low, high, low)
-        let wanted = partner_type(facts, first, second, types.type_none)
-        check_expression(source, tokens, tree, names, mut facts, second, wanted, false, mut s)
-        var kind = pair_type(tokens, tree, facts, first, second, mut s)
+        let wanted = expressions.partner_type(facts, first, second, types.type_none)
+        let other = expressions.default(wanted)
+        expressions.check_expression(source, tokens, tree, names, mut facts, second, other, mut s)
+        var kind = expressions.pair_type(tokens, tree, facts, first, second, mut s)
         if types.is_known(kind) and not types.is_integer(kind) {
-            report(mut s.fault, 4001, anchor(tokens, tree, low))
+            state.report(mut s, 4001, state.anchor(tokens, tree, low))
             kind = types.type_unknown
         }
         facts.nodes.rows[node].kind = kind
-        bind(tree, mut names, facts, node, mut s)
+        state.bind(tree, mut names, facts, node, mut s)
     } else if tree.nodes.rows[low].kind != parser.node_block {
         body = tree.nodes.rows[low].next
         check_condition(source, tokens, tree, names, mut facts, low, mut s)
     }
     check_block(source, tokens, tree, mut names, mut facts, body, mut s)
     if tree.nodes.rows[node].name != parser.nothing {
-        let id = facts.nodes.rows[node].id
-        if names.list.rows[id].local == node {
-            names.list.rows[id].local = parser.nothing
-        }
+        state.unbind(mut names, facts, node)
     }
 }
 
@@ -432,765 +243,127 @@ fn check_return(
     names: ref symbols.Names,
     facts: mut program.Facts,
     node: i32,
-    s: mut State,
+    s: mut state.State,
 ) {
     let value = tree.nodes.rows[node].child
     let empty = s.result == types.type_none
     if empty != (value == parser.nothing) {
-        report(mut s.fault, 4016, tree.nodes.rows[node].first)
+        state.report(mut s, 4016, tree.nodes.rows[node].first)
     }
     if value != parser.nothing {
         let wanted = select(empty, types.type_unknown, s.result)
-        check_expression(source, tokens, tree, names, mut facts, value, wanted, true, mut s)
+        check_expression(source, tokens, tree, names, mut facts, value, wanted, mut s)
     }
 }
 
-// Expressions.
-//
-// The first token of an expression that is no `(` (13.3).
-fn anchor(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> i32 {
-    var token = tree.nodes.rows[node].first
-    for tokens.rows[token].kind == lexer.kind_open_paren {
-        token += 1
-    }
-    return token
-}
-
-// The operand of a pair that is typed first (6.2). `left` is the left one.
-fn first_of_pair(tree: ref parser.Tree, facts: ref program.Facts, left: i32) -> i32 {
-    let right = tree.nodes.rows[left].next
-    if facts.nodes.rows[left].literal and not facts.nodes.rows[right].literal {
-        return right
-    }
-    return left
-}
-
-// The expected type of the operand that is typed second, if the whole has `wanted`.
-fn partner_type(facts: ref program.Facts, first: i32, second: i32, wanted: types.Type) -> types.Type {
-    let partner = facts.nodes.rows[first]
-    if not facts.nodes.rows[second].literal or partner.literal {
-        return wanted
-    }
-    if not types.is_known(partner.kind) {
-        return types.type_unknown
-    }
-    return select(types.is_numeric(partner.kind), partner.kind, wanted)
-}
-
-// The type of both operands of a pair, or an unknown one.
-fn pair_type(
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: ref program.Facts,
-    first: i32,
-    second: i32,
-    s: mut State,
-) -> types.Type {
-    let a = facts.nodes.rows[first]
-    let b = facts.nodes.rows[second]
-    if a.bad or b.bad or not types.is_known(a.kind) or not types.is_known(b.kind) {
-        return types.type_unknown
-    }
-    if a.kind != b.kind {
-        report(mut s.fault, 4001, anchor(tokens, tree, second))
-        return types.type_unknown
-    }
-    return a.kind
-}
-
-// Whether a binary operator other than a shift, `and` and `or` has this type of
-// operands (6.4).
-fn takes(operator: lexer.Kind, kind: types.Type) -> bool {
-    if operator == lexer.kind_equal or operator == lexer.kind_not_equal {
-        return true
-    }
-    if operator >= lexer.kind_percent and operator <= lexer.kind_caret {
-        return types.is_integer(kind)
-    }
-    return types.is_numeric(kind)
-}
-
-fn check_shift(facts: ref program.Facts, value: i32, amount: i32, operator: i32, s: mut State) -> bool {
-    let left = facts.nodes.rows[value]
-    let right = facts.nodes.rows[amount]
-    if types.is_known(right.kind) and not right.bad and not types.is_unsigned(right.kind) {
-        report(mut s.fault, 4015, operator)
-        return false
-    }
-    if types.is_known(left.kind) and not left.bad and not types.is_integer(left.kind) {
-        report(mut s.fault, 4002, operator)
-        return false
-    }
-    return true
-}
-
+// A value that is used, of this type if it is not none.
 fn check_expression(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
-    root: i32,
-    wanted: types.Type,
-    required: bool,
-    s: mut State,
+    node: i32,
+    kind: types.Type,
+    s: mut state.State,
 ) {
-    expect(mut facts, root, wanted, required, false)
-    var node = root
-    var entering = true
-    for {
-        if entering {
-            let child = enter(tokens, tree, names, mut facts, node, mut s)
-            if child != parser.nothing {
-                node = child
-                continue
-            }
-        }
-        leave(source, tokens, tree, names, mut facts, node, mut s)
-        if node == root {
-            return
-        }
-        let parent = tree.nodes.rows[node].parent
-        let next = follow(tokens, tree, mut facts, parent, node)
-        entering = next != parser.nothing
-        node = select(entering, next, parent)
-    }
-}
-
-// Gives a node its expected type before it is entered. `follow` may change it once more, for the
-// second operand of a pair.
-//
-// A type that is only a default, so not `required`, is for literal expressions and is not passed
-// down in others (6.2): in `x << wrapping_add(1, 1)` the amount is an `i64`. "None" and "unknown"
-// are not types, and are always passed on.
-fn expect(facts: mut program.Facts, node: i32, wanted: types.Type, required: bool, second: bool) {
-    let is_default = not required and types.is_known(wanted)
-    let is_left_out = is_default and not facts.nodes.rows[node].literal
-    facts.nodes.rows[node].wanted = select(is_left_out, types.type_none, wanted)
-    facts.nodes.rows[node].required = required
-    facts.nodes.rows[node].second = second
-    facts.nodes.rows[node].bad = false
-}
-
-// Gives the operands the expected types that do not depend on another operand, and gives
-// the operand that is typed first, or `nothing`.
-fn enter(
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    names: ref symbols.Names,
-    facts: mut program.Facts,
-    node: i32,
-    s: mut State,
-) -> i32 {
-    let here = tree.nodes.rows[node]
-    let fact = facts.nodes.rows[node]
-    if fact.literal or here.child == parser.nothing and here.kind != parser.node_call {
-        return parser.nothing
-    }
-    if here.kind == parser.node_paren {
-        expect(mut facts, here.child, fact.wanted, fact.required, fact.second)
-        return here.child
-    }
-    if here.kind == parser.node_unary {
-        if tokens.rows[here.name].kind == lexer.kind_not {
-            expect(mut facts, here.child, types.type_bool, false, false)
-        } else {
-            expect(mut facts, here.child, fact.wanted, fact.required, false)
-        }
-        return here.child
-    }
-    if here.kind == parser.node_binary {
-        let right = tree.nodes.rows[here.child].next
-        let operator = tokens.rows[here.name].kind
-        if operator == lexer.kind_and or operator == lexer.kind_or {
-            expect(mut facts, here.child, types.type_bool, false, false)
-            expect(mut facts, right, types.type_bool, false, false)
-            return here.child
-        }
-        if operator == lexer.kind_shl or operator == lexer.kind_shr {
-            expect(mut facts, here.child, fact.wanted, fact.required, false)
-            expect(mut facts, right, types.type_u32, false, false)
-            return here.child
-        }
-        if program.is_comparison(operator) {
-            return expect_pair(tree, mut facts, here.child, types.type_none, false)
-        }
-        return expect_pair(tree, mut facts, here.child, fact.wanted, fact.required)
-    }
-    if here.kind == parser.node_call {
-        return enter_call(tree, names, mut facts, node, mut s)
-    }
-    // A field or an element.
-    expect(mut facts, here.child, types.type_none, false, false)
-    let index = tree.nodes.rows[here.child].next
-    if index != parser.nothing {
-        expect(mut facts, index, types.type_i64, false, false)
-    }
-    return here.child
-}
-
-// Both operands get the expected type of the whole. Gives the one that is typed first.
-fn expect_pair(tree: ref parser.Tree, facts: mut program.Facts, left: i32, wanted: types.Type, required: bool) -> i32 {
-    let first = first_of_pair(tree, facts, left)
-    let right = tree.nodes.rows[left].next
-    expect(mut facts, left, wanted, required, first != left)
-    expect(mut facts, right, wanted, required, first == left)
-    return first
-}
-
-// The number of arguments of a built-in, which is one of step 5.
-fn argument_count(id: i32) -> i32 {
-    if id == symbols.name_select {
-        return 3
-    }
-    if id <= symbols.name_assert or id == symbols.name_wrapping_neg {
-        return 1
-    }
-    return 2
-}
-
-fn enter_call(
-    tree: ref parser.Tree,
-    names: ref symbols.Names,
-    facts: mut program.Facts,
-    node: i32,
-    s: mut State,
-) -> i32 {
-    let here = tree.nodes.rows[node]
-    let fact = facts.nodes.rows[node]
-    let name = names.list.rows[fact.id]
-    facts.nodes.rows[node].symbol = parser.nothing
-    var count: i32 = 0
-    var child = here.child
-    for child != parser.nothing {
-        // With an error at the name or in the number, no argument is checked against
-        // anything (13.3).
-        expect(mut facts, child, types.type_unknown, false, false)
-        count += 1
-        child = tree.nodes.rows[child].next
-    }
-    let doubtful = is_doubtful(names, fact.id, s)
-    let used = tree.nodes.rows[here.parent].kind != parser.node_block
-    if used and not doubtful and name.local == parser.nothing and gives_nothing(facts, fact.id, name.function) {
-        report(mut s.fault, 4017, here.name)
-    }
-    var wrong = true
-    if doubtful {
-        // No error, by 17.2.
-    } else if fact.id < symbols.name_clock_end {
-        wrong = count != argument_count(fact.id)
-        if wrong {
-            report(mut s.fault, 4007, here.name)
-        }
-    } else if name.local != parser.nothing {
-        report(mut s.fault, 3005, here.name)
-    } else if name.function != parser.nothing {
-        facts.nodes.rows[node].symbol = name.function
-        wrong = count != facts.functions.rows[name.function].parameters
-        if wrong {
-            report(mut s.fault, 4007, here.name)
-        }
-    } else {
-        report(mut s.fault, 3001, here.name)
-    }
-    facts.nodes.rows[node].bad = wrong
-    if wrong {
-        return here.child
-    }
-    if fact.id >= symbols.name_clock_end {
-        var parameter = tree.nodes.rows[facts.functions.rows[name.function].node].child
-        child = here.child
-        for child != parser.nothing {
-            let kind = facts.nodes.rows[parameter].kind
-            expect(mut facts, child, kind, true, false)
-            parameter = tree.nodes.rows[parameter].next
-            child = tree.nodes.rows[child].next
-        }
-        return here.child
-    }
-    if fact.id == symbols.name_assert {
-        expect(mut facts, here.child, types.type_bool, true, false)
-    } else if fact.id <= symbols.name_print {
-        expect(mut facts, here.child, types.type_none, false, false)
-    } else if fact.id == symbols.name_select {
-        expect(mut facts, here.child, types.type_bool, true, false)
-        let first = expect_pair(tree, mut facts, tree.nodes.rows[here.child].next, fact.wanted, fact.required)
-    } else if fact.id == symbols.name_wrapping_neg {
-        expect(mut facts, here.child, fact.wanted, fact.required, false)
-    } else if fact.id == symbols.name_wrapping_shl {
-        expect(mut facts, here.child, fact.wanted, fact.required, false)
-        expect(mut facts, tree.nodes.rows[here.child].next, types.type_u32, false, false)
-    } else {
-        return expect_pair(tree, mut facts, here.child, fact.wanted, fact.required)
-    }
-    return here.child
-}
-
-// Whether the function that is called has no result. It is a row of `functions`, or `nothing`.
-fn gives_nothing(facts: ref program.Facts, id: i32, function: i32) -> bool {
-    if function == parser.nothing {
-        return id == symbols.name_print or id == symbols.name_assert
-    }
-    return facts.functions.rows[function].result == types.type_none
-}
-
-// The left operand of the pair among the operands of this node, or `nothing`.
-fn left_of_pair(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
-    let here = tree.nodes.rows[node]
-    if here.kind == parser.node_binary {
-        let operator = tokens.rows[here.name].kind
-        if program.is_arithmetic(operator) or program.is_comparison(operator) {
-            return here.child
-        }
-    } else if here.kind == parser.node_call and not facts.nodes.rows[node].bad {
-        let id = facts.nodes.rows[node].id
-        if id == symbols.name_select {
-            return tree.nodes.rows[here.child].next
-        }
-        if id >= symbols.name_wrapping_add and id < symbols.name_pairs_end {
-            return here.child
-        }
-    }
-    return parser.nothing
-}
-
-// The operand that is typed after this one, or `nothing`. If it is the second of a pair, it now
-// gets the type of the first one as its expected type, where 6.1 asks for this.
-fn follow(
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: mut program.Facts,
-    parent: i32,
-    node: i32,
-) -> i32 {
-    let next = tree.nodes.rows[node].next
-    let left = left_of_pair(tokens, tree, facts, parent)
-    if left == parser.nothing {
-        return next
-    }
-    let first = first_of_pair(tree, facts, left)
-    let right = tree.nodes.rows[left].next
-    if node == first {
-        let second = select(first == left, right, left)
-        let wanted = partner_type(facts, first, second, facts.nodes.rows[second].wanted)
-        facts.nodes.rows[second].wanted = wanted
-        return second
-    }
-    if node == left or node == right {
-        return parser.nothing
-    }
-    // The condition of a `select`.
-    return first
-}
-
-// Finds the type of an expression whose operands have theirs.
-fn leave(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    names: ref symbols.Names,
-    facts: mut program.Facts,
-    node: i32,
-    s: mut State,
-) {
-    let here = tree.nodes.rows[node]
-    var kind = types.type_unknown
-    // Whether the operands have met the expected type for the whole (6.2).
-    var passed = false
-    if facts.nodes.rows[node].literal {
-        type_literal(source, tokens, tree, mut facts, node, mut s)
-        kind = facts.nodes.rows[node].kind
-    } else if here.kind == parser.node_paren {
-        kind = facts.nodes.rows[here.child].kind
-        let bad = facts.nodes.rows[here.child].bad
-        facts.nodes.rows[node].bad = bad
-        passed = true
-    } else if here.kind == parser.node_unary {
-        kind = unary_type(tokens, facts, here, mut s)
-        passed = tokens.rows[here.name].kind != lexer.kind_not
-    } else if here.kind == parser.node_binary {
-        let operator = tokens.rows[here.name].kind
-        kind = binary_type(tokens, tree, facts, here, mut s)
-        passed = operator >= lexer.kind_plus and operator <= lexer.kind_shr
-    } else if here.kind == parser.node_call {
-        kind = call_type(tokens, tree, facts, node, mut s)
-        let id = facts.nodes.rows[node].id
-        passed = id >= symbols.name_select and id < symbols.name_pairs_end
-    } else if here.kind == parser.node_name {
-        kind = name_type(names, mut facts, node, here.name, mut s)
-    } else if here.kind == parser.node_byte {
-        kind = types.type_u8
-    } else if here.kind == parser.node_bool {
-        kind = types.type_bool
-    } else if here.kind == parser.node_member {
-        if has_type(facts, here.child) {
-            report(mut s.fault, 4005, here.name)
-        }
-    } else {
-        // No type of this step has elements. A wrong index is an error even if it is not
-        // known what has the elements.
-        let index = tree.nodes.rows[here.child].next
-        let wrong = has_type(facts, index) and not types.is_integer(facts.nodes.rows[index].kind)
-        if wrong or has_type(facts, here.child) {
-            report(mut s.fault, 4006, tree.nodes.rows[here.child].last + 1)
-        }
-    }
-    if not facts.nodes.rows[node].literal and has_unknown_operand(tree, facts, node) {
-        kind = types.type_unknown
-    }
-    // A type that is not the required one is E4001 at one place only (6.2):
-    // - `passed`: the operands had to have it too, so one of them has the error already;
-    // - `second`: this is compared with the first operand of its pair, by `pair_type`;
-    // - `bad`: a literal expression has an error of its own already;
-    // - otherwise here.
-    let fact = facts.nodes.rows[node]
-    if fact.required and not passed and not fact.second and not fact.bad {
-        if types.is_known(fact.wanted) and types.is_known(kind) and kind != fact.wanted {
-            report(mut s.fault, 4001, anchor(tokens, tree, node))
-            kind = select(fact.literal, kind, types.type_unknown)
-            facts.nodes.rows[node].bad = fact.literal
-        }
-    }
-    facts.nodes.rows[node].kind = kind
-}
-
-// Whether the type of an operand is unknown. Then that of the whole is unknown too (13.3), also
-// where it does not depend on the operand, as in `unknown == 1`, `1 << unknown` and
-// `i64(unknown)`. Only the condition of a `select` does not count: the official compiler
-// takes the type of the other two.
-fn has_unknown_operand(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
-    let here = tree.nodes.rows[node]
-    var child = here.child
-    if child != parser.nothing and here.kind == parser.node_call and facts.nodes.rows[node].id == symbols.name_select {
-        child = tree.nodes.rows[child].next
-    }
-    for child != parser.nothing {
-        if facts.nodes.rows[child].kind == types.type_unknown {
-            return true
-        }
-        child = tree.nodes.rows[child].next
-    }
-    return false
-}
-
-fn has_type(facts: ref program.Facts, node: i32) -> bool {
-    return types.is_known(facts.nodes.rows[node].kind) and not facts.nodes.rows[node].bad
-}
-
-fn name_type(
-    names: ref symbols.Names,
-    facts: mut program.Facts,
-    node: i32,
-    token: i32,
-    s: mut State,
-) -> types.Type {
-    let id = facts.nodes.rows[node].id
-    let declaration = names.list.rows[id].local
-    facts.nodes.rows[node].symbol = declaration
-    if declaration != parser.nothing {
-        return facts.nodes.rows[declaration].kind
-    }
-    if not is_doubtful(names, id, s) {
-        report(mut s.fault, select(is_visible(names, id), 3005, 3001), token)
-    }
-    return types.type_unknown
-}
-
-fn unary_type(tokens: ref Pool[lexer.Token], facts: ref program.Facts, here: parser.Node, s: mut State) -> types.Type {
-    let operator = tokens.rows[here.name].kind
-    let operand = facts.nodes.rows[here.child].kind
-    if operator == lexer.kind_not {
-        if fails(facts, here.child) {
-            report(mut s.fault, 4002, here.name)
-            return types.type_unknown
-        }
-        return types.type_bool
-    }
-    if not has_type(facts, here.child) {
-        return types.type_unknown
-    }
-    if not takes_unary(operator, operand) {
-        report(mut s.fault, 4002, here.name)
-        return types.type_unknown
-    }
-    return operand
-}
-
-// Whether `-` or `~` has this type of operand.
-fn takes_unary(operator: lexer.Kind, kind: types.Type) -> bool {
-    if operator == lexer.kind_tilde {
-        return types.is_integer(kind)
-    }
-    return types.is_signed(kind) or types.is_float(kind)
-}
-
-fn binary_type(
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: ref program.Facts,
-    here: parser.Node,
-    s: mut State,
-) -> types.Type {
-    let operator = tokens.rows[here.name].kind
-    let left = here.child
-    let right = tree.nodes.rows[left].next
-    if operator == lexer.kind_and or operator == lexer.kind_or {
-        if fails(facts, left) or fails(facts, right) {
-            report(mut s.fault, 4002, here.name)
-            return types.type_unknown
-        }
-        return types.type_bool
-    }
-    if operator == lexer.kind_shl or operator == lexer.kind_shr {
-        // The amount has no part in the type of the whole.
-        if check_shift(facts, left, right, here.name, mut s) {
-            return facts.nodes.rows[left].kind
-        }
-        return types.type_unknown
-    }
-    let first = first_of_pair(tree, facts, left)
-    let kind = pair_type(tokens, tree, facts, first, select(first == left, right, left), mut s)
-    if types.is_known(kind) and not takes(operator, kind) {
-        report(mut s.fault, 4002, here.name)
-        return types.type_unknown
-    }
-    if program.is_comparison(operator) {
-        return types.type_bool
-    }
-    return kind
-}
-
-fn call_type(
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: ref program.Facts,
-    node: i32,
-    s: mut State,
-) -> types.Type {
-    let here = tree.nodes.rows[node]
-    let fact = facts.nodes.rows[node]
-    let built_in = fact.id < symbols.name_clock_end
-    var kind = types.type_unknown
-    if built_in and not fact.bad {
-        if fact.id == symbols.name_print or fact.id == symbols.name_assert {
-            kind = types.type_none
-        } else {
-            kind = built_in_type(tokens, tree, facts, node, mut s)
-        }
-    } else if fact.symbol != parser.nothing and not fact.bad {
-        kind = facts.functions.rows[fact.symbol].result
-    }
-    if kind == types.type_none and tree.nodes.rows[here.parent].kind != parser.node_block {
-        return types.type_unknown
-    }
-    return kind
-}
-
-// The type of a call of a built-in that gives a value.
-fn built_in_type(
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: ref program.Facts,
-    node: i32,
-    s: mut State,
-) -> types.Type {
-    let here = tree.nodes.rows[node]
-    let id = facts.nodes.rows[node].id
-    let argument = facts.nodes.rows[here.child].kind
-    if id <= symbols.name_bool {
-        let kind = types.type_i8 + types.Type(id)
-        if has_type(facts, here.child) {
-            if not types.is_numeric(kind) or not types.is_numeric(argument) or kind == argument {
-                report(mut s.fault, 4014, here.name)
-                return types.type_unknown
-            }
-        }
-        return kind
-    }
-    var kind = types.type_unknown
-    let left = left_of_pair(tokens, tree, facts, node)
-    if left != parser.nothing {
-        let right = tree.nodes.rows[left].next
-        let first = first_of_pair(tree, facts, left)
-        kind = pair_type(tokens, tree, facts, first, select(first == left, right, left), mut s)
-        if id == symbols.name_select {
-            return kind
-        }
-    } else {
-        if id == symbols.name_wrapping_shl {
-            let amount = tree.nodes.rows[here.child].next
-            if has_type(facts, amount) and not types.is_unsigned(facts.nodes.rows[amount].kind) {
-                report(mut s.fault, 4015, here.name)
-                return types.type_unknown
-            }
-        }
-        kind = select(has_type(facts, here.child), argument, types.type_unknown)
-    }
-    if types.is_known(kind) and not types.is_integer(kind) {
-        report(mut s.fault, 4001, anchor(tokens, tree, here.child))
-        return types.type_unknown
-    }
-    return kind
-}
-
-// Literal expressions.
-//
-// Gives a whole literal expression its type (6.1) and checks its parts. They are the
-// nodes before it, each operand before its operator, so no walk is needed.
-fn type_literal(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: mut program.Facts,
-    root: i32,
-    s: mut State,
-) {
-    let fact = facts.nodes.rows[root]
-    if fact.wanted == types.type_unknown {
-        facts.nodes.rows[root].kind = types.type_unknown
-        return
-    }
-    var kind = select(fact.float, types.type_f64, types.type_i64)
-    if types.is_numeric(fact.wanted) {
-        kind = fact.wanted
-    }
-    var kept = true
-    for node in program.first_part(tree, root)..root + 1 {
-        let here = tree.nodes.rows[node]
-        var code: i32 = 0
-        var token = here.first
-        var bad = false
-        if here.child == parser.nothing {
-            let folded = program.is_folded(tokens, tree, node)
-            code = literal_fault(source, tokens.rows[token], kind, folded)
-            if folded {
-                token -= 1
-            }
-        } else {
-            let next = tree.nodes.rows[here.child].next
-            bad = facts.nodes.rows[here.child].bad or next != parser.nothing and facts.nodes.rows[next].bad
-            if not bad and here.kind != parser.node_paren and not operates(tokens, tree, node, kind) {
-                code = 4002
-                token = here.name
-            }
-        }
-        if code != 0 {
-            report(mut s.fault, code, token)
-            kept = kept and code == 4001
-            bad = true
-        }
-        facts.nodes.rows[node].kind = kind
-        facts.nodes.rows[node].bad = bad
-    }
-    if not kept {
-        facts.nodes.rows[root].kind = types.type_unknown
-    }
-}
-
-// Whether the operator of a part of a literal expression has this type of operands.
-fn operates(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32, kind: types.Type) -> bool {
-    let here = tree.nodes.rows[node]
-    let operator = tokens.rows[here.name].kind
-    if here.kind == parser.node_binary {
-        return takes(operator, kind)
-    }
-    return takes_unary(operator, kind)
-}
-
-// The error of a number that has to take this type, or 0. `folded` is whether a `-`
-// belongs to it.
-fn literal_fault(source: ref []u8, token: lexer.Token, kind: types.Type, folded: bool) -> i32 {
-    if (token.kind == lexer.kind_float) != types.is_float(kind) {
-        return 4001
-    }
-    if folded and types.is_unsigned(kind) {
-        return 4002
-    }
-    var fits = true
-    if kind == types.type_f32 {
-        fits = not numbers.is_infinite_f32(source, token)
-    } else if kind == types.type_f64 {
-        fits = not numbers.is_infinite_f64(source, token)
-    } else {
-        // The smallest value is one further from 0 than the largest one.
-        let more: u64 = select(folded, 1, 0)
-        fits = numbers.integer_value(source, token) <= types.largest(kind) + more
-    }
-    return select(fits, 0, 4004)
+    let wish = expressions.wish_for(kind)
+    expressions.check_expression(source, tokens, tree, names, mut facts, node, wish, mut s)
 }
 
 // Programs.
 //
 // Adds the errors of phases 4 and 5 to `faults`, in the order of the file: one for each
-// function, and a missing `main` before them, at the token -1.
+// declaration, and a missing `main` before them, at the token -1.
 //
-// Heads are checked three times. First without doubt, to find which names are doubtful (17.2).
-// Then all of them again with these names, for the types that calls need. Then each one once
-// more, just before its body: this makes its parameters visible there, and finds its error in the
-// order of the file.
+// Declarations are checked first without doubt, to find which names are doubtful (17.2). If any
+// is, they are checked again with these names: what they give is unknown now.
 pub fn check(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     names: mut symbols.Names,
     facts: mut program.Facts,
-    faults: mut Pool[Fault],
+    around: mut order.Order,
+    faults: mut Pool[program.Fault],
 ) {
-    declare(tree, mut names, mut facts)
-    let count = facts.functions.rows.len
-    var has_main = false
-    for i in 0..count {
-        let node = facts.functions.rows[i].node
-        let id = facts.nodes.rows[node].id
-        has_main = has_main or id == symbols.name_main
-        var s = State{function: i32(i), result: types.type_none, doubt: false, fault: no_fault}
-        check_head(tree, mut names, mut facts, mut s)
-        if s.fault.code != 0 {
-            names.list.rows[id].doubtful = true
-        }
+    declarations.declare(tree, mut names, mut facts)
+    order.find(tree, names, mut facts, mut around)
+    declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, false)
+    if facts.too_large != parser.nothing {
+        // What only a constant with an error needs has no value, and so no error from it.
+        order.find_needed(tree, names, mut facts, around)
+        declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, false)
     }
-    if not has_main {
-        let missing = insert(mut faults, Fault{code: 3006, token: parser.nothing})
-        names.list.rows[symbols.name_main].doubtful = true
+    let any = find_doubtful(mut names, facts)
+    if not any {
+        check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)
+        return
     }
-    check_functions(source, tokens, tree, mut names, mut facts, true, mut faults)
+    if is_main_missing(facts) {
+        let missing = insert(mut faults, program.Fault{code: 3006, token: parser.nothing})
+    }
+    declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, true)
+    check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)
     if faults.rows.len == 0 {
-        // Perhaps there are only errors that follow from each other. Then the first one is
-        // reported (17.2).
-        var any = false
-        for i in 0..count {
-            any = any or names.list.rows[facts.nodes.rows[facts.functions.rows[i].node].id].doubtful
-        }
-        if any {
-            check_functions(source, tokens, tree, mut names, mut facts, false, mut faults)
-        }
+        // There are only errors that follow from each other. Then the first one is reported
+        // (17.2).
+        declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, false)
+        check_bodies(source, tokens, tree, mut names, mut facts, false, mut faults)
     }
 }
 
-// Without `doubt`, only the first error counts.
-fn check_functions(
+// Marks the names of 17.2 and gives whether there are any.
+fn find_doubtful(names: mut symbols.Names, facts: ref program.Facts) -> bool {
+    var any = false
+    for i in 0..facts.declarations.rows.len {
+        let declared = facts.declarations.rows[i]
+        if declared.fault.code != 0 or declared.cycle != parser.nothing {
+            names.list.rows[facts.nodes.rows[declared.node].id].doubtful = true
+            any = true
+        }
+    }
+    if is_main_missing(facts) {
+        names.list.rows[symbols.name_main].doubtful = true
+        any = true
+    }
+    return any
+}
+
+fn is_main_missing(facts: ref program.Facts) -> bool {
+    for i in 0..facts.declarations.rows.len {
+        if facts.nodes.rows[facts.declarations.rows[i].node].id == symbols.name_main {
+            return false
+        }
+    }
+    return true
+}
+
+// Checks the bodies of the functions whose head is right, and collects the errors of all
+// declarations. Without `doubt`, only the first one counts.
+fn check_bodies(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     names: mut symbols.Names,
     facts: mut program.Facts,
     doubt: bool,
-    faults: mut Pool[Fault],
+    faults: mut Pool[program.Fault],
 ) {
-    let count = facts.functions.rows.len
-    // All heads before the first body: a call needs the head of what it calls.
-    for i in 0..count {
-        var s = State{function: i32(i), result: types.type_none, doubt: doubt, fault: no_fault}
-        check_head(tree, mut names, mut facts, mut s)
-    }
-    for i in 0..count {
-        var s = State{function: i32(i), result: types.type_none, doubt: doubt, fault: no_fault}
-        check_head(tree, mut names, mut facts, mut s)
-        if s.fault.code == 0 {
+    let count = i32(facts.declarations.rows.len)
+    for row in 0..count {
+        let sort = program.sort_of(tree, facts, row)
+        if sort == parser.node_fn and facts.declarations.rows[row].fault.code == 0 {
+            var s = state.begin(facts, row, doubt)
             check_body(source, tokens, tree, mut names, mut facts, mut s)
+            facts.declarations.rows[row].fault = s.fault
         }
-        if s.fault.code != 0 {
-            let h = insert(mut faults, s.fault)
+        var fault = facts.declarations.rows[row].fault
+        if row == facts.too_large and fault.code == 0 {
+            fault = program.Fault{code: 9001, token: tree.nodes.rows[facts.declarations.rows[row].node].name}
+        }
+        if fault.code != 0 {
+            let h = insert(mut faults, fault)
             if not doubt {
                 return
             }

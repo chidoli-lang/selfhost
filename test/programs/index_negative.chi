@@ -1,0 +1,26 @@
+// An index below zero: the first index is checked before the second is worked out.
+struct Pair {
+    a: i32
+    b: [3]i32
+}
+
+fn at(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn say(n: i32) -> i32 {
+    print(n)
+    return n
+}
+
+fn change(a: mut i32, n: i32) {
+    a = n
+}
+
+fn main() {
+    var p: [2]Pair = zeroed()
+    let one = at(1)
+    print(p[one - 1].b[0])
+    print(p[at(-1)].b[at(1)])
+}
