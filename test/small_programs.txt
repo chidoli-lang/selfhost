@@ -2278,3 +2278,22 @@ let c1: V3 = Ok(1)
 union V3 {
     A(Option[[c1]i32])
 }
+=== q15_required_type_of_another_kind
+let c1: Some = c4?
+fn f2() -> Option[V2] {
+    return zeroed() + v2
+}
+struct S2 {
+    x: [c1]i32
+}
+union V2 {
+    B
+}
+fn f3(a: S2) -> V2 {
+    var w1: [c1 + 1]Option[bool]
+    return (zeroed() + w1)
+}
+fn f4(b: Option[S2]) -> Option[V2] {
+    let v2: [c1 + 1]Result[i32, bool] = []
+    return select(true, v2, b)
+}
