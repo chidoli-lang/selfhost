@@ -91,6 +91,7 @@ fn compile(
         nodes: alloc_pool(mut work, parser.node_capacity(length)),
         functions: alloc_pool(mut work, program.function_capacity(length)),
         columns: alloc_pool(mut work, lexer.token_capacity(length)),
+        wrong_main: parser.nothing,
     }
     symbols.begin(mut names, length)
     program.begin(source, tokens, tree, mut names, mut facts)

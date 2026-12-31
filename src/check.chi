@@ -41,12 +41,19 @@ fn report(fault: mut Fault, code: i32, token: i32) {
 
 // Declarations.
 //
-// Lets each function be found by its name, but only the first one of a name (4.2).
-fn declare(tree: ref parser.Tree, names: mut symbols.Names, facts: ref program.Facts) {
-    for i in 0..facts.functions.rows.len {
+// Lets each function be found by its name, but only the first one of a name (4.2). Also
+// finds the first wrong `main`: with a parameter or a result, so its body comes later.
+fn declare(tree: ref parser.Tree, names: mut symbols.Names, facts: mut program.Facts) {
+    let count = facts.functions.rows.len
+    for i in 0..count {
         let id = facts.nodes.rows[facts.functions.rows[i].node].id
         if id >= symbols.name_clock_end and names.list.rows[id].function == parser.nothing {
             names.list.rows[id].function = i32(i)
+        }
+        let first = tree.nodes.rows[facts.functions.rows[i].node].child
+        let wrong = id == symbols.name_main and tree.nodes.rows[first].kind != parser.node_block
+        if wrong and facts.wrong_main == parser.nothing {
+            facts.wrong_main = i32(i)
         }
     }
 }
@@ -61,7 +68,10 @@ fn check_head(
     let row = s.function
     let node = tree.nodes.rows[facts.functions.rows[row].node]
     let id = facts.nodes.rows[facts.functions.rows[row].node].id
-    if id < symbols.name_clock_end or names.list.rows[id].function != row {
+    if row == facts.wrong_main {
+        // It can be a second `main` too, but then this is what 4.7 asks for.
+        report(mut s.fault, 3006, node.name)
+    } else if id < symbols.name_clock_end or names.list.rows[id].function != row {
         report(mut s.fault, 3002, node.name)
     } else if not names.list.rows[id].snake {
         report(mut s.fault, 3003, node.name)
@@ -83,10 +93,6 @@ fn check_head(
     facts.functions.rows[row].parameters = count
     facts.functions.rows[row].result = result
     s.result = result
-    if id == symbols.name_main and (count > 0 or result != types.type_none) {
-        // A second one has E3002 already.
-        report(mut s.fault, 3006, node.name)
-    }
     child = node.child
     for tree.nodes.rows[child].kind == parser.node_param {
         bind(tree, mut names, facts, child, mut s)
@@ -551,8 +557,11 @@ fn check_expression(
     }
 }
 
+// A type that is only a default is for literal expressions, and is not passed down in
+// others (6.2): in `x << wrapping_add(1, 1)` the amount is an `i64`.
 fn expect(facts: mut program.Facts, node: i32, wanted: types.Type, required: bool, second: bool) {
-    facts.nodes.rows[node].wanted = wanted
+    let usable = required or facts.nodes.rows[node].literal or not types.is_known(wanted)
+    facts.nodes.rows[node].wanted = select(usable, wanted, types.type_none)
     facts.nodes.rows[node].required = required
     facts.nodes.rows[node].second = second
     facts.nodes.rows[node].bad = false
@@ -1084,7 +1093,7 @@ pub fn check(
     facts: mut program.Facts,
     faults: mut Pool[Fault],
 ) {
-    declare(tree, mut names, facts)
+    declare(tree, mut names, mut facts)
     let count = facts.functions.rows.len
     var has_main = false
     for i in 0..count {

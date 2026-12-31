@@ -357,8 +357,9 @@ fn follow_for(
         endless = false
         body = tree.nodes.rows[body].next
     }
-    // One time through the body is enough: a value that it gives is there earlier than on
-    // the way into the loop only for its own variables, and those start again.
+    // Once through the body is enough. The way back to its start has every value that the way
+    // into the loop has, so it takes none away. And a `let` from outside is an error at its
+    // first assignment in the body already.
     follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut s)
     s.loops -= 1
     if endless {

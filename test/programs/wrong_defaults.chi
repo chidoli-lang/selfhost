@@ -1,0 +1,31 @@
+// The `u32` of a shift amount is only a default: it is for literals, and is not passed down
+// into other expressions (6.2). So these amounts are `i64`.
+fn in_call(x: u32) {
+    print(x << wrapping_add(1, 1))
+}
+
+fn in_select(x: u32) {
+    print(x >> (select(true, 1, 2)))
+}
+
+fn in_shift(x: u32) {
+    print(wrapping_shl(x, 1 << 1))
+}
+
+fn assigned(x: u32) {
+    var y = x
+    y <<= wrapping_neg(1)
+}
+
+// The operand typed first is a byte, and only then the minus would be wrong for a `u32`.
+fn in_pair(x: u32) {
+    print(x << ('a' - (-wrapping_add(1, 1))))
+}
+
+fn right(x: u32) {
+    print(x << (1 + 2))
+    print(x << wrapping_add(1, u32(1)))
+    let y: u32 = wrapping_add(1, 1)
+}
+
+fn main() {}

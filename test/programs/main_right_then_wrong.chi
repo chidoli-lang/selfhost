@@ -1,0 +1,8 @@
+// The first wrong `main` has E3006, also after a right one. The next one has E3002 (4.7).
+fn main() {}
+
+fn main(a: i32) {}
+
+fn main() -> i32 {
+    return 1
+}

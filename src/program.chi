@@ -45,6 +45,8 @@ pub struct Facts {
     functions: Pool[Function]
     // For each token the column where it begins.
     columns: Pool[i32]
+    // The function of the first `main` that is not a valid one, or `nothing` (4.7).
+    wrong_main: i32
 }
 
 // A function has at least six tokens.
