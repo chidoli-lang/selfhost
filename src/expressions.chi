@@ -173,6 +173,7 @@ fn enter(
     let here = tree.nodes.rows[node]
     let wish = wish_of(facts, node)
     facts.nodes.rows[node].constant = s.constant
+    check_mark(tokens, tree, mut facts, node, mut s)
     if facts.nodes.rows[node].literal {
         return parser.nothing
     }
@@ -392,15 +393,7 @@ fn enter_call(
         expect_parameters(tokens, tree, mut facts, node, declaration, mut s)
         return here.child
     }
-    var argument = here.child
-    for argument != parser.nothing {
-        if tree.nodes.rows[argument].kind == parser.node_mut {
-            state.report(mut s, 4021, tree.nodes.rows[argument].first)
-            facts.nodes.rows[node].bad = true
-        }
-        argument = tree.nodes.rows[argument].next
-    }
-    if facts.nodes.rows[node].bad or id == symbols.name_zeroed {
+    if id == symbols.name_zeroed {
         return here.child
     }
     if meaning == state.means_distinct {
@@ -409,6 +402,27 @@ fn enter_call(
         return here.child
     }
     return enter_built_in(tree, mut facts, node, mut s)
+}
+
+// An argument has a `mut` that its parameter does not take, or lacks one (6.20). This is asked when it is the
+// turn of this argument, so an error in the one that is typed before it comes first, as in the official compiler.
+fn check_mark(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    node: i32,
+    s: mut state.State,
+) {
+    let here = tree.nodes.rows[node]
+    let role = facts.nodes.rows[node].role
+    let marked = here.kind == parser.node_mut and role != program.role_mut and not facts.nodes.rows[here.parent].bad
+    if marked or role == program.role_unmarked {
+        state.report(mut s, 4021, state.anchor(tokens, tree, node))
+        facts.nodes.rows[here.parent].bad = true
+        facts.nodes.rows[node].role = program.role_operand
+        facts.nodes.rows[node].wanted = types.type_unknown
+        facts.nodes.rows[node].required = false
+    }
 }
 
 // Gives the arguments an unknown expected type, and gives their number.
@@ -470,8 +484,10 @@ fn expect_parameters(
             role = program.role_ref
         }
         if marked != (mode == lexer.kind_mut) {
-            state.report(mut s, 4021, state.anchor(tokens, tree, argument))
-            expect(tree, mut facts, argument, unknown_wish)
+            // See `check_mark`.
+            var wish = unknown_wish
+            wish.role = select(marked, program.role_operand, program.role_unmarked)
+            expect(tree, mut facts, argument, wish)
         } else {
             let kind = facts.nodes.rows[parameter].kind
             expect(tree, mut facts, argument, want(kind, role))
@@ -497,7 +513,9 @@ fn enter_built_in(
         if types.is_known(wish.kind) and types.is_array(facts.types, wish.kind) {
             let element = facts.types.rows[i32(wish.kind)].element
             expect(tree, mut facts, here.child, want(element, program.role_used))
-        } else if wish.kind != types.type_unknown {
+        } else if wish.kind == types.type_unknown {
+            expect(tree, mut facts, here.child, unknown_wish)
+        } else {
             // The type of the value is not known then either.
             state.report(mut s, select(wish.kind == types.type_none, 4009, 4001), here.name)
             facts.nodes.rows[node].bad = true
@@ -540,6 +558,8 @@ fn enter_brackets(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s:
         if checked {
             return expect_pair(tree, mut facts, here.child, unknown_wish)
         }
+        // The arguments are read, but not checked against anything: not even a `mut` is wrong.
+        facts.nodes.rows[node].bad = true
         return here.child
     }
     let of_option = checked or id == symbols.name_some
@@ -822,6 +842,9 @@ fn follow(
     }
     let left = left_of_pair(tokens, tree, facts, parent)
     if left == parser.nothing {
+        if whole.kind == parser.node_call and whole.child == node and facts.nodes.rows[parent].id == symbols.name_ok_or {
+            check_option(tokens, tree, mut facts, parent, node, mut s)
+        }
         return next
     }
     let first = first_of_pair(tree, facts, left)
@@ -1427,6 +1450,28 @@ fn call_type(
     return built_in_type(tokens, tree, mut facts, node, mut s)
 }
 
+// Without an expected type the first argument of `ok_or` has to be an `Option`. This comes before the second
+// one is looked at.
+fn check_option(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    call: i32,
+    argument: i32,
+    s: mut state.State,
+) {
+    let kind = facts.nodes.rows[argument].kind
+    if facts.nodes.rows[call].bad or facts.nodes.rows[call].wanted != types.type_none or not types.is_known(kind) {
+        return
+    }
+    if facts.types.rows[i32(kind)].form != types.form_option {
+        state.report(mut s, 4001, state.anchor(tokens, tree, argument))
+        facts.nodes.rows[call].bad = true
+        return
+    }
+    use_value(tokens, tree, mut facts, argument, mut s)
+}
+
 // The type of a call of `Some`, `Ok`, `Err` or `ok_or`.
 fn case_type(
     tokens: ref Pool[lexer.Token],
@@ -1447,14 +1492,8 @@ fn case_type(
         last = tree.nodes.rows[here.child].next
         failure = facts.nodes.rows[last].kind
         if types.is_known(element) {
-            let option = facts.types.rows[i32(element)]
-            if option.form == types.form_option {
-                use_value(tokens, tree, mut facts, here.child, mut s)
-                element = option.element
-            } else {
-                state.report(mut s, 4001, state.anchor(tokens, tree, here.child))
-                element = types.type_unknown
-            }
+            // It is an `Option`, see `check_option`.
+            element = facts.types.rows[i32(element)].element
         }
     }
     if not use_part(tokens, tree, mut facts, last, here.name, mut s) {
@@ -1557,7 +1596,7 @@ fn built_in_type(
                 check_use(tokens, tree, mut facts, second, mut s)
             }
             let either = facts.nodes.rows[left].place or facts.nodes.rows[right].place
-            if kind == types.type_str and not either {
+            if kind == types.type_str and not either and facts.nodes.rows[node].wanted != types.type_unknown {
                 state.report(mut s, 4001, state.anchor(tokens, tree, first))
                 return types.type_unknown
             }

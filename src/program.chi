@@ -39,6 +39,9 @@ pub let role_mut: Role = 5
 // The argument for a parameter with `ref`.
 pub let role_ref: Role = 6
 
+// An argument without the `mut` that its parameter needs.
+pub let role_unmarked: Role = 7
+
 // About a node of the tree, in the same row.
 pub struct Fact {
     // The value of a number or a `bool` in a constant expression. A negative number has the bits
