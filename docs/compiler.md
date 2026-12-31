@@ -28,7 +28,7 @@ step that brings what they protect, not a step of their own.
 | --- | --- |
 | 5 | One module. Functions with parameters by value, all number types and `bool`, `let` and `var`, assignment, `if`, `for`, `return`, `break`, `continue`, all operators, conversions, `print` of these types, `assert`, `select`, the `wrapping_` and `saturating_` functions, byte literals. Initialization and flow (8.1, 8.3 to 8.6), the stack budget (11.3) |
 | 6 | Global constants and their evaluation, distinct types, structs, arrays, `str`; `zeroed`, `filled`, `copy`; `ref` and `mut` parameters; partial initialization (8.2), copies (9) and borrows (8.7). `ref` and `mut` of a slice come with the slices, in step 8. A struct with a pool or a list in it too |
-| 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, the `checked_` functions |
+| 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, `ok_or`, the `checked_` functions. Payloads that are slices or handles, and functions such as `get` that give an `Option` of them, come with step 8; `module.Union.Case` with step 9 |
 | 8 | Arenas, slices, lists, pools and handles; `copy_string`, `is_utf8`; views that must not leave their arena (9.6 and others), rows held by a loop (8.8) |
 | 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. How it gets the imported files and tells a library from a program is decided at the start of this step |
 | 10 | A judgement |
@@ -142,13 +142,20 @@ A union is a struct with the tag and a C union of the payloads. A `match` keeps 
 so a long place is written once, and jumps to its arms with a `switch`. Each arm copies its payload
 first. `e?` checks the tag, and its value is a temporary like that of a call.
 
-**Ways out.** The calls of the `defer`s of a block stand once, at the end of its block, the last one first, each
-with a label. A way out of the block (its end, `break`, `continue`, `return` or `?`) puts a number for its kind
+**Ways out.** The calls of the `defer`s of a block stand once, at the end of its block, each with a label
+and a jump to the one before it, so they run from the last to the first. A way out of the block (its end, `break`, `continue`, `return` or `?`) puts a number for its kind
 in the variable `way` and jumps to the call that was registered last at this place. After the calls, a `switch` on `way`
 goes on: to the last registered call of the next block outside, or to the target. Which call that is
 follows from the place in the source. So writing the blocks needs only two rows on the way down: the last `defer`
 of the function so far, and the last one in the innermost loop. `return` and `?` put the value of the
 function in the variable `result` before, which no deferred call can change.
+
+14.15 lets the arms that leave to the same point share a label. That is not taken over: each way out has its own
+jump. It was measured with a `match` of 5,000 arms in which most leave: clang needs less time for this C than the
+whole `chidoli build` ([log](../log/7-unions-and-match.md#speed-and-memory)).
+
+**Payloads.** A payload that is a struct, a union, an `Option` or a `Result` is an array of one element in the C.
+14.3 leaves out structs with only simple fields; one rule for all is shorter.
 
 A constant is a static object. If it consists only of literals, its C has them as data. All
 others are filled by one C function, `chd_constants`, before `main` runs. It writes each part once,

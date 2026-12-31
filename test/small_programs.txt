@@ -1320,3 +1320,38 @@ fn main() {
     u(checked_div(top, 0))
     u(checked_rem(top, 10))
 }
+=== ways_out_of_loops
+fn f(n: i64) -> i64 {
+    defer print("outside")
+    var sum = 0
+    for i in 0..4 {
+        if i == 0 {
+            defer print("inside")
+            sum += 1
+        }
+        if i == n {
+            return sum + 10
+        }
+        if i == n + 1 {
+            continue
+        }
+        if i == n + 2 {
+            break
+        }
+        for {
+            defer print("inner")
+            sum += 1
+            if i == n + 3 {
+                return 7
+            }
+            break
+        }
+    }
+    print("after")
+    return sum
+}
+fn main() {
+    for n in -4..5 {
+        print(f(n))
+    }
+}

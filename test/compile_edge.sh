@@ -277,6 +277,11 @@ arms arms_defer_1000 1000 defer
 { printf 'union U0 {\n    A([2]i32)\n    B\n}\n'; awk 'BEGIN { for (i = 1; i < 999; i++) printf "union U%d {\n    A(U%d)\n    B\n}\n", i, i - 1 }'; } > "$EDGE_TEMP/unions"
 { cat "$EDGE_TEMP/unions"; printf 'let g: U998 = zeroed()\nfn f(x: U998) -> U998 {\n    return copy(x)\n}\nfn main() {\n    let x: U998 = zeroed()\n    match f(copy(x)) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n    match copy(g) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n}\n'; } > "$edge/unions_1000.chi"
 { cat "$EDGE_TEMP/unions"; printf 'fn f(x: ref Option[U998]) {}\nfn g(x: ref U998) {\n    let y = Some(copy(x))\n}\nfn main() {}\n'; } > "$edge/unions_1001.chi"
+# The same without a payload in the innermost one.
+for n in 1000 1001; do
+    awk -v n=$n 'BEGIN { print "union U0 {\n    B\n}"; for (i = 1; i < n; i++) printf "union U%d {\n    A(U%d)\n    B\n}\n", i, i - 1
+        print "fn main() {}" }' > "$edge/unions_empty_$n.chi"
+done
 { echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    let u = U.C65535\n    let v = U.C65536\n}\n'; } > "$edge/cases_65536_wrong.chi"
 { echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    match U.C65535 {\n'; repeat 'U.C# {}\n' 65535; printf 'U.C65535 {\nprint(1)\n}\n    }\n}\n'; } > "$edge/cases_65536.chi"
 { echo 'union U {'; repeat '    C#(u8)\n' 65537; printf '}\nfn main() {}\n'; } > "$edge/cases_65537.chi"
