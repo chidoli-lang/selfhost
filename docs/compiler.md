@@ -87,6 +87,33 @@ The lexer and the parser stay as they are. Each arrow is a module, and what one 
 kept beside the tree: a slice with one entry for each node, or a pool. The tree itself is
 not changed. The first author decides the details and writes them below.
 
+## Data
+
+| What | Choice | Reason |
+| --- | --- | --- |
+| Names | Each name gets a number when it is first seen. A pool of names, and a table from a hash to a row of it, in a second pool. The names of the language have fixed numbers | A string cannot be stored in a struct or be a key of a map. Two numbers are compared at once, and a constant such as `name_print` can be used in a condition |
+| Visible locals | Each name has one field: the declaration that is visible now, or none. The end of a block takes its names away | No two visible locals can have the same name (4.4), so no stack of blocks is needed |
+| Types | A distinct `i32`. The primitive types have fixed numbers, in the order of their names; later types will be rows of a table after them | Two types are the same if their numbers are |
+| Facts about nodes | One pool with a row for each node of the tree: number of the name, what it means, type, expected type, and flags | The tree is not changed. One struct instead of one slice for each fact, because each slice would be a parameter of nearly every function |
+| Facts about functions | A pool: node, number of parameters, result, frame cost | The head of every function is known before the first body is checked |
+| Expressions | Walked along the links of the tree, without calls. After the types are known, their nodes are read in the order of the pool, which is the order of evaluation | They can be as deep as the file has tokens. Blocks are at most 256 deep, so statements use calls |
+| Errors | In phases 4 and 5 the first one found in a function is kept, each operand before its operator. In phase 6 the one with the first place | An error found later may only follow from the first one. For phase 6 the place decides (13.3) |
+| Initialization | For each variable without a first value two bits: has a value on every path here, on some path. The sets are in one pool, with a place for each open block | Loops and branches only need copies, `and` and `or` of whole words |
+| Not taken in | One pass over all nodes before any name is checked, with a number for each feature. Their names and steps are in [`test/features.txt`](../test/features.txt) | `unsupported` comes before all errors of the later phases |
+
+**The C.** One C function for each function, without blocks inside: `if`, loops, `and` and
+`or` are jumps to labels. So deep source gives no deep C, which may have 256 brackets
+only. Every local and every value of an operation is a C variable whose name has the row of its
+node, such as `v12` and `t15`, declared at the start of the function. Literals and names that cannot change
+stand for themselves. Operations that can stop are small functions of the runtime, one for
+each type, with the line and the column as their last arguments.
+
+**Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
+each line, so the compiler needs no file but its input.
+
+**Memory.** As in the [formatter](design.md#data), every capacity follows from the length of
+the source. The text of the C has at most 320 bytes for each node, and the names.
+
 ## What is recorded
 
 As in the [first goal](design.md#what-is-recorded), one file for each step in

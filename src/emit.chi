@@ -757,6 +757,7 @@ fn write_conversion(
     write_position(tokens, facts, here.name, mut out, mut used)
 }
 
+// `q` holds the arguments; `p` is the struct of this function itself.
 // The braces end the life of the struct, so that the C compiler can use its place again.
 fn write_user_call(
     source: ref []u8,
@@ -773,7 +774,7 @@ fn write_user_call(
     output.write_text("  { ", mut out, mut used)
     if here.child != parser.nothing {
         write_label("const struct p", fact.symbol, mut out, mut used)
-        output.write_text(" p = {", mut out, mut used)
+        output.write_text(" q = {", mut out, mut used)
         var argument = here.child
         for argument != parser.nothing {
             write_value(source, tokens, tree, facts, argument, mut out, mut used)
@@ -792,7 +793,7 @@ fn write_user_call(
     }
     write_function_name(source, tokens, tree, facts, fact.symbol, mut out, mut used)
     if here.child != parser.nothing {
-        output.write_text("(&p", mut out, mut used)
+        output.write_text("(&q", mut out, mut used)
     } else {
         output.write_text("(", mut out, mut used)
     }

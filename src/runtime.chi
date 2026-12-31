@@ -26,6 +26,10 @@ pub fn write_head(out: mut []u8, used: mut i64) {
     line("#include <string.h>", mut out, mut used)
     line("#include <unistd.h>", mut out, mut used)
     line("", mut out, mut used)
+    // These would tell about the program, such as `a == a` in it, not about the C.
+    line("#pragma GCC diagnostic ignored \"-Wtautological-compare\"", mut out, mut used)
+    line("#pragma GCC diagnostic ignored \"-Wxor-used-as-pow\"", mut out, mut used)
+    line("", mut out, mut used)
     line("typedef int8_t i8;", mut out, mut used)
     line("typedef int16_t i16;", mut out, mut used)
     line("typedef int32_t i32;", mut out, mut used)

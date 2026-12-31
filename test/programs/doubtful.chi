@@ -1,0 +1,43 @@
+// Errors that only follow are not reported (17.2).
+fn first(a: Missing) -> i32 {
+    return a + 1.5
+}
+
+fn print(a: i32) {}
+
+fn Second() -> bool {
+    return true
+}
+
+fn double() {}
+
+fn double(a: i32) -> i32 {
+    return a
+}
+
+fn uses_first() {
+    let x: bool = first(1, 2, 3)
+    let y: f32 = first(true) + 1.5
+}
+
+fn uses_print() {
+    print()
+    let z = print(1) + 1
+    assert(print)
+}
+
+fn uses_second() {
+    if Second() + 1 {}
+}
+
+fn uses_double() {
+    double(unknown)
+}
+
+fn shadow(double: i64) -> i64 {
+    return double
+}
+
+fn main() {
+    let first = 1
+}

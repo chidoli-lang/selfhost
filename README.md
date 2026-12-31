@@ -22,7 +22,9 @@ experiment was then [judged](log/4-judgement.md): AI agents can write a program 
 size in Chidoli, and two detours are proposed as changes of the language.
 
 The second goal has begun: a [compiler](docs/compiler.md) for the part of the language
-that `src/` itself uses, so that in the end it compiles itself.
+that `src/` itself uses, so that in the end it compiles itself. Its first step compiles
+programs with numbers, `bool`, functions and all statements for them; anything else is
+reported as `unsupported`.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for
@@ -33,9 +35,10 @@ Its plan is in [docs/design.md](docs/design.md), the records are in
 
 ## Building
 
-`./build.sh` makes `out/format`, the formatter ([docs/format.md](docs/format.md)), and
+`./build.sh` makes `out/format`, the formatter ([docs/format.md](docs/format.md)),
 `out/lex` and `out/parse`, which show its first two steps
-([docs/tokens.md](docs/tokens.md), [docs/tree.md](docs/tree.md)). These scripts
+([docs/tokens.md](docs/tokens.md), [docs/tree.md](docs/tree.md)), and `out/compile`, the compiler,
+which writes C ([docs/compiler.md](docs/compiler.md#what-the-program-does)). These scripts
 compare them with the official compiler:
 
 | Script | Compares |
@@ -44,6 +47,7 @@ compare them with the official compiler:
 | `test/parse.sh`, `test/parse_edge.sh` | All errors up to the syntax: the same |
 | `test/parens.sh`, `test/parens_edge.sh` | The tree, by the C that a file gives with all its parentheses: in the test files, and in random mixtures of operators |
 | `test/format.sh`, `test/format_edge.sh` | The layout, byte for byte: of the test files, and of files with a random layout, at the limits, very long or very deep |
+| `test/compile.sh`, `test/compile_edge.sh` | The errors of a program, or what it does when its C is built: for the test files, by their headers, and for own programs, at the limits, very long or very deep |
 
 They need, from commit `19c06c25` of
 [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli):

@@ -13,7 +13,7 @@
 # output, exit code and the place of the stop. A test in test/compile.txt was the same
 # before, so it must not be `unsupported`.
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 LC_ALL=C
 export LC_ALL
 
@@ -25,6 +25,10 @@ run_program() {
     # shellcheck disable=SC2086
     if ! $COMPILE_CC $COMPILE_FLAGS "$@" "$part/a.c" -o "$part/a" -lm 2> "$part/message"; then
         problem="C: $(head -n 1 "$part/message")"
+        return
+    fi
+    if [ -s "$part/message" ]; then
+        problem="a warning for the C: $(head -n 1 "$part/message")"
         return
     fi
     # A wrong program may run or write forever.
@@ -62,10 +66,13 @@ if [ "${1:-}" = --part ]; then
         got=$?
         if [ $got -eq 3 ]; then
             read -r word line column feature rest < "$part/a.c"
+            case "$word $line$column" in
+            "unsupported "*[!0-9]* | "unsupported ") word= ;;
+            esac
             if [ "$word" = unsupported ] && [ -n "$feature" ] && [ -z "$rest" ]; then
                 echo "unsupported $feature $file"
             else
-                echo "DIFFERS $file: no feature: $(head -n 1 "$part/a.c")"
+                echo "DIFFERS $file: exit code 3, but $(head -n 1 "$part/a.c")"
             fi
             continue
         fi

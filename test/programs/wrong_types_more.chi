@@ -1,0 +1,36 @@
+// One error in each function.
+fn case_a(a: i32) {}
+
+fn case_b(x: i64) {
+    x = 1
+}
+
+fn case_c() {
+    for i in 0..3 {
+        i += 1
+    }
+}
+
+fn case_d() {
+    let x: i32
+    x += 1
+}
+
+fn case_e() {
+    let x = 1
+    x = 1
+}
+
+fn case_u(a: u8) -> u8 {
+    return -a
+}
+
+fn case_v(a: f32) -> f32 {
+    return a % 2.0
+}
+
+fn case_w(a: i32) {
+    let b = i32(a)
+}
+
+fn main() {}

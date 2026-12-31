@@ -13,8 +13,7 @@ import program
 import symbols
 import types
 
-// An error, at a token. Those of one declaration are found one after the other, and the
-// first one in the file is kept.
+// An error, at a token.
 pub struct Fault {
     // 0 for none.
     code: i32
@@ -32,8 +31,10 @@ struct State {
 
 let no_fault = Fault{code: 0, token: 0}
 
-pub fn report(fault: mut Fault, code: i32, token: i32) {
-    if fault.code == 0 or token < fault.token or token == fault.token and code < fault.code {
+// An error after the first one may only follow from it, so it is left out. Any error of a
+// declaration may be the one that is reported (13.3).
+fn report(fault: mut Fault, code: i32, token: i32) {
+    if fault.code == 0 {
         fault = Fault{code: code, token: token}
     }
 }
@@ -83,10 +84,8 @@ fn check_head(
     facts.functions.rows[row].result = result
     s.result = result
     if id == symbols.name_main and (count > 0 or result != types.type_none) {
-        // Only the first wrong one has this error.
-        if names.list.rows[id].function == row or main_is_right(tree, names, facts, id) {
-            report(mut s.fault, 3006, node.name)
-        }
+        // A second one has E3002 already.
+        report(mut s.fault, 3006, node.name)
     }
     child = node.child
     for tree.nodes.rows[child].kind == parser.node_param {
@@ -94,12 +93,6 @@ fn check_head(
         child = tree.nodes.rows[child].next
     }
     unbind(tree, mut names, facts, node.child)
-}
-
-// Whether the first function with this name is a right `main`.
-fn main_is_right(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, id: i32) -> bool {
-    let first = tree.nodes.rows[facts.functions.rows[names.list.rows[id].function].node]
-    return tree.nodes.rows[first.child].kind == parser.node_block
 }
 
 // The type that a node names, or an unknown one.
@@ -662,8 +655,13 @@ fn enter_call(
         count += 1
         child = tree.nodes.rows[child].next
     }
+    let doubtful = is_doubtful(names, fact.id, s)
+    let used = tree.nodes.rows[here.parent].kind != parser.node_block
+    if used and not doubtful and name.local == parser.nothing and gives_nothing(facts, fact.id, name.function) {
+        report(mut s.fault, 4017, here.name)
+    }
     var wrong = true
-    if is_doubtful(names, fact.id, s) {
+    if doubtful {
         // No error, by 17.2.
     } else if fact.id < symbols.name_clock_end {
         wrong = count != argument_count(fact.id)
@@ -712,6 +710,14 @@ fn enter_call(
         return expect_pair(tree, mut facts, here.child, fact.wanted, fact.required)
     }
     return here.child
+}
+
+// Whether the function that is called has no result. It is a row of `functions`, or `nothing`.
+fn gives_nothing(facts: ref program.Facts, id: i32, function: i32) -> bool {
+    if function == parser.nothing {
+        return id == symbols.name_print or id == symbols.name_assert
+    }
+    return facts.functions.rows[function].result == types.type_none
 }
 
 // The left operand of the pair among the operands of this node, or `nothing`.
@@ -928,7 +934,6 @@ fn call_type(
         kind = facts.functions.rows[fact.symbol].result
     }
     if kind == types.type_none and tree.nodes.rows[here.parent].kind != parser.node_block {
-        report(mut s.fault, 4017, here.name)
         return types.type_unknown
     }
     return kind

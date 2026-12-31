@@ -90,7 +90,7 @@ pub fn check_flow(
         let body = last_child(tree, function.node)
         follow_block(tokens, tree, facts, body, 0, mut sets, mut s)
         if s.reached and s.fault.code == 0 and function.result != types.type_none {
-            check.report(mut s.fault, 5005, tree.nodes.rows[body].last)
+            report(mut s.fault, 5005, tree.nodes.rows[body].last)
         }
         if s.fault.code != 0 {
             let h = insert(mut faults, s.fault)
@@ -118,6 +118,14 @@ fn last_child(tree: ref parser.Tree, node: i32) -> i32 {
         child = tree.nodes.rows[child].next
     }
     return child
+}
+
+// Of two errors, the one that is first in the file is kept, and at the same place the one with
+// the lower code (13.3).
+fn report(fault: mut check.Fault, code: i32, token: i32) {
+    if fault.code == 0 or token < fault.token or token == fault.token and code < fault.code {
+        fault = check.Fault{code: code, token: token}
+    }
 }
 
 // Where two sets begin in `rows`: 0 for those of this point.
@@ -176,7 +184,7 @@ fn follow_block(
     for node != parser.nothing and s.fault.code == 0 {
         let here = tree.nodes.rows[node]
         if not s.reached {
-            check.report(mut s.fault, 5006, here.first)
+            report(mut s.fault, 5006, here.first)
             return
         }
         if here.kind == parser.node_let or here.kind == parser.node_var {
@@ -204,7 +212,7 @@ fn follow_block(
 // `break` or `continue`.
 fn follow_jump(here: parser.Node, sets: mut Sets, s: mut Flow) {
     if s.loops == 0 {
-        check.report(mut s.fault, 5007, here.first)
+        report(mut s.fault, 5007, here.first)
         return
     }
     if here.kind == parser.node_break {
@@ -221,7 +229,7 @@ fn read(tree: ref parser.Tree, facts: ref program.Facts, expression: i32, sets: 
         if tree.nodes.rows[i].kind == parser.node_name {
             let variable = facts.nodes.rows[facts.nodes.rows[i].symbol].symbol
             if is_followed(tree, facts, facts.nodes.rows[i].symbol) and not has(sets, 0, variable) {
-                check.report(mut s.fault, 5001, tree.nodes.rows[i].name)
+                report(mut s.fault, 5001, tree.nodes.rows[i].name)
             }
         }
     }
@@ -268,7 +276,7 @@ fn follow_assign(
     let some = width_of(i64(s.count))
     if tree.nodes.rows[declaration].kind == parser.node_let {
         if sets.depths.rows[variable] != s.loops or has(sets, some, variable) {
-            check.report(mut s.fault, 5002, tree.nodes.rows[here.child].first)
+            report(mut s.fault, 5002, tree.nodes.rows[here.child].first)
         }
     }
     put_bit(mut sets, 0, variable, true)

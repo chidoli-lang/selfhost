@@ -1,0 +1,10 @@
+// Without `main`, its name gives no further error.
+fn start() {
+    main(1)
+    let x: i32 = main() + 1.5
+}
+
+fn other() {
+    main = 1
+    print(Main())
+}

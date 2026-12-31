@@ -1,0 +1,61 @@
+// One error in each function.
+fn i32() {}
+
+fn some_name(some_name: i32) {}
+
+fn twice(a: i32, a: i32) {}
+
+fn BigName() {}
+
+fn parameter(Big: i32) {}
+
+fn type_names(i32: i32) {}
+
+fn result() -> result {}
+
+fn hides(a: i32) {
+    if true {
+        let a = 1
+    }
+}
+
+fn sees_itself() {
+    let a = a
+}
+
+fn after_block() {
+    if true {
+        let a = 1
+    }
+    a = 1
+}
+
+fn role() {
+    let a = hides
+}
+
+fn role_type() {
+    let a: hides = 1
+}
+
+fn role_call(a: i32) {
+    a()
+}
+
+fn role_type_as_value() {
+    let a = i64
+}
+
+fn assigns_function() {
+    hides = 1
+}
+
+fn a_() {}
+
+fn a__b() {}
+
+fn a1_b2() {
+    let a__b = 1
+}
+
+fn main() {}

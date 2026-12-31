@@ -1,0 +1,79 @@
+// Loops at the ends of the types, and ways out of loops in loops.
+fn find(limit: i32) -> i32 {
+    for i in 0..limit {
+        for j in 0..limit {
+            if i * j == 42 {
+                return i * 100 + j
+            }
+            if j > i {
+                break
+            }
+        }
+    }
+    return -1
+}
+
+fn steps(start: u64) -> i64 {
+    var n = start
+    var count = 0
+    for {
+        if n == 1 {
+            return count
+        }
+        count += 1
+        if n % 2 == 0 {
+            n /= 2
+            continue
+        }
+        n = n * 3 + 1
+    }
+}
+
+fn main() {
+    let top: i8 = 127
+    let bottom: i8 = -128
+    var sum: i64 = 0
+    for i in bottom..top {
+        sum += i64(i)
+    }
+    print(sum)
+    let most: u64 = 18446744073709551615
+    for i in most - 3..most {
+        print(i)
+    }
+    let last: u8 = 255
+    for i in 250..last {
+        print(i)
+    }
+    for i in last..250 {
+        print(i)
+    }
+    print(find(5))
+    print(find(20))
+    print(steps(27))
+    var n: u16 = 0
+    for n < 65535 {
+        n += 5
+    }
+    print(n)
+    var once: i32
+    for {
+        once = 3
+        break
+    }
+    print(once)
+    let chosen: bool
+    if once == 3 {
+        chosen = true
+    } else if once == 4 {
+        return
+    } else {
+        chosen = false
+    }
+    print(chosen)
+    for i in 0..3 {
+        let part: i64
+        part = i * i
+        print(part)
+    }
+}

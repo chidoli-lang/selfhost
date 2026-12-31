@@ -1,0 +1,6 @@
+// `main` can call itself, until the budget ends.
+fn main() {
+    print(1)
+    let deeper = 1
+    main()
+}
