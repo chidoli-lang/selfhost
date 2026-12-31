@@ -86,7 +86,7 @@ pub fn pool_bytes(length: i64) -> i64 {
 
 pub fn begin(sets: mut Sets, variables: i64) {
     for i in 0..row_capacity(variables) {
-        let h = insert(mut sets.rows, 0)
+        drop insert(mut sets.rows, 0)
     }
     for i in 0..variables {
         drop insert(mut sets.depths, 0)

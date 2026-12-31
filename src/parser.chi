@@ -467,7 +467,7 @@ fn parse_declaration(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i3
     let marked = kind_at(tokens, first) == lexer.kind_noalloc
     if marked {
         tree.state.at += 1
-        let line = expect(tokens, mut tree, lexer.kind_newline)?
+        drop expect(tokens, mut tree, lexer.kind_newline)?
     }
     let public = kind_at(tokens, tree.state.at) == lexer.kind_pub
     if public {
@@ -1498,7 +1498,7 @@ fn parse_named(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
             tree.state.at += 1
             let name = expect(tokens, mut tree, lexer.kind_name)?
             if kind_at(tokens, name + 1) == lexer.kind_open_paren {
-                let size = parse_list(tokens, mut tree, mut list, lexer.kind_close_paren, Element.Payload)?
+                drop parse_list(tokens, mut tree, mut list, lexer.kind_close_paren, Element.Payload)?
             }
             return Ok(add(mut tree, node_value, first, first, list))
         }
@@ -1566,7 +1566,7 @@ fn parse_element(
         }
         Element.Init {
             let name = expect(tokens, mut tree, lexer.kind_name)?
-            let colon = expect(tokens, mut tree, lexer.kind_colon)?
+            drop expect(tokens, mut tree, lexer.kind_colon)?
             let value = parse_expression(tokens, mut tree)?
             return Ok(add(mut tree, node_init, first, name, one_child(value)))
         }
