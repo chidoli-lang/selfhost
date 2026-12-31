@@ -6,7 +6,7 @@ learned the new forms, `src/` uses them, and this log counts what that changed. 
 had not seen that work.
 
 The work began at 06:05, and the first code was written at 06:09. The syntax was committed at 06:29, the checks and the C at 06:58,
-the changed `src/` at 07:06. This log was finished at 08:02; only the closing tests came after it. There were no pauses.
+the changed `src/` at 07:06. This log was finished at 08:02; only the closing tests, and the repairs after a review, came after it. There were no pauses.
 
 | Part | Time |
 | --- | --- |
@@ -26,7 +26,7 @@ see "Hard to read" for those that had not.
 | A `let` that nobody reads | 78: 28 `insert`, 21 `expect`, 9 `leave`, 20 others | 0 | 60 are a `drop` now, 18 a call with a `?` alone (one more came with the new syntax). The number of lines is the same: each of these lines stays a line. A reader sees at once that nobody needs the value. One of the 78 was a real leftover, an unused local in `emit.chi`; it had looked like the 77 others and was found only by this count |
 | A `Result` whose value has no meaning | 7 functions | 0 | They are `Result[Fault]` and end with `return Ok`. `lexer.scan` gave the number of tokens, which no caller used. `expect` and `parse_list` still give a value, because some callers need it, so the others write `drop expect(…)?` |
 | A `match` with an empty arm | 6 | 0 | 4 were `Some(x) {}`, 2 were `None {}` |
-| A `match` where an `is` is shorter | 2 | 0 | Both had `None { return stop }` and one more `return stop` inside |
+| A `match` where an `is` is shorter | 2 | 0 | Both in `constants.chi`, with `None { return stop }`. The unsigned one had a second `return stop` inside |
 | `match` in all | 15 | 7 | The 7 need both cases |
 | `parser.nothing`, -1 for no row, in lines of code | 322 | 324 | Not changed, see below. The new checks brought new lines with it, one search lost its lines |
 | Lines of the changed parts | – | 16 fewer in the commit that changed `src/`, and 30 fewer without `check.chi`, where a repair is in the same commit | 9 `is`, 60 `drop`, 7 `Result[E]` |
@@ -42,7 +42,7 @@ What is still missing, each seen in `src/`:
 - **Leaving when there is none.** 10 of the 36 `if x == nothing {` only leave: `return`, `break` or `continue`. The code after
   them needs the row. `if e is None { return … }` does not give the payload to the code after it. Only `?` does, and only if the function
   has a fitting result.
-- **`and` with `is`, and `is Some` without a name.** 108 lines ask for `nothing` in a larger condition. With `is` this is one `if` in another, or
+- **`and` with `is`, and `is Some` without a name.** 66 lines ask for `nothing` in a larger condition. With `is` this is one `if` in another, or
   a payload that nobody reads, which is the first detour again in a new place.
 - **A loop with `is`.** 52 loops are `for child != nothing {`.
 - **`==` for an `Option`.** Two rows that may be missing are compared at some places.
@@ -59,14 +59,34 @@ Tried, and the answer is **no for what is stored, yes for a search**.
 The two times are for the two inputs of "Speed and memory", medians of 31 runs. The first trial gave the same results in all
 tests that were run with it, but it was not better to read:
 
-- Most places know from the kind of a node, or from an earlier check, that the row is there. Of 316 reads of `child` 26 ask, of 149 of `next`
-  6, of 47 of `parent` 1. With an `Option` all others need an unpacking, so a function `declaration_of` came back that gives -1 for `None`.
+- Most places know from the kind of a node, or from an earlier check, that the row is there. With an `Option` these need an unpacking, so
+  a function `declaration_of` came back that gives -1 for `None`. The next table counts such places for the links of a node.
 - The missing forms above made nested `if`s.
 - One place became better: the search for the next declaration that a constant needs, whose only caller asks at once. This one was kept
   (`next_needed` in `order.chi`, 1 line less).
 
-So an `Option` is right for the result of a function that searches and whose callers all ask at once. A chain of rows stays with
--1. This is no fault of `is`: the reason is that a tree in a pool is known by its kinds.
+How the three links of a node are read. "Through a local" is a read that goes into a local which the same function compares with `nothing`:
+
+| Link | Reads | Compared at once | Through a local | Of these, the local of a loop | Neither |
+| --- | --- | --- | --- | --- | --- |
+| `child` | 315 | 26 | 26 | 19 | 263 |
+| `next` | 133 | 5 | 48 | 39 | 80 |
+| `parent` | 45 | 1 | 8 | 4 | 36 |
+
+A link that is given to a function which asks there is under "neither", so the number of those that ask is a little too small.
+
+What rests on what:
+
+- For `child` and `parent` the count speaks against an `Option`: five of six reads, and four of five, do not ask.
+- For `next` it does not: two of five reads ask. There the reason is another one: most of those that ask belong to a loop, and `is` has no form for a
+  loop, so each would become a `for` with a `match` or an `if` in it.
+- The measured cost, about 4 MB and 2 to 5 % of the time, is for all three links together and comes from larger rows alone. No code with links as `Option` was
+  written, so its lines and its time are not known. The time is near the noise of the machine; the memory is not.
+- For the two fields of a name the trial was real: 22 lines more, no gain and no loss in time.
+
+So the answer stays "no" for now. For `child`, `parent` and the names it rests on how they are read. For `next` it rests on the missing
+loop and on the memory; if the language gets such a loop, `next` should be tried again. An `Option` is right for the result of a
+function that searches and whose callers all ask at once.
 
 ### The commands
 
@@ -103,9 +123,42 @@ grep -hE '^ *(Some\(.*\)|None|Ok\(.*\)|Err\(.*\)) \{\}' src/*.chi | wc -l       
 grep -hE 'Result\[[A-Za-z.]*\]' src/*.chi | grep -v '^ *//' | wc -l                        # Result[E]
 grep -hE '^ *(\} else )?if [^ ]+ == (parser\.)?nothing \{' src/*.chi | wc -l               # asks for no row
 grep -hA1 -E '^ *if [^ ]+ == (parser\.)?nothing \{' src/*.chi | grep -cE '^ *(return|break|continue)'   # and leaves
-grep -hE '(and|or|not) .*nothing|nothing (and|or)' src/*.chi | grep -vE '^ *//' | wc -l    # in a larger condition
+grep -hE '\b(and|or|not) .*nothing|nothing (and|or)\b' src/*.chi | grep -vE '^ *//' | wc -l    # in a larger condition
 grep -hE '^ *for .*nothing' src/*.chi | wc -l                                              # loops
-grep -o "\.child\b" src/*.chi | wc -l; grep -oE "\.child (==|!=) (parser\.)?nothing" src/*.chi | wc -l
+cat src/*.chi | awk -v link=child -f links.awk                                              # or next, parent
+```
+
+`links.awk`:
+
+```awk
+# How the links of a node are read, for link=child, next or parent: directly compared with `nothing`, through a
+# local that the same function compares with it, or neither. A write `x.child = v` is counted apart.
+function flush(  i, line, rest, name, n, k) {
+    for (i = 1; i <= rows; i++) {
+        line = text[i]
+        n = gsub("[.]" link "([^a-z_0-9(]|$)", "&", line)
+        if (n == 0) continue
+        if (line ~ "[.]" link " [-+]?= ") { writes++; n-- }
+        k = gsub("[.]" link " (==|!=) (parser[.])?nothing", "&", line)
+        direct += k; n -= k
+        name = ""
+        if (line ~ "^ *((let|var) )?[a-z_0-9]+ = .*[.]" link "$" && n == 1) {
+            name = line; sub(/ = .*/, "", name); sub(/^ *((let|var) )?/, "", name)
+        }
+        if (name != "" && body ~ "(^|[^a-z_0-9.])" name " (==|!=) (parser[.])?nothing") {
+            passed++; n--
+            if (body ~ "\n *for ([^\n]* )?" name " != (parser[.])?nothing") loops++
+        }
+        other += n
+    }
+    rows = 0; body = ""
+}
+{ sub(/ *\/\/.*/, "") }
+# Fields with this name in other structs: chains of pairs, names and marks, and the state of the layout.
+{ $0 = $0 " "; while (match($0, /((^|[^a-z_])(s|pair|name)|(pairs|marks)[.]rows[[][^.]*[]]|head_of[(][^)]*[)][]])[.]next[^a-z_0-9]/)) $0 = substr($0, 1, RSTART + RLENGTH - 6) "other" substr($0, RSTART + RLENGTH - 1); sub(/ $/, "") }
+/^(pub )?fn / { flush() }
+{ text[++rows] = $0; body = body "\n" $0 }
+END { flush(); printf "%s: reads %d, direct %d, through a local %d, of them of a loop %d, neither %d; writes %d\n", link, direct + passed + other, direct, passed, loops, other, writes }
 ```
 
 An unread `let` is one that nothing reads before the next `let` of the same name in the function. A first version of the
@@ -154,7 +207,7 @@ More comparisons, all with the official compiler as the judge:
 | `test/compile.sh --sanitize` | 5,374 files | 0 |
 | `test/parse_forms.sh`: the forms of section 37 in a complete grid, only their syntax | 27,144 programs | 0 |
 | `test/grids_lost.sh`: each operand of `is` and `drop`, each kind of type, in each place | about 3,150 programs, 156 of them run with sanitizers | 0 |
-| All of `test/compile_edge.sh`, with these grids, stops, and frames to the byte | 4,251 programs | 0 |
+| All of `test/compile_edge.sh`, with these grids, stops, and frames to the byte | 4,253 programs after the review, 4,251 before | 0 |
 | `test/compile_stack.sh`, with a new shape for the forms of section 37 | 763 programs, twenty of the new shape | 0 over the limit |
 | `test/changed.sh`: tests in which one word was changed | 5,328 programs when `src/` was changed, 444 at the end | 0 |
 | `test/parse_edge.sh`, `test/format_edge.sh` | 12,694 and 5,900 when the syntax was done, 6,694 and 5,900 at the end | 0 |
@@ -201,6 +254,27 @@ Mistakes in tests, which would have hidden bugs:
 - A small program of an earlier step had `Result[i32]` for the error of the missing second type. In v0.6.0 it is right, so
   the program tested nothing. The script noticed it by itself: a program with only E3006 is a difference.
 
+## Independent checks and review
+
+Another agent reviewed this step and compared about 14,000 programs of its own with the official compiler. No wrong program was accepted, no right one
+rejected, and no output and no C was wrong. All that it found was in the tests and in this log. The repairs were made from 08:34 to 08:42; `src/` did not change.
+
+- **Two programs with one name.** `test/compile_edge.sh` wrote `is_after_else.chi` twice, so the long one, with 5,000 `else if`, never ran. The same change
+  had replaced `matches_126`, 126 `match` in each other, a test of step 7, and this log did not say so. Both run now. The script fails if any two programs get the same
+  name, also those from the grids and the lists.
+- **Small programs that tested nothing.** In `v6_types_with_one_error` a global `n` and parameters `n` gave E3002 in four functions, which hid
+  `r == r`, `zeroed()`, a wrong `Result` and `r.len`. In `v6_the_name_in_the_block` a function was called that did not exist. A script then
+  listed each function of the new programs whose only error is E3001 or E3002. It found one more kind: the grid of `drop` and `is` used `min(1, 2)`, which the
+  language does not have, in 223 functions. They were meant for a built-in function with a plain value, and call `saturating_add` now. After the repair both compilers still agree
+  on all of them.
+- **Wrong numbers in this log.** The lines that ask for `nothing` in a larger condition were 108, because the pattern also found the `or` in `for`; they are 66. The
+  reads of links that ask were 26 of 316, 6 of 149 and 1 of 47, because reads through a local were missed, and writes and fields of other structs with
+  the same name were counted. The reason given for `parser.nothing` is now a different one for `next`.
+- **Wrong statements in this log.** Two about the specification of `drop` and about the two `match` in `constants.chi`; both are corrected above.
+
+These are the mistakes that the logs of the steps before warned of: a test that does not test its subject passes in silence. The checks of
+the author looked for errors of syntax and for programs with only E3006, not for this.
+
 ## Hard to read
 
 - `failure == type_none` meant "an `Option`" in `with_brackets`, and `element == type_none` had no meaning. A `Result[E]` turned that around. Nothing
@@ -212,10 +286,10 @@ Mistakes in tests, which would have hidden bugs:
 
 ## Findings about the specification and the official compiler
 
-- 3.7, 3.14 and 37.2 say of `move`, `mut` and `drop` that the longest expression that the grammar allows is read, and that what stands after it
-  changes nothing. By this `drop a? ?` and `drop a[0](1)` would be E2011 at the `a`. The official compiler gives E2001 at the token after for `a? ?`, `a?[0]`,
-  `a? 1` and `a[0](1)`, but E2011 for `(a)(1)`. It takes the first four as a syntax error *in* the expression. The specification does
-  not say where that ends. The grid of `test/parse_forms.sh` found it.
+- 37.2 says that what stands after the expression changes nothing, and that a syntax error in it is the only error. For `drop a[0](1)` and
+  `drop a?[0]` the specification decides: 3.2 and 3.20 name both as E2001, at the `(` and at the `[`. `a? ?` and `a? 1` follow from 3.20 in the same way. What
+  stays open is `drop (a)(1)`: the official compiler gives E2011, but by 3.2 a call of something that is no name is E2001. The grid of
+  `test/parse_forms.sh` found it.
 - `if e is None(v) {` for a type that must not be lost is E4039 and E4007 at the same token. 13.3 allows both. The official order, E4039, was taken.
 - No difference was found that is an error of the official compiler.
 

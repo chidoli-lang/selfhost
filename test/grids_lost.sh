@@ -172,7 +172,7 @@ checked_add(1, 2)
 checked_add(1, "a")
 wrapping_add(1, 2)
 is_utf8("a")
-min(1, 2)
+saturating_add(1, 2)
 main()
 t9
 END
@@ -370,7 +370,8 @@ sed '/^early /d' "$folder/some" | functions borrows 19 "$folder/before"
 
 # Programs that run: a function for each two types of a value and an error, passed on in functions with other
 # values and without one, and what `is` finds in an `Option` of the type, in each kind of place.
-awk -v folder="$folder" 'BEGIN {
+awk -v folder="$folder" "$(cat test/fresh.awk)"'
+BEGIN {
     count = split("-|i64|bool|u8|f64|[3]u8|T|U|Option[i64]|Result[bool]|Result[u8,i64]|Option[T]|[2]Result[i64]", type, "|")
     split("-|-7|true|200|0.5|[1, 2, 3]|T{a: 9, b: 8, c: false}|U.A([5, 6])|Some(4)|Err(true)|Ok(3)|Some(T{a: 1, b: 2, c: true})|[Ok, Err(6)]", value, "|")
     split("-|print(x)|print(x)|print(x)|print(x)|print(x[0])\\nprint(x[2])|print(x.a)\\nprint(x.b)\\nprint(x.c)|match copy(x) {\\nU.A(v) {\\nprint(v[1])\\n}\\nU.B(v) {\\nprint(v)\\n}\\nU.C {\\nprint(\"C\")\\n}\\n}|if x is Some(v) {\\nprint(v)\\n}\\nif x is None {\\nprint(\"None\")\\n}|match x {\\nOk {\\nprint(\"fine\")\\n}\\nErr(v) {\\nprint(v)\\n}\\n}|match x {\\nOk(v) {\\nprint(v)\\n}\\nErr(v) {\\nprint(v)\\n}\\n}|if x is Some(v) {\\nprint(v.b)\\nprint(v.c)\\n}|for i in 0..2 {\\nmatch x[i] {\\nOk {\\nprint(i)\\n}\\nErr(v) {\\nprint(v)\\n}\\n}\\n}", show, "|")
@@ -378,6 +379,7 @@ awk -v folder="$folder" 'BEGIN {
     for (t = 1; t <= count; t++) gsub(/\\n/, "\n", show[t])
     for (t = 1; t <= count; t++) for (e = 2; e <= count; e++) {
         file = folder "/grid_run_" t "_" e ".chi"
+        fresh(file, folder)
         print "struct T {\na: u8\nb: i64\nc: bool\n}\nunion U {\nA([2]i32)\nB(bool)\nC\n}\nfn note(n: i64) -> i64 {\nprint(n)\nreturn n\n}\nfn say(n: ref str) {\nprint(n)\n}" > file
         for (i = 2; i <= count; i++) if (i == t || i == e) printf "fn show%d(x: ref %s) {\n%s\n}\n", i, type[i], show[i] > file
         # Only these need a `copy`, and it is an error for others (9.3).

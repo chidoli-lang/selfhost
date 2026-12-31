@@ -7595,6 +7595,7 @@ if n == 1 {} else if a is None {}
 }
 fn main() {}
 === v6_the_name_in_the_block
+fn put_out(o: Option[i64]) {}
 fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
 if o is Some(x) {}
 print(x)
@@ -7712,10 +7713,10 @@ struct A {
 struct B {
     r: Result[i64, B]
 }
-let n: i64 = 1
+let number: i64 = 1
 fn t1(a: Result[str]) {}
 fn t2(a: Result[zork]) {}
-fn t3(a: Result[n]) {}
+fn t3(a: Result[number]) {}
 fn t4(a: Result[List[i64]]) {}
 fn t5(a: Result[Result[bool]]) {}
 fn t8(a: ref []Result[i64]) {}
