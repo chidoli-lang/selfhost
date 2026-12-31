@@ -83,35 +83,38 @@ pub fn decimal(source: ref []u8, token: lexer.Token) -> Decimal {
     return number
 }
 
-// Whether a float literal is infinite after rounding (6.3): from half a step above
-// the largest number of the type on, because a tie goes to the even neighbor, and
-// that is the infinity. `limit` has the digits of this number, a whole one. The
-// comparison is one of digits, so it is exact however long the literal is.
-fn reaches(source: ref []u8, token: lexer.Token, limit: ref str) -> bool {
+// Whether a float literal is less than (-1), equal to (0) or greater than (1) a number of the same
+// form: 0.`digits` times the power of ten `scale`, whose first digit is not 0. The comparison is
+// one of digits, so it is exact however long the literal is.
+fn compare(source: ref []u8, token: lexer.Token, digits: ref str, scale: i64) -> i32 {
     let number = decimal(source, token)
-    if number.zero or number.scale != limit.len {
-        return not number.zero and number.scale > limit.len
+    if number.zero or number.scale < scale {
+        return -1
+    }
+    if number.scale > scale {
+        return 1
     }
     var place = 0
     for i in number.first..number.end {
         let b = source[i]
         if b >= '0' and b <= '9' {
-            if place == limit.len {
-                return true
+            var other = '0'
+            if place < digits.len {
+                other = digits[place]
             }
-            if b != limit[place] {
-                return b > limit[place]
+            if b != other {
+                return select(b > other, 1, -1)
             }
             place += 1
         }
     }
     // The digits that are left out are all 0.
-    for i in place..limit.len {
-        if limit[i] != '0' {
-            return false
+    for i in place..digits.len {
+        if digits[i] != '0' {
+            return -1
         }
     }
-    return true
+    return 0
 }
 
 // The number after `e`, or 0. A huge one is cut: no source has so many digits that it
@@ -130,16 +133,43 @@ fn exponent_value(source: ref []u8, start: i64, end: i64) -> i64 {
     return select(negative, -value, value)
 }
 
-// 2^128 - 2^103.
+// Whether a float literal is infinite after rounding (6.3): from half a step above the largest
+// number of the type on, because a tie goes to the even neighbor, and that is the infinity.
+// Here 2^128 - 2^103.
 pub fn is_infinite_f32(source: ref []u8, token: lexer.Token) -> bool {
-    return reaches(source, token, "340282356779733661637539395458142568448")
+    return compare(source, token, "340282356779733661637539395458142568448", 39) >= 0
 }
 
 // 2^1024 - 2^970.
 pub fn is_infinite_f64(source: ref []u8, token: lexer.Token) -> bool {
-    return reaches(
+    let order = compare(
         source,
         token,
         "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792",
+        309,
     )
+    return order >= 0
+}
+
+// Whether a float literal is 0 after rounding: up to half of the smallest number of the type,
+// because 0 is even. Here 2^-150.
+pub fn is_zero_f32(source: ref []u8, token: lexer.Token) -> bool {
+    let order = compare(
+        source,
+        token,
+        "700649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015625",
+        -45,
+    )
+    return order <= 0
+}
+
+// 2^-1075.
+pub fn is_zero_f64(source: ref []u8, token: lexer.Token) -> bool {
+    let order = compare(
+        source,
+        token,
+        "24703282292062327208828439643411068618252990130716238221279284125033775363510437593264991818081799618989828234772285886546332835517796989819938739800539093906315035659515570226392290858392449105184435931802849936536152500319370457678249219365623669863658480757001585769269903706311928279558551332927834338409351978015531246597263579574622766465272827220056374006485499977096599470454020828166226237857393450736339007967761930577506740176324673600968951340535537458516661134223766678604162159680461914467291840300530057530849048765391711386591646239524912623653881879636239373280423891018672348497668235089863388587925628302755995657524455507255189313690836254779186948667994968324049705821028513185451396213837722826145437693412532098591327667236328125",
+        -323,
+    )
+    return order <= 0
 }

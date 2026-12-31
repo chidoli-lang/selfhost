@@ -8,19 +8,19 @@
 
 | File | Lines | What |
 | --- | --- | --- |
-| `check.chi` | 1,156 | Names and types |
-| `emit.chi` | 918 | The C of a program |
-| `flow.chi` | 375 | Initialization and flow |
+| `check.chi` | 1,199 | Names and types |
+| `emit.chi` | 937 | The C of a program |
+| `flow.chi` | 376 | Initialization and flow |
 | `subset.chi` | 294 | What is not taken in yet |
 | `runtime.chi` | 279 | The C that every program needs |
 | `symbols.chi` | 263 | Names as numbers |
-| `program.chi` | 190 | The facts about nodes and functions |
+| `program.chi` | 194 | The facts about nodes and functions |
 | `compile_main.chi` | 152 | The exported functions |
-| `numbers.chi` | 145 | Values of literals |
+| `numbers.chi` | 175 | Values of literals |
 | `types.chi` | 72 | Types |
 | `costs.chi` | 41 | Frame costs |
-| Together | 3,885 | |
-| `compile.c` | 98 | Files, memory, the stack |
+| Together | 3,982 | |
+| `compile.c` | 105 | Files, memory, the stack |
 
 Runs of the compiler (`check`) on the new code:
 
@@ -53,19 +53,26 @@ More comparisons. All use the official compiler as the judge:
 | What | Number | Differences at the last run |
 | --- | --- | --- |
 | `test/compile.sh --sanitize` | 5,153 files | 0 |
-| `test/compile_edge.sh`: own programs, at the limits, very long, very deep | 68 | 0 |
+| `test/compile_edge.sh`: own programs, at the limits, very long, very deep | 73 | 0 |
 | Test files with random changes, not in this repository | 27,000 | 0 that matter: 3 report another error of the same declaration, which 13.3 allows |
 | Random programs without errors, not in this repository | 2,400, and 360 with sanitizers | 0 |
-| Amounts of shifts, conditions and other places with 32 expressions each | 576 | 0 |
-| Real frames of 269 functions against their costs | 269 | None over the limit; the worst uses 0.44 of its cost, 4 are allowed |
+| Amounts of shifts, conditions and other places with 32 expressions each, not in this repository | 576 | 0 |
+| Each operator, conversion and call with an unknown value, in 21 places, not in this repository; the main ones are in `test/programs` | 1,617 | 0 |
+| `test/compile_stack.sh`: real frames against costs | 799 functions in 509 programs | None over the limit; the worst uses 0.22 of what is allowed |
+| Random functions, only their real frames, not in this repository | 269 | None over the limit, and the crash below was not seen |
 
-The random programs ran before the last changes of `check.chi`. These changes are about
-errors only.
+The lines with "not in this repository" cannot be repeated from here: the scripts that made the
+input were thrown away. The random ones also ran before the review below, so before the changes of
+`check.chi`, of the literals and of `noinline`. The first two lines and `test/compile_stack.sh`
+ran after it. The times below cannot be repeated exactly either; the programs in
+[`test/speed`](../test/speed) can be measured again, `big` cannot be made again.
 
 **Can the test fail?** Four wrong compilers were built on purpose. Another code for one
 error: 8 files differ. No check of the width of a shift, with `--sanitize`: 27. `select`
 reported as unsupported: 18, by the list in `test/compile.txt`. A stop in the compiler
-itself: 38.
+itself: 38. After the review: the compiler before `noinline` gives 16 differences in
+`test/compile_stack.sh`, `check.chi` before the review two in `test/compile_edge.sh`, and a line for
+a test that does not exist one in `test/compile.sh`.
 
 ## Detours
 
@@ -109,7 +116,7 @@ In the Chidoli code:
 5. The `u32` for the amount of a shift is only a default (6.2), but it was passed down into
    calls: `x << wrapping_add(1, 1)` was accepted, and is E4015. Found by the random changes, in
    one of 24,000 files, and there only as another error code. **No official test has this**:
-   all 1,024 were the same before the repair. It was the only case in which a wrong program
+   all 1,024 were the same before the repair. It is the only case known in which a wrong program
    was accepted.
 6. After a right `main`, the first wrong one had E3002. By 4.7 it has E3006. 13.3 allows both,
    so it was no wrong answer. Found by the random changes.
@@ -122,6 +129,38 @@ to 3, for example `1e10` for `1.0e10`, so they tested nothing of this step. Foun
 at which errors they gave. A wrong compiler, built on purpose, was put in place while another
 comparison used it. That comparison was done again with a copy.
 
+## The review
+
+Another agent reviewed the step after all of the above was written. It found what the tests had
+not shown. Everything is repaired.
+
+| Finding | Why it was missed | Now |
+| --- | --- | --- |
+| **A right program crashed** with exit code 3. Clang put a function with hundreds of values into a small one that calls itself. Each round needed the large frame, but the budget counted the small cost | Frames were measured once, by a script outside of the repository, on random functions: none was large and called by a recursive one in one place | Every function is `noinline`. `test/compile_stack.sh` compares the reports of `-fstack-usage` with four times the cost (11.8) |
+| False errors that follow from a doubtful name (17.2): `let x: i32 = bad(1) == 1` gave an E4001 | The programs for 17.2 had a doubtful call only as the operand of `+`, whose type depends on it, not in a comparison, a conversion or another call | The whole is unknown if an operand is |
+| `bad(1)[true]` had no E4006 | The same | The index is checked alone |
+| A float literal of 100,000 digits made C that clang does not build | No test and no own program had a literal that long | 800 digits, and a 1 for the rest |
+| Clang warned about a literal that is rounded to 0 | `compile_edge.sh` did not look at warnings, `compile.sh` did, but has no such test | The C has 0, and both scripts look |
+| A path with a byte below 0x20 was accepted (12.3) | Not thought of | Exit code 2 |
+| A line of `test/compile.txt` for a test that is gone was not noticed; clang did not get all flags of 14.9 | Not thought of | `compile.sh` fails; `test/c_flags.sh` has the flags |
+
+**`noinline` or the rule of 11.8.** The official compiler lets the C compiler put functions into
+others, measures the frames, and builds again without this if one is too large. `out/compile`
+writes C and does not see the frames, so it takes the safe way. The cost, in processor time (median
+of 9 runs):
+
+| Program in `test/speed` | With `noinline` | Before | Official |
+| --- | --- | --- | --- |
+| `fib` | 1.21 s | 1.21 s | 1.21 s |
+| `small_functions` | 0.77 s | 0.21 s | 0.23 s |
+| `collatz` | 0.27 s | 0.28 s | 0.28 s |
+| `primes` | 0.57 s | 0.54 s | 0.56 s |
+| `sum` | 0.18 s | 0.18 s | 0.17 s |
+
+So a loop that calls small functions takes 3.3 times as long as with the official compiler. The rule of 11.8
+for which functions are safe to put into others needs only the costs and the calls, so it can be
+added when this matters, at the latest when the compiler compiles itself.
+
 ## Findings about the specification and the official compiler
 
 - `defer p[defer].f()` in `main`: the official compiler gives E2001 at the second `defer`,
@@ -132,6 +171,13 @@ comparison used it. That comparison was done again with a copy.
   test has a call without a type of its own as the amount of a shift. One is proposed:
   `print(x << wrapping_add(1, 1))` with `x: u32` is E4015.
 
+- 13.3 says that what needs an unknown value is unknown. The official compiler goes further:
+  `bad(1) == 1`, `a << bad(1)`, `i64(bad(1))` and `good(bad(1))`, with a doubtful `bad`, are unknown
+  as a whole, though their types do not depend on the unknown one. But `select(bad(1), a, a)` has the
+  type of `a`. The text can be read as "an expression with an error in it is unknown", but then the
+  `select` is an exception. This compiler does the same as the official one in all 1,617 cases.
+  A sentence in 13.3 would settle it.
+
 No other difference was found.
 
 The author once read outside of what the task allowed: the first 80 lines, comments only, of
@@ -140,12 +186,20 @@ To count its runs of the compiler, it also read the record of its own session.
 
 ## Hard to read
 
-No other agent has read this code yet. What the author looked at longest when reading it again:
+The agent of the review named these places. Most got better comments; the code is the same.
 
-- `expect`, `enter`, `follow` and `leave` in `check.chi`: the walk without calls. Which
-  operand comes first is decided in one function, and used in another.
-- `symbol` in `Fact` has three meanings, by the kind of the node.
-- In `emit.chi`, the calls are so long that the text that is written is hard to see.
+- `check.chi`, `expect`: one condition mixed "required", "literal" and "unknown". It has two names
+  now.
+- `follow` changes the expected type that `expect` has set.
+- `passed`, `second` and `bad` together decide which place reports E4001.
+- `Fact.bad` has two meanings and `Fact.symbol` three, by the kind of the node.
+- The heads of functions are checked three times. The reasons were in three comments.
+- `flow.chi`: the number of a place in the sets is not a row of the sets.
+- `emit.chi`: the code after the left side of `and` and `or` is written while the operand is
+  visited, not the operator.
+- `emit.chi`: why the target of an `op=` has no temporary.
+
+The author adds: in `emit.chi` the calls are so long that the text that is written is hard to see.
 
 ## Speed and memory
 
@@ -175,17 +229,8 @@ Building:
 
 The official compiler does more here: it proves checks away, and it checks the real frames.
 
-The programs that come out:
-
-| Program | From `out/compile` | From `chidoli build` |
-| --- | --- | --- |
-| `fib(42)`, calls | 2.40 s | 2.40 s |
-| The longest Collatz sequence below 2,000,000 | 0.51 s | 0.51 s |
-| Primes below 6,000,000, by division | 1.01 s | 1.04 s |
-| A sum of 300,000,000 `f64` | 0.29 s | 0.29 s |
-
-They are equally fast within the noise. These programs have no arrays, where leaving out
-checks matters most.
+The programs that come out are as fast as the official ones, but for calls of small functions: see
+the table in "The review". None of them has arrays, where leaving out checks matters most.
 
 ## The questions of the design
 
@@ -198,7 +243,13 @@ checks matters most.
   five bugs were wrong knowledge of a rule or of C, which no rule of the language can see.
 - **Building, speed, time and memory for each line:** see above.
 
-## Not tested
+## Other machines
 
-Another C compiler than Apple clang: `test/compile.sh --cc` exists, but there was none on the
-machine. Another processor than arm64.
+GCC 15.2 on Linux x86-64, after the review: 422 programs of `test/compile.txt`, `test/programs`
+and `test/speed`, with `-O2` and with the sanitizers for undefined behavior and addresses. All have
+the same output and exit code as with clang here, and GCC gives no warning. The frames that GCC
+makes pass `test/compile_stack.sh` too. The script for this is not in this repository.
+
+A checker with random programs, right and wrong, written by a third agent from the specification,
+also outside of this repository: 8,562 programs in six runs, two of them after the repairs. None
+is different; some use features of later steps, which are `unsupported`. It had not found the defects of the review either.

@@ -557,11 +557,16 @@ fn check_expression(
     }
 }
 
-// A type that is only a default is for literal expressions, and is not passed down in
-// others (6.2): in `x << wrapping_add(1, 1)` the amount is an `i64`.
+// Gives a node its expected type before it is entered. `follow` may change it once more, for the
+// second operand of a pair.
+//
+// A type that is only a default, so not `required`, is for literal expressions and is not passed
+// down in others (6.2): in `x << wrapping_add(1, 1)` the amount is an `i64`. "None" and "unknown"
+// are not types, and are always passed on.
 fn expect(facts: mut program.Facts, node: i32, wanted: types.Type, required: bool, second: bool) {
-    let usable = required or facts.nodes.rows[node].literal or not types.is_known(wanted)
-    facts.nodes.rows[node].wanted = select(usable, wanted, types.type_none)
+    let is_default = not required and types.is_known(wanted)
+    let is_left_out = is_default and not facts.nodes.rows[node].literal
+    facts.nodes.rows[node].wanted = select(is_left_out, types.type_none, wanted)
     facts.nodes.rows[node].required = required
     facts.nodes.rows[node].second = second
     facts.nodes.rows[node].bad = false
@@ -749,7 +754,8 @@ fn left_of_pair(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref
     return parser.nothing
 }
 
-// The operand that is typed after this one, or `nothing`.
+// The operand that is typed after this one, or `nothing`. If it is the second of a pair, it now
+// gets the type of the first one as its expected type, where 6.1 asks for this.
 fn follow(
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
@@ -820,10 +826,23 @@ fn leave(
         if has_type(facts, here.child) {
             report(mut s.fault, 4005, here.name)
         }
-    } else if has_type(facts, here.child) {
-        // No type of this step has elements.
-        report(mut s.fault, 4006, tree.nodes.rows[here.child].last + 1)
+    } else {
+        // No type of this step has elements. A wrong index is an error even if it is not
+        // known what has the elements.
+        let index = tree.nodes.rows[here.child].next
+        let wrong = has_type(facts, index) and not types.is_integer(facts.nodes.rows[index].kind)
+        if wrong or has_type(facts, here.child) {
+            report(mut s.fault, 4006, tree.nodes.rows[here.child].last + 1)
+        }
     }
+    if not facts.nodes.rows[node].literal and has_unknown_operand(tree, facts, node) {
+        kind = types.type_unknown
+    }
+    // A type that is not the required one is E4001 at one place only (6.2):
+    // - `passed`: the operands had to have it too, so one of them has the error already;
+    // - `second`: this is compared with the first operand of its pair, by `pair_type`;
+    // - `bad`: a literal expression has an error of its own already;
+    // - otherwise here.
     let fact = facts.nodes.rows[node]
     if fact.required and not passed and not fact.second and not fact.bad {
         if types.is_known(fact.wanted) and types.is_known(kind) and kind != fact.wanted {
@@ -833,6 +852,25 @@ fn leave(
         }
     }
     facts.nodes.rows[node].kind = kind
+}
+
+// Whether the type of an operand is unknown. Then that of the whole is unknown too (13.3), also
+// where it does not depend on the operand, as in `unknown == 1`, `1 << unknown` and
+// `i64(unknown)`. Only the condition of a `select` does not count: the official compiler
+// takes the type of the other two.
+fn has_unknown_operand(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    let here = tree.nodes.rows[node]
+    var child = here.child
+    if child != parser.nothing and here.kind == parser.node_call and facts.nodes.rows[node].id == symbols.name_select {
+        child = tree.nodes.rows[child].next
+    }
+    for child != parser.nothing {
+        if facts.nodes.rows[child].kind == types.type_unknown {
+            return true
+        }
+        child = tree.nodes.rows[child].next
+    }
+    return false
 }
 
 fn has_type(facts: ref program.Facts, node: i32) -> bool {
@@ -1085,6 +1123,11 @@ fn literal_fault(source: ref []u8, token: lexer.Token, kind: types.Type, folded:
 //
 // Adds the errors of phases 4 and 5 to `faults`, in the order of the file: one for each
 // function, and a missing `main` before them, at the token -1.
+//
+// Heads are checked three times. First without doubt, to find which names are doubtful (17.2).
+// Then all of them again with these names, for the types that calls need. Then each one once
+// more, just before its body: this makes its parameters visible there, and finds its error in the
+// order of the file.
 pub fn check(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],

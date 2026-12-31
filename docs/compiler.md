@@ -128,6 +128,10 @@ checks of its indices; what stands before its last step is never copied. A const
 object. Its initializer is C where that is short. With `filled`, the name of another constant
 or a large `zeroed` in it, the same statements as in a function fill it before `main` runs.
 
+Every function is `noinline`. Its frame is then at most four times its cost, which
+`test/compile_stack.sh` checks with the reports of the C compiler (11.8). Without this, clang may put a function
+with a large frame into a small one that calls itself, and the stack ends before the budget does.
+
 **Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
 each line, so the compiler needs no file but its input.
 

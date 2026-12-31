@@ -48,6 +48,7 @@ compare them with the official compiler:
 | `test/parens.sh`, `test/parens_edge.sh` | The tree, by the C that a file gives with all its parentheses: in the test files, and in random mixtures of operators |
 | `test/format.sh`, `test/format_edge.sh` | The layout, byte for byte: of the test files, and of files with a random layout, at the limits, very long or very deep |
 | `test/compile.sh`, `test/compile_edge.sh` | The errors of a program, or what it does when its C is built: for the test files, by their headers, and for own programs, at the limits, very long or very deep |
+| `test/compile_stack.sh` | Not with the official compiler: the real frame of each function in the C with its cost, so that a program never ends by a crash |
 
 They need, from commit `19c06c25` of
 [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli):

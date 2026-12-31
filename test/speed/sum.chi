@@ -1,0 +1,13 @@
+// Floats.
+fn pi(n: i64) -> f64 {
+    var sum = 0.0
+    for i in 0..n {
+        let x = (f64(i) + 0.5) / f64(n)
+        sum += 4.0 / (1.0 + x * x)
+    }
+    return sum / f64(n)
+}
+
+fn main() {
+    print(pi(300000000))
+}

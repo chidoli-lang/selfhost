@@ -283,7 +283,8 @@ fn follow_assign(
     put_bit(mut sets, some, variable, true)
 }
 
-// The places of an open statement: before it, and joined.
+// The places of an open statement: before it, and joined. A place is the number of a pair of sets,
+// not a row of `rows`: `sets_at` gives the row where it begins. Place 0 is this point.
 fn place_before(depth: i64) -> i64 {
     return 1 + depth * sets_for_each
 }

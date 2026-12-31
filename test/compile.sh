@@ -116,9 +116,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-# 14.9. The stack is chosen by the program itself.
-COMPILE_FLAGS="-std=c11 -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off
--fno-optimize-sibling-calls -fno-finite-loops -fstack-usage -pthread"
+COMPILE_FLAGS=$(test/c_flags.sh "$COMPILE_CC") || exit 1
 COMPILE_TEMP=$(mktemp -d) || exit 1
 export COMPILE_CC COMPILE_SANITIZE COMPILE_FLAGS COMPILE_TEMP
 trap 'rm -rf "${COMPILE_TEMP:?}"' EXIT
@@ -142,7 +140,13 @@ awk '
     { print }
 ' test/features.txt test/compile.txt "$temp/first" > "$temp/results"
 
-grep '^DIFFERS' "$temp/results" | sort
+# A line of test/compile.txt without its test would hide that the test is no longer compared.
+while read -r file; do
+    [ -e "$file" ] || echo "DIFFERS $file: in test/compile.txt, but there is no such test"
+done < test/compile.txt > "$temp/gone"
+gone=$(wc -l < "$temp/gone")
+
+sort "$temp/gone" "$temp/results" | grep '^DIFFERS'
 echo "unsupported, by feature and its step:"
 awk 'NR == FNR { step[$1] = $2; next } $1 == "unsupported" { n[$2]++ }
     END { for (f in n) printf "%6d %s (%s)\n", n[f], f, step[f] }' test/features.txt "$temp/results" | sort -k1,1nr -k2
@@ -151,7 +155,7 @@ echo "the same: $(count 'same error') error tests, $(count 'same stop') stop tes
 files=$(wc -l < "$temp/files")
 results=$(wc -l < "$temp/results")
 differ=$(count DIFFERS)
-echo "tests $((files)), results $((results)), the same $(count same), unsupported $(count unsupported), different $differ"
+echo "tests $((files)), results $((results)), the same $(count same), unsupported $(count unsupported), different $differ, gone $((gone))"
 
 sed -n 's/^same [a-z]* //p' "$temp/results" | sort > "$temp/same"
 new=$(sort test/compile.txt | comm -13 - "$temp/same" | wc -l)
@@ -159,4 +163,4 @@ new=$(sort test/compile.txt | comm -13 - "$temp/same" | wc -l)
 if [ $update = yes ] && [ -z "$list" ]; then
     cp "$temp/same" test/compile.txt
 fi
-[ "$differ" -eq 0 ] && [ "$files" -gt 0 ] && [ "$files" -eq "$results" ]
+[ "$differ" -eq 0 ] && [ "$gone" -eq 0 ] && [ "$files" -gt 0 ] && [ "$files" -eq "$results" ]

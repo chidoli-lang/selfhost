@@ -27,8 +27,9 @@ import types
 // function: its struct, its head twice, its cost and its end.
 let bytes_for_node = 320
 
-// A number below 10 to this power is 0 in both float types (6.3).
-let smallest_scale = -400
+// A number in the middle between two of type f64 has at most 768 digits, so 800 and one more for the
+// rest tell on which side of it a literal is.
+let most_digits = 800
 
 // Enough for the C of a source and a path of these lengths. A name of a function is
 // written in its two heads and at its calls, a float literal once, and a byte of the path
@@ -156,11 +157,10 @@ fn write_head(
     out: mut []u8,
     used: mut i64,
 ) {
-    // Not into the runtime, whose frames are not counted (14.7).
-    if facts.nodes.rows[facts.functions.rows[function].node].id == symbols.name_main {
-        output.write_text("__attribute__((noinline)) ", mut out, mut used)
-    }
-    output.write_text("static ", mut out, mut used)
+    // Each call has a frame of its own, which is at most four times its cost (11.8). If the C
+    // compiler put a large function into a small one that calls itself, each round would need
+    // the large frame, but only the cost of the small one would be counted.
+    output.write_text("static __attribute__((noinline)) ", mut out, mut used)
     write_type(facts.functions.rows[function].result, mut out, mut used)
     output.write_text(" ", mut out, mut used)
     write_function_name(source, tokens, tree, facts, function, mut out, mut used)
@@ -217,7 +217,8 @@ fn has_variable(tree: ref parser.Tree, node: i32) -> bool {
 }
 
 // Whether the value of a node is kept in a temporary. Literals and names whose value
-// cannot change stand for themselves, and parentheses for what is in them.
+// cannot change stand for themselves, and parentheses for what is in them. The variable that an
+// `op=` changes has none either: it is read after the right side is done, in the operation itself.
 fn has_temporary(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
     let here = tree.nodes.rows[node]
     if here.kind == parser.node_unary {
@@ -448,7 +449,9 @@ fn write_expression(
 ) {
     for node in program.first_part(tree, expression)..expression + 1 {
         write_part(source, tokens, tree, facts, node, mut out, mut used)
-        // After the left operand of `and` and `or`, the right one may be left out.
+        // The code of `and` and `or` begins here, after their left operand and before the nodes of
+        // the right one: the right one may be left out. `write_part` writes the rest of it when it
+        // comes to the operator itself.
         let parent = tree.nodes.rows[node].parent
         if node != expression and is_left_of_logic(tokens, tree, node) {
             write_label("  t", parent, mut out, mut used)
@@ -865,7 +868,7 @@ fn write_literal(
         output.write_text("(-", mut out, mut used)
     }
     if here.kind == parser.node_float {
-        write_float(source, token, mut out, mut used)
+        write_float(source, token, kind, mut out, mut used)
         if kind == types.type_f32 {
             output.write_text("f", mut out, mut used)
         }
@@ -879,16 +882,32 @@ fn write_literal(
 
 // The digits begin with one that is not 0, and the exponent is small. A C compiler may cut a
 // large exponent before it looks at the digits, also where the two together are a usual number.
-fn write_float(source: ref []u8, token: lexer.Token, out: mut []u8, used: mut i64) {
-    let number = numbers.decimal(source, token)
-    if number.zero or number.scale < smallest_scale {
+// Clang does not take a literal with very many digits either, so a long one ends with a 1 in place
+// of the digits after `most_digits`: they only matter for whether there is more. A literal that is
+// rounded to 0 is written as 0, because C compilers warn about it.
+fn write_float(source: ref []u8, token: lexer.Token, kind: types.Type, out: mut []u8, used: mut i64) {
+    var is_zero = false
+    if kind == types.type_f32 {
+        is_zero = numbers.is_zero_f32(source, token)
+    } else {
+        is_zero = numbers.is_zero_f64(source, token)
+    }
+    if is_zero {
         output.write_text("0.0", mut out, mut used)
         return
     }
+    let number = numbers.decimal(source, token)
     output.write_text("0.", mut out, mut used)
+    var count = 0
     for i in number.first..number.end {
         if source[i] >= '0' and source[i] <= '9' {
-            output.write_source(source, i, i + 1, mut out, mut used)
+            if count < most_digits {
+                output.write_source(source, i, i + 1, mut out, mut used)
+            } else if source[i] != '0' {
+                output.write_text("1", mut out, mut used)
+                break
+            }
+            count += 1
         }
     }
     output.write_text("e", mut out, mut used)
