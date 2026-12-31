@@ -124,7 +124,7 @@ pub struct Row {
     // A struct with a pool in it (20.2).
     managed: bool
     // Of a type with elements the type of these, of a distinct type its base type, of an `Option` or a
-    // `Result` its first type.
+    // `Result` that of its value, which is none for a `Result[E]`.
     element: Type
     // The type of the error of a `Result`.
     failure: Type
@@ -301,6 +301,15 @@ pub fn case_of(table: ref Pool[Row], found: ref Pool[pairs.Pair], t: Type, id: i
     }
     let second: i32 = select(row.form == form_option, symbols.name_some, symbols.name_err)
     return select(id == second, 1, parser.nothing)
+}
+
+// Whether a value of this type must not disappear unseen (37.1).
+pub fn is_kept(table: ref Pool[Row], t: Type) -> bool {
+    var row = table.rows[i32(t)]
+    for row.form == form_option {
+        row = table.rows[i32(row.element)]
+    }
+    return row.form == form_result
 }
 
 // Whether a value of this type is one C value without parts.
@@ -507,6 +516,7 @@ pub fn option_of(
     return with_brackets(mut table, mut found, mut finished, fields, form_option, element, type_none, -2)
 }
 
+// Without a type for `element` it is the `Result[failure]` of 37.3.
 pub fn result_of(
     table: mut Pool[Row],
     found: mut Pool[pairs.Pair],

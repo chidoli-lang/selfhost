@@ -1,0 +1,143 @@
+// `if e is Some(x) {` and `if e is None {` (37.5): each kind of operand, evaluated once, and each way out.
+struct Item {
+    price: i64
+    next: Option[Handle[Item]]
+}
+
+fn say(text: ref str) {
+    print(text)
+}
+
+fn half(calls: mut i64, n: i64) -> Option[i64] {
+    calls += 1
+    print("half")
+    if n % 2 == 1 {
+        return None
+    }
+    return Some(n / 2)
+}
+
+fn first_even(list: ref []Option[i64]) -> i64 {
+    defer say("searched")
+    for i in 0..list.len {
+        defer say("next")
+        if list[i] is None {
+            continue
+        }
+        if list[i] is Some(n) {
+            defer print_it(n)
+            if n % 2 == 0 {
+                return n
+            }
+        }
+        print("odd")
+    }
+    return -1
+}
+
+fn print_it(n: i64) {
+    print(n)
+}
+
+fn halves(calls: mut i64, n: i64) -> Option[i64] {
+    let m = half(mut calls, n)?
+    if half(mut calls, m) is Some(quarter) {
+        return Some(quarter)
+    }
+    drop half(mut calls, n + 2)?
+    return Some(half(mut calls, n + 1)?)
+}
+
+fn total(items: ref Pool[Item], first: Option[Handle[Item]]) -> i64 {
+    var at = first
+    var sum: i64 = 0
+    for {
+        if at is None {
+            break
+        }
+        if at is Some(h) {
+            // What the block does to the place does not change the payload.
+            at = None
+            if get(items, h) is Some(item) {
+                sum += item.price
+                at = item.next
+            }
+        }
+    }
+    return sum
+}
+
+fn chosen(n: i64, o: Option[i64]) -> i64 {
+    var result: i64
+    if n == 0 {
+        result = 10
+    } else if o is Some(x) {
+        return x
+    }
+    if n != 0 {
+        result = 20
+    } else {
+        result = 30
+    }
+    return result
+}
+
+fn main() {
+    var calls: i64 = 0
+    for n in 1..9 {
+        if halves(mut calls, n) is Some(m) {
+            print(m)
+        }
+        if halves(mut calls, n) is None {
+            print("none")
+        }
+    }
+    print(calls)
+    print(first_even([None, Some(3), None, Some(4), Some(6)]))
+    print(first_even([None, Some(3)]))
+    print(first_even([]))
+    arena a(1000) {
+        var items: Pool[Item] = alloc_pool(mut a, 5)
+        var last: Option[Handle[Item]] = None
+        for i in 0..4 {
+            last = Some(insert(mut items, Item{price: i * i, next: last}))
+        }
+        print(total(items, last))
+        if last is Some(h) {
+            if remove(mut items, h) is Some(item) {
+                print(item.price)
+                drop insert(mut items, item)
+            }
+            if get(items, h) is None {
+                print("old")
+            }
+            print(total(items, Some(h)))
+            print(total(items, Some(handle_at(items, 3))))
+        }
+    }
+    var big: Option[[3]f64] = Some([0.5, 1.5, 2.5])
+    if copy(big) is Some(parts) {
+        big = Some([9.0, 9.0, 9.0])
+        print(parts[2])
+        if (copy(big)) is Some(others) {
+            print(others[2])
+        }
+    }
+    print(chosen(0, Some(1)))
+    print(chosen(1, Some(2)))
+    print(chosen(1, None))
+    let deep: Option[Option[bool]] = Some(None)
+    if deep is Some(inner) {
+        if inner is Some(b) {
+            print(b)
+        }
+        if inner is None {
+            print("deep")
+        }
+    }
+    if true {
+        if checked_add(calls, 9223372036854775807) is None {
+            print("too much")
+        }
+    }
+}

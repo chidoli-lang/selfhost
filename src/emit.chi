@@ -344,6 +344,8 @@ fn write_block(
         } else if here.kind == parser.node_defer {
             inside.inner = node
             inside.last = node
+        } else if here.kind == parser.node_drop {
+            write_expression(source, tokens, tree, facts, here.child, inside, mut out, mut used)
         } else {
             write_expression(source, tokens, tree, facts, node, inside, mut out, mut used)
         }
@@ -554,15 +556,47 @@ fn write_if(
             break
         }
         let condition = tree.nodes.rows[part].child
-        let body = tree.nodes.rows[condition].next
+        var body = tree.nodes.rows[condition].next
         write_expression(source, tokens, tree, facts, condition, around, mut out, mut used)
-        write_unless(source, tokens, tree, facts, condition, "n", part, mut out, mut used)
+        if tree.nodes.rows[body].kind == parser.node_pattern {
+            write_is(source, tokens, tree, facts, condition, part, mut out, mut used)
+            body = tree.nodes.rows[body].next
+        } else {
+            write_unless(source, tokens, tree, facts, condition, "n", part, mut out, mut used)
+        }
         write_block(source, tokens, tree, facts, body, around, mut out, mut used)
         write_goto("e", node, mut out, mut used)
         write_place("n", part, mut out, mut used)
         part = tree.nodes.rows[body].next
     }
     write_place("e", node, mut out, mut used)
+}
+
+// The condition of an `if` with `is`, whose value is done: goes to `n<node>` if it has another case, and
+// copies the payload before the block can change the value (37.5).
+fn write_is(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    value: i32,
+    node: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let pattern = tree.nodes.rows[value].next
+    let kind = facts.nodes.rows[value].kind
+    let number = types.case_of(facts.types, facts.found, kind, facts.nodes.rows[pattern].case_id)
+    output.write_text("  if (", mut out, mut used)
+    values.write_value(source, tokens, tree, facts, value, mut out, mut used)
+    texts.write_label(".tag != ", number, mut out, mut used)
+    output.write_text(")", mut out, mut used)
+    write_goto("n", node, mut out, mut used)
+    if has_variable(tree, facts, pattern) {
+        texts.write_label("  v", pattern, mut out, mut used)
+        output.write_text(" = ", mut out, mut used)
+        write_taken(source, tokens, tree, facts, value, number, mut out, mut used)
+    }
 }
 
 fn write_for(
@@ -736,16 +770,16 @@ fn write_part(
         write_index(source, tokens, tree, facts, node, mut out, mut used)
         return
     }
+    if here.kind == parser.node_try {
+        write_try(source, tokens, tree, facts, node, around, mut out, mut used)
+        return
+    }
     let whole = values.is_built_in_variable(tree, facts, node)
     if not whole and not values.has_temporary(tree, facts, node) {
         return
     }
     if here.kind == parser.node_struct_lit or here.kind == parser.node_array {
         write_aggregate(source, tokens, tree, facts, node, mut out, mut used)
-        return
-    }
-    if here.kind == parser.node_try {
-        write_try(source, tokens, tree, facts, node, around, mut out, mut used)
         return
     }
     let number = values.case_of(tree, facts, node)
@@ -799,7 +833,7 @@ fn write_case(
     }
 }
 
-// `e?`: leaves the function with `None` or the error, or takes the payload.
+// `e?`: leaves the function with `None` or the error, or takes the payload, if there is one.
 fn write_try(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
@@ -828,7 +862,11 @@ fn write_try(
         write_taken(source, tokens, tree, facts, value, other, mut out, mut used)
     }
     write_leave(around, way_return, mut out, mut used)
-    output.write_text("  }\n  ", mut out, mut used)
+    output.write_text("  }\n", mut out, mut used)
+    if facts.nodes.rows[node].kind == types.type_none {
+        return
+    }
+    output.write_text("  ", mut out, mut used)
     values.write_result(tree, facts, node, mut out, mut used)
     output.write_text(" = ", mut out, mut used)
     write_taken(source, tokens, tree, facts, value, good, mut out, mut used)

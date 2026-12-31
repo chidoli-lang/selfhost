@@ -26,14 +26,14 @@ fn is_made(facts: ref program.Facts, node: i32, kind: parser.NodeKind) -> bool {
     if fact.plain or fact.constant {
         return false
     }
-    if kind == parser.node_call {
+    if kind == parser.node_call or kind == parser.node_try {
         return fact.kind != types.type_none
     }
     if kind == parser.node_name {
-        // `None` is the only name that is no place.
+        // `None` and `Ok` are the only names that are no places.
         return fact.symbol == parser.nothing
     }
-    if kind == parser.node_value or kind == parser.node_try {
+    if kind == parser.node_value {
         return true
     }
     return kind == parser.node_binary or kind == parser.node_unary or is_aggregate(kind)
@@ -48,8 +48,8 @@ pub fn case_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i3
         id = fact.case_id
     } else {
         let is_call = kind == parser.node_call and id >= symbols.name_some and id <= symbols.name_err
-        let is_none = kind == parser.node_name and fact.symbol == parser.nothing
-        if not is_call and not is_none {
+        let is_name = kind == parser.node_name and fact.symbol == parser.nothing
+        if not is_call and not is_name {
             return parser.nothing
         }
     }

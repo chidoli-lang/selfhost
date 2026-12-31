@@ -1,0 +1,80 @@
+// `drop` (37.2): what the call does happens, and a `?` comes first.
+struct Big {
+    a: [100]i64
+}
+
+fn note(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn change(n: mut i64, by: i64) -> Big {
+    n += by
+    return Big{a: filled(n)}
+}
+
+fn next(n: mut i64) -> Result[i64, bool] {
+    n += 1
+    if n > 3 {
+        return Err(n > 5)
+    }
+    return Ok(n)
+}
+
+fn both(n: mut i64) -> Result[bool] {
+    drop next(mut n)?
+    print("one")
+    drop next(mut n)?
+    print("two")
+    return Ok
+}
+
+fn few(n: i64) -> Option[bool] {
+    drop checked_sub(n, note(1))?
+    drop checked_mul(n, 4611686018427387904)?
+    return Some(true)
+}
+
+fn main() {
+    var n: i64 = 1
+    drop note(2)
+    drop change(mut n, note(4))
+    print(n)
+    drop select(note(1) == 1, note(5), note(6))
+    n = 0
+    for i in 0..4 {
+        match both(mut n) {
+            Ok {
+                print("both")
+            }
+            Err(e) {
+                print(e)
+            }
+        }
+    }
+    for i in 1..4 {
+        if few(i) is None {
+            print("too much")
+        }
+    }
+    arena a(100) {
+        var l: List[i64] = alloc_list(mut a, 2)
+        append(mut l, 1)
+        drop copy_string(mut a, [115, 111])
+        drop alloc_list_of(mut a)
+        var p: Pool[i64] = alloc_pool(mut a, 1)
+        drop insert(mut p, note(l[0]))
+        let h = handle_at(p, 0)
+        drop set(mut p, h, 7)
+        print(p.rows[0])
+        drop remove(mut p, h)
+        print(p.rows.len)
+        drop insert(mut p, note(8))
+        drop insert(mut p, note(9))
+    }
+}
+
+fn alloc_list_of(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_filled(mut a, 2, 1)
+    return s[1]
+}

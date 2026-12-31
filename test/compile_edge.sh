@@ -7,8 +7,8 @@
 # programs has one error at most (13.3). Where both accept a program, its output, exit code and
 # stop must be the same. A program named long_* is only accepted by both: its C is too long to
 # build. A program written by hand that gives only E3006, only E2006 or more than 20 errors is a
-# difference too: a part of it would not be tested. The programs in test/programs and those of test/stops.txt
-# run a second time with sanitizers.
+# difference too: a part of it would not be tested. The programs in test/programs, those of test/stops.txt
+# and grid_run_* run a second time with sanitizers.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
@@ -40,7 +40,7 @@ if [ "${1:-}" = --part ]; then
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
     case $file in
-    */stops_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
+    */stops_* | */grid_run_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
     esac
     case $file in
     test/programs/* | */small_* | */grid_*)
@@ -70,7 +70,7 @@ if [ "${1:-}" = --part ]; then
         compared=a
         # What sanitizers see is not always seen in a result: a pointer that is not aligned, for example.
         case $file in
-        test/programs/* | */stops_*)
+        test/programs/* | */stops_* | */grid_run_*)
             # shellcheck disable=SC2086
             if $EDGE_CC $EDGE_FLAGS -g -fsanitize=undefined,address,float-cast-overflow -fno-sanitize-recover=all \
                 "$part/a.c" -o "$part/sanitized" -lm 2> "$part/message"; then
@@ -305,7 +305,7 @@ arms arms_defer_1000 1000 defer
   echo '    return None'; echo '}'; echo 'fn main() {'
   printf '    match f(Some(1)) {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n    match f(None) {\n        Some(x) {}\n        None {}\n    }\n}\n'
 } > "$edge/defers_1000.chi"
-{ echo '    let o: Option[i64] = Some(5)'; repeat 'match o {\nNone {}\nSome(p#) {\n' 126; echo 'print(p7)'; repeat '}\n}\n' 126; } | body matches_126
+{ printf 'let o: Option[i64] = None\nif false {\n'; repeat '} else if false {\n' 5000; printf '} else if o is None {\nprint(1)\n}\n'; } | body is_after_else
 { printf '    let o: '; repeat 'Option[' 200; printf i32; repeat ']' 200; printf ' = '; repeat 'Some(' 200; printf 7; repeat ')' 200; echo
   printf '    match o {\n        Some(p) {\n            print(1)\n        }\n        None {}\n    }\n'; } | body options_200
 { printf 'union U0 {\n    A([2]i32)\n    B\n}\n'; awk 'BEGIN { for (i = 1; i < 999; i++) printf "union U%d {\n    A(U%d)\n    B\n}\n", i, i - 1 }'; } > "$EDGE_TEMP/unions"
@@ -329,6 +329,10 @@ done
 { echo '    let o: Option[u8] = None'; repeat 'match o {\nNone {}\nSome(p) {}\n}\n' 58000; } | body long_match
 { echo '    let a: u8 = 1'; repeat 'var v#: Option[u8] = checked_mul(a, a)\n' 66000; } | body long_checked
 { echo '    let a: Option[u8] = None'; repeat 'let v# = ok_or(a, 1)\n' 99000; } | body long_ok_or
+{ printf 'fn c() -> Result[u8] {\nreturn Ok\n}\nfn f() -> Result[u8] {\n'; repeat 'c()?\n' 199900; printf 'return Ok\n}\nfn main() {}\n'; } > "$edge/long_question.chi"
+{ echo '    var o: Option[u8] = None'; repeat 'if o is Some(p) {\no = None\n}\n' 58000; } | body long_is
+{ echo '    let a: u8 = 1'; repeat 'drop checked_mul(a, a)\n' 124000; } | body long_drop
+{ echo '    let o: Option[i64] = Some(5)\n    if false {'; repeat '} else if o is None {\n    print(1)\n' 1; echo '}'; } | body is_after_else
 { repeat 'let c#: Result[u8, Option[u8]] = Err(Some(1))\n' 49900; echo 'fn main() {}'; } > "$edge/long_constant_results.chi"
 { repeat 'union U# {\nA\nB(u8)\n}\n' 70000; echo 'fn main() {}'; } > "$edge/long_unions.chi"
 { repeat 'fn g#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } > "$edge/long_option_types.chi"
@@ -339,7 +343,7 @@ awk -v edge="$edge" '/^=== / { if (file != "") close(file); file = edge "/small_
 # The bytes of the frames of arms, payloads and deferred calls.
 while IFS='|' read -r name text; do
     for n in 0 1 5; do
-        { printf 'union U {\n    A\n    B([3]u8)\n    C(f64)\n}\nfn s(n: i64) {}\nfn t(o: Option[i64], a: [5]u8) {}\n'
+        { printf 'union U {\n    A\n    B([3]u8)\n    C(f64)\n}\nfn s(n: i64) {}\nfn t(o: Option[i64], a: [5]u8) {}\nfn t2(o: Option[i64], a: [5]u8) -> [3]u8 {\nreturn filled(1)\n}\n'
           printf 'fn g(n: i64, o: Option[i64]) -> Option[i64] {\n'; repeat 'let a#: u8 = 1\n' "$n"; printf '%b\n' "$text"
           printf 'print(n)\nreturn g(n + 1, o)\n}\nfn main() {\nlet e = g(0, Some(1))\n}\n'; } > "$edge/bytes_${name}_$n.chi"
     done
@@ -351,7 +355,19 @@ result|let q = ok_or(o, true)
 defer|for i in 0..1 {\ndefer t(o, filled(1))\nlet z: u8 = 1\n}
 union|let u = U.B(filled(3))\nmatch copy(u) {\nU.A {\ndefer s(1)\n}\nU.B(p) {\nlet a: [3]u8 = copy(p)\n}\nU.C(p) {}\n}
 zeroed|let u: Result[U, Option[u8]] = zeroed()
+drop|drop t2(o, filled(1))
+drop_try|drop checked_add(n, 1)?
+is|if o is Some(p) {\nlet z: u8 = 1\n}
+is_call|if checked_add(n, 1) is Some(p) {\nlet z = 1\n}\nif checked_add(n, 1) is None {\nlet z = 1\nlet y = 1\n}
+is_else|if n < 0 {\nlet z: u8 = 1\n} else if o is Some(p) {\nlet z: u8 = 1\n}
+nothing|let u: [3]Result[u8] = [Ok, Ok, Err(1)]
 END
+# A `?` that leaves no value.
+for n in 0 1 5; do
+    { printf 'fn c(n: i64, k: [5]u8) -> Result[f64] {\nreturn Ok\n}\n'
+      printf 'fn g(n: i64) -> Result[f64] {\n'; repeat 'let a#: u8 = 1\n' "$n"; printf 'c(n, filled(1))?\n'
+      printf 'print(n)\nreturn g(n + 1)\n}\nfn main() {\nlet e = g(0)\n}\n'; } > "$edge/bytes_question_$n.chi"
+done
 
 # The same for arenas, lists, pools and handles, each below the budget and one byte above it.
 {
@@ -509,6 +525,7 @@ awk -v before="$EDGE_TEMP/stops" -v folder="$edge" '
 ' test/stops.txt
 
 test/grids.sh "$edge"
+test/grids_lost.sh "$edge"
 { find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
 tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 4 test/compile_edge.sh --part > "$EDGE_TEMP/results"

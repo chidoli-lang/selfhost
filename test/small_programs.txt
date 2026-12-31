@@ -6935,3 +6935,935 @@ union V3 {
 let c1: [c2]zork = [c4]
 let c4 = V3.A(1)
 fn main() {}
+=== v6_what_may_be_dropped
+fn plain(n: i64) -> i64 {
+    return n
+}
+fn nothing(n: i64) {}
+fn maybe(n: i64) -> Option[i64] {
+    return Some(n)
+}
+fn check(n: i64) -> Result[i64] {
+    return Ok
+}
+fn half(n: i64) -> Result[i64, bool] {
+    return Ok(n)
+}
+fn yes(n: i64) -> Result[bool] {
+    return Ok
+}
+fn deep(n: i64) -> Option[Result[i64]] {
+    return None
+}
+fn list(n: i64) -> [2]Result[i64] {
+    return [Ok, Ok]
+}
+struct S {
+    r: Result[i64]
+}
+fn held(n: i64) -> S {
+    return S{r: Ok}
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop plain(1)
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop maybe(1)
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop list(1)
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop held(1)
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop check(1)
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop half(1)
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop deep(1)
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop nothing(1)
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop print(1)
+}
+fn q9(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop zeroed()
+}
+fn q10(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop plain(true)
+}
+fn q11(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop zork(1)
+}
+fn q12(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop plain(zork)
+}
+fn q13(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop select(true, r, r)
+}
+fn q14(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop select(true, n, n)
+}
+fn q15(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop copy(n)
+}
+fn q16(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop ok_or(o, 1)
+}
+fn q17(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop ok_or(o, zork)
+}
+fn q18(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop Some(1)
+}
+fn q19(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop Ok(1)
+}
+fn q20(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop checked_add(1, 1)
+}
+fn q21(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop i64(1)
+}
+fn q22(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop S(1)
+}
+fn main() {}
+=== v6_dropped_after_a_question
+fn plain(n: i64) -> i64 {
+    return n
+}
+fn nothing(n: i64) {}
+fn maybe(n: i64) -> Option[i64] {
+    return Some(n)
+}
+fn check(n: i64) -> Result[i64] {
+    return Ok
+}
+fn half(n: i64) -> Result[i64, bool] {
+    return Ok(n)
+}
+fn yes(n: i64) -> Result[bool] {
+    return Ok
+}
+fn deep(n: i64) -> Option[Result[i64]] {
+    return None
+}
+fn list(n: i64) -> [2]Result[i64] {
+    return [Ok, Ok]
+}
+struct S {
+    r: Result[i64]
+}
+fn held(n: i64) -> S {
+    return S{r: Ok}
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Option[i64] {
+drop maybe(1)?
+return None
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Option[i64] {
+drop deep(1)?
+return None
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+drop check(1)?
+return Ok
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[bool] {
+drop half(1)?
+return Ok
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64, bool] {
+drop half(1)?
+return Ok(1)
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+drop half(1)?
+return Ok
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[bool] {
+drop maybe(1)?
+return Ok
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Option[i64] {
+drop half(1)?
+return None
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop half(1)?
+}
+fn q9(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop plain(1)?
+}
+fn q10(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+drop nothing(1)?
+}
+fn q11(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Option[i64] {
+drop plain(1)?
+return None
+}
+fn main() {}
+=== v6_a_question_as_a_statement
+fn plain(n: i64) -> i64 {
+    return n
+}
+fn nothing(n: i64) {}
+fn maybe(n: i64) -> Option[i64] {
+    return Some(n)
+}
+fn check(n: i64) -> Result[i64] {
+    return Ok
+}
+fn half(n: i64) -> Result[i64, bool] {
+    return Ok(n)
+}
+fn yes(n: i64) -> Result[bool] {
+    return Ok
+}
+fn deep(n: i64) -> Option[Result[i64]] {
+    return None
+}
+fn list(n: i64) -> [2]Result[i64] {
+    return [Ok, Ok]
+}
+struct S {
+    r: Result[i64]
+}
+fn held(n: i64) -> S {
+    return S{r: Ok}
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+check(1)?
+return Ok
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[bool, i64] {
+check(1)?
+return Ok(true)
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[bool] {
+check(1)?
+return Ok
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[bool] {
+half(1)?
+return Ok
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Option[i64] {
+maybe(1)?
+return None
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Option[i64] {
+deep(1)?
+return None
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Option[i64] {
+check(1)?
+return None
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+check(1)?
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+plain(1)?
+}
+fn q9(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+nothing(1)?
+}
+fn q10(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+check(1)
+}
+fn q11(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+zork(1)?
+return Ok
+}
+fn q12(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+check(zork)?
+return Ok
+}
+fn q13(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+check(1, 1)?
+return Ok
+}
+fn main() {}
+=== v6_a_question_without_a_value
+fn plain(n: i64) -> i64 {
+    return n
+}
+fn nothing(n: i64) {}
+fn maybe(n: i64) -> Option[i64] {
+    return Some(n)
+}
+fn check(n: i64) -> Result[i64] {
+    return Ok
+}
+fn half(n: i64) -> Result[i64, bool] {
+    return Ok(n)
+}
+fn yes(n: i64) -> Result[bool] {
+    return Ok
+}
+fn deep(n: i64) -> Option[Result[i64]] {
+    return None
+}
+fn list(n: i64) -> [2]Result[i64] {
+    return [Ok, Ok]
+}
+struct S {
+    r: Result[i64]
+}
+fn held(n: i64) -> S {
+    return S{r: Ok}
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+let a = check(1)?
+return Ok
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+let a: i64 = check(1)?
+return Ok
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+print(check(1)?)
+return Ok
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+print(1 + check(1)?)
+return Ok
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[bool] {
+let a = check(1)?
+return Ok
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a = check(1)?
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+if check(1)? {}
+return Ok
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+return check(1)?
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+match check(1)? {
+Ok {}
+Err(e) {
+e = 1
+}
+}
+return Ok
+}
+fn q9(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+if check(1)? is Some(x) {
+x = 1
+}
+return Ok
+}
+fn q10(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+let a = check(1)? + zork
+return Ok
+}
+fn q11(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+var a = 1
+a = r?
+return Ok
+}
+fn q12(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+plain(r?)
+return Ok
+}
+fn q13(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> Result[i64] {
+nothing(r?)
+return Ok
+}
+fn main() {}
+=== v6_ok_alone
+fn plain(n: i64) -> i64 {
+    return n
+}
+fn nothing(n: i64) {}
+fn maybe(n: i64) -> Option[i64] {
+    return Some(n)
+}
+fn check(n: i64) -> Result[i64] {
+    return Ok
+}
+fn half(n: i64) -> Result[i64, bool] {
+    return Ok(n)
+}
+fn yes(n: i64) -> Result[bool] {
+    return Ok
+}
+fn deep(n: i64) -> Option[Result[i64]] {
+    return None
+}
+fn list(n: i64) -> [2]Result[i64] {
+    return [Ok, Ok]
+}
+struct S {
+    r: Result[i64]
+}
+fn held(n: i64) -> S {
+    return S{r: Ok}
+}
+let a1: Result[i64] = Ok
+let a2: Result[i64, bool] = Ok
+let a3: i64 = Ok
+let a4 = Ok
+let a5: Result[i64] = Ok(1)
+let a6: Result[Zork] = Ok
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64] = Ok
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64] = (Ok)
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64] = Ok()
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64] = Ok(1)
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64] = Ok(true)
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64] = Ok(zork)
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64, bool] = Ok
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64, bool] = Ok()
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64, bool] = Ok(1)
+}
+fn q9(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Option[i64] = Ok
+}
+fn q10(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a = Ok
+}
+fn q11(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a = Ok(1)
+}
+fn q12(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[bool] = Err(1)
+}
+fn q13(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[bool] = ok_or(o, true)
+}
+fn main() {}
+=== v6_ok_is_a_name
+fn Ok(n: i64) {}
+struct None {
+    a: i64
+}
+fn f0(r: Result[i64]) {
+    let a: Result[i64] = Ok
+}
+fn f1(o: Option[i64]) {
+    if o is None {}
+}
+fn f2(o: Option[i64]) {
+    if o is Some(None) {}
+}
+fn f3(o: Option[i64]) {
+    if o is Some(o) {}
+}
+fn f4(o: Option[i64]) {
+    if o is Some(Wrong) {}
+}
+fn f5(o: Option[i64]) {
+    if o is Some(f4) {}
+}
+fn main() {}
+=== v6_which_case
+fn plain(n: i64) -> i64 {
+    return n
+}
+fn nothing(n: i64) {}
+fn maybe(n: i64) -> Option[i64] {
+    return Some(n)
+}
+fn check(n: i64) -> Result[i64] {
+    return Ok
+}
+fn half(n: i64) -> Result[i64, bool] {
+    return Ok(n)
+}
+fn yes(n: i64) -> Result[bool] {
+    return Ok
+}
+fn deep(n: i64) -> Option[Result[i64]] {
+    return None
+}
+fn list(n: i64) -> [2]Result[i64] {
+    return [Ok, Ok]
+}
+struct S {
+    r: Result[i64]
+}
+fn held(n: i64) -> S {
+    return S{r: Ok}
+}
+union U {
+    Some(i64)
+    None
+}
+fn u(a: U) {
+if a is Some(x) {
+x = 1
+}
+}
+fn u2(a: Option[U]) {
+if a is Some(x) {
+if x is None {}
+}
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {}
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is None {}
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some {}
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is None(x) {}
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Ok {}
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Ok(x) {
+x = 1
+}
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Zork(x) {
+x = 1
+}
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if r is Ok {}
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if r is Err(e) {
+e = 1
+}
+}
+fn q9(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if n is None {}
+}
+fn q10(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if (n == 1) is None {}
+}
+fn q11(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if zork is Some(x) {
+x = 1
+}
+}
+fn q12(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {
+x = 1
+}
+}
+fn q13(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if k is Some(x) {}
+}
+fn q14(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if k is None {}
+}
+fn q15(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if k is None(x) {
+x = 1
+}
+}
+fn q16(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is U.Some(x) {}
+}
+fn q17(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if None is None {}
+}
+fn q18(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if zeroed() is None {}
+}
+fn main() {}
+=== v6_after_the_block
+fn give(n: i64) -> Option[i64] {
+return None
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> i64 {
+if o is Some(x) {
+return x
+}
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> i64 {
+if o is Some(x) {
+return x
+}
+return 1
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) -> i64 {
+if o is None {
+for {}
+}
+return 1
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a: i64
+if o is Some(x) {
+a = x
+}
+print(a)
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a: i64
+if o is Some(x) {
+a = x
+print(a)
+}
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a: i64
+if o is None {
+return
+}
+a = 1
+print(a)
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: i64
+if o is Some(x) {
+a = x
+}
+a = 1
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: i64
+if o is Some(x) {
+a = x
+return
+}
+a = 1
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {
+let y = x
+}
+let y = 1
+let x = 1
+}
+fn q9(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+for {
+if o is Some(x) {
+break
+}
+}
+print(1)
+}
+fn q10(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+for {
+if o is Some(x) {
+continue
+}
+}
+print(1)
+}
+fn q11(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {
+return
+print(1)
+}
+}
+fn q12(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a: Option[i64]
+if a is None {}
+}
+fn q13(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a: Option[i64]
+if n == 1 {} else if a is None {}
+}
+fn main() {}
+=== v6_the_name_in_the_block
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {}
+print(x)
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {
+let x = 1
+}
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(o) {}
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {
+let y = x
+}
+let y = 1
+let x = 1
+x = 1
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {}
+if o is Some(x) {
+print(x)
+x = 1
+}
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Option[[2]i64] = None
+if a is Some(x) {}
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Option[[2]i64] = None
+if copy(a) is Some(x) {
+x[0] = 1
+}
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if copy(o) is Some(x) {}
+}
+fn q8(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+if o is Some(x) {
+put_out(o)
+}
+}
+fn main() {}
+=== v6_what_the_block_may_do
+fn put_in(o: mut Option[i64]) {}
+fn give(o: mut Option[i64], n: i64) -> Option[i64] {
+return o
+}
+fn at(o: ref Option[i64]) -> i64 {
+return 1
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a = o
+if a is Some(x) {
+a = None
+put_in(mut a)
+}
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a = o
+if give(mut a, 1) is Some(x) {
+a = None
+}
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a = o
+if give(mut a, at(a)) is Some(x) {}
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+var a = o
+if give(mut a, at(o)) is Some(x) {
+put_in(mut a)
+}
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Option[[2]i64] = None
+if copy(a) is Some(x) {}
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+arena m(100) {
+var l: List[Option[i64]] = alloc_list(mut m, 1)
+if l[0] is Some(x) {
+clear(mut l)
+}
+}
+}
+fn q6(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+arena m(100) {
+var l: List[Option[i64]] = alloc_list(mut m, 1)
+for i in 0..l.len {
+if l[i] is None {
+clear(mut l)
+}
+}
+}
+}
+fn q7(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+arena m(100) {
+var l: List[Option[i64]] = alloc_list(mut m, 1)
+for i in 0..l.len {
+if l[i] is None {
+append(mut l, None)
+}
+}
+}
+}
+fn main() {}
+=== v6_types_with_one_error
+struct A {
+    r: Result[A]
+}
+struct B {
+    r: Result[i64, B]
+}
+let n: i64 = 1
+fn t1(a: Result[str]) {}
+fn t2(a: Result[zork]) {}
+fn t3(a: Result[n]) {}
+fn t4(a: Result[List[i64]]) {}
+fn t5(a: Result[Result[bool]]) {}
+fn t8(a: ref []Result[i64]) {}
+fn t9(a: mut List[Result[[2]zork]]) {}
+fn t11(a: Result[i64]) -> Result[i64, i64] {
+return a
+}
+fn t12(a: Result[i64]) -> Result[i64] {
+return a
+}
+fn t13(a: Result[i64]) -> Result[i32] {
+return a
+}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a = r == r
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64] = zeroed()
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a: Result[i64, i64] = r
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+let a = r.len
+}
+fn main() {}
+=== v6_end_of_a_result
+fn a1() -> Result[i64] {}
+fn a3() -> Result[i64] {
+    return Ok
+}
+fn a4() -> Result[i64] {
+    for {}
+}
+fn a5(n: i64) -> Result[i64] {
+    if n == 1 {
+        return Ok
+    }
+}
+fn main() {}
+=== v6_cases_of_a_result
+fn a2() -> Result[i64] {
+    return
+}
+fn a6() {
+    return Ok
+}
+fn a7() -> i64 {
+    return Ok
+}
+fn a8() -> Result[i64] {
+    return 1
+}
+fn a9(r: Result[i64]) {
+    match r {
+        Ok(x) {
+            x = 1
+        }
+        Err(e) {}
+    }
+}
+fn a10(r: Result[i64]) {
+    match r {
+        Ok {}
+        Err {}
+    }
+}
+fn a11(r: Result[i64]) {
+    match r {
+        Ok {}
+    }
+}
+fn a12(r: Result[i64]) {
+    match r {
+        Ok {}
+        Ok {}
+        Err(e) {}
+    }
+}
+fn a13(r: Result[i64, i64]) {
+    match r {
+        Ok {}
+        Err(e) {}
+    }
+}
+fn a14(r: Result[i64]) {
+    match r {
+        Err(e) {
+            e = 1
+        }
+        Ok {}
+    }
+}
+fn a15(r: Result[i64]) {
+    match r {
+        Some(x) {}
+        Ok {}
+        Err(e) {}
+    }
+}
+fn main() {}
+=== v6_a_defer_and_a_loop
+fn f(o: Option[i64]) -> i64 {
+return 1
+}
+fn f0(o: Option[i64]) {}
+fn g(l: mut List[i64]) {}
+fn q0(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+defer f0(o)
+}
+fn q1(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+for i in 0..3 {
+drop f(o)
+}
+}
+fn q2(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+arena m(100) {
+var l: List[i64] = alloc_list(mut m, 1)
+for i in 0..l.len {
+if checked_add(1, i) is None {
+g(mut l)
+}
+}
+}
+}
+fn q3(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+arena m(100) {
+var l: List[i64] = alloc_list(mut m, 1)
+for i in 0..l.len {
+if checked_add(1, i) is None {}
+}
+g(mut l)
+}
+}
+fn q4(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+arena m(100) {
+var p: Pool[i64] = alloc_pool(mut m, 1)
+for i in 0..p.rows.len {
+drop insert(mut p, 1)
+}
+}
+}
+fn q5(n: i64, o: Option[i64], r: Result[i64], k: Option[Result[i64]]) {
+arena m(100) {
+var p: Pool[i64] = alloc_pool(mut m, 1)
+for i in 0..p.rows.len {
+drop get(p, handle_at(p, i))
+}
+}
+}
+fn main() {}
