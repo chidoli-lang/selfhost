@@ -7,6 +7,8 @@ The author had written none of the steps before and had not seen that work.
 The work began at 00:18. The design was committed at 00:24, the first code of the compiler was written at 00:31, all errors were
 found at 00:40, and the C was complete at 00:47. At 00:52 all official tests gave the same. From 01:09 to 01:14 the
 repairs of step 7 were merged. The rest is tests and what they found. This log was finished at 04:21; only the closing tests came after it. There were no pauses.
+Later the results of independent checks and of two reviews were repaired, see "Independent checks and review". Unless a line says something
+else, the numbers in the other sections are from before that.
 
 | Part | Time |
 | --- | --- |
@@ -266,7 +268,8 @@ Found **after all official tests had passed**:
   }
   ```
 
-  13.3 asks for it: the two declarations do not depend on each other. The same happens with `Handle`, and with a length that is a doubtful name. This compiler reports both.
+  17.1(2) and 13.3 settle it: each declaration with an error gets one, and the two do not depend on each other. The same happens with `Handle`, and with a length of
+  a wrong type (E4010). With a length that is a doubtful constant nothing is lost; the first version of this log said the opposite. This compiler reports both.
 
   It can also be an error too much. Here the official compiler reports an E4001 in `g`. By 17.2 there is none: `C` has a pool in its field, so it has an
   E4020 of its own and its name is doubtful. With `i64` in place of the inner `C` the official compiler says the same as this one.
@@ -287,13 +290,122 @@ Found **after all official tests had passed**:
   When only the wrong lengths in the brackets of pools and handles are replaced by 2, all 210 give the same.
 - 13.3 says that a type with an unknown type in its brackets is unknown as a whole. The official compiler still reports E4020 for
   `List[Bad]` where no list may stand. This compiler does the same.
-- 5.4 does not say that a slice or a list does not contain its elements. It says it only of pools and handles.
+- **A second lost error.** Here the official compiler reports only the E3001. The E4001 for `true` belongs to `main`, and by 17.1(2) it must be there:
+
+  ```text
+  let n: i64 = zork
+  struct L {
+      f: [n]i64
+  }
+  fn a(x: ref []L) {}
+  fn main() {
+      a([true])
+  }
+  ```
+
+- **The order of errors.** 17.1 gives them in the order of the text. Here the official compiler reports 4:15 before 2:8:
+
+  ```text
+  union B {
+      K1(A)
+  }
+  let k2: i64 = zork
+  struct A {
+      f0: Pool[[k2]B]
+  }
+  fn main() {}
+  ```
+
+- 5.4 lists what counts as containing: fields, payloads, elements of arrays, and the types in `Option` and `Result`. Slices and lists are not in the list, so they do not
+  count. The author had read this as open.
 - 13.3 does not say that an allocation with an argument of unknown type has no type. A call of a function of the program with such an argument has one.
 - 6.10 does not say what a constant needs through a handle.
 - The table of steps speaks of structs with a list and of payloads that are slices. 5.10 allows neither.
 - The text decided every question about the order of free slots, about stale handles, about which stop comes first and about what an arena gives back.
 - No official test has a type that contains itself through a handle and an `Option`, two functions that hold the same pool in one range, the result of a
   function as a slice, or an arena twice in one literal without `alloc_pool`. They are proposed: `s8_…` in `test/small_programs.txt`.
+
+## Independent checks and review
+
+Another checkout of step 8 was checked by others. `test/compile.sh`, also with sanitizers, `test/compile_edge.sh`, `test/compile_stack.sh`, `test/parse.sh` and `test/format.sh`
+had 0 differences, and 1,018 programs did the same with GCC 15.2 on Linux. A review of the rules compared about 180,000 functions and 46,000 random
+programs: no wrong program was accepted and no right one rejected. A review of the C ran 910 random programs against a model, 1.19
+million lines of heavy use of pools, and 652 programs about order and the first stop. It found nothing wrong in pools, lists, slices and arenas. What
+they did find follows. The repairs were made from 04:59 to 05:27, without a pause. The source of the compiler was checked 6 times after changes, and no check was refused.
+Other work ran on the machine at the same time.
+
+**A. A repeated field made a pool struct.** By 5.2 a field with an E3002 takes no part in other rules, so also not in 5.9. In both directions errors were
+wrong: a struct with a second `a: Pool[P]` was refused as a field (E4020 too much), and what stood after it was not reported. No test repeated the name of a field with
+another type, and neither did any generator of the author.
+
+**B. The place of E4020 in a type with two errors.** The official compiler reports a slice or a list before what is in it, except as a whole
+result or a whole parameter without a mode. A pool comes after what is in it. 13.3 allows both, but only equal places can be compared. The first version of the repair had
+no exceptions. A grid of 2,706 types in 9 places showed them; now all 24,354 have the same place.
+
+**C. The value of a constant with a wrong name.** `let Bad: i32 = 16777217` is an E3003. The compiler still used the value, so a length was
+too large, the struct had no size, and errors of other declarations were missing. The author first took this for a defect of the official compiler; 13.3 says that such a
+value is not known.
+
+**D. Circles of constants.** With an E7003 there is no right order, and a literal was checked before the field that it gives a value to had a type.
+An E4001 was missing. The fields get their types first now. This was also the open difference of steps 6 and 7.
+Of 6,000 random circles 7 were different before, and of 12,000 none are now, apart from the defect of the official compiler with lengths in the brackets of pools and handles.
+
+**E. A test that was missing.** A loop holds the rows, and a `defer` in it changes the pool (8.8). The compiler was right, and two official tests see it, but this repository had
+nothing. The first program for it tested nothing either: it had a function `clear`, which is an E3002. It was seen because the wrong compiler was not caught.
+
+**F. Two writes for a long string.** A `str` of 512 bytes or more was written in two parts, and 12.4 asks for one write. This was so since step 6. Now
+it is one `writev` for all lengths. `test/writes.sh` counts the calls, and also lets them write 1, 7 or 600 bytes at a time, with an `EINTR` for every third.
+
+**G. Warnings of GCC** for an allocation with a constant number that always stops, such as `alloc_zeroed(mut a, -1)`. The code after the stop
+is never reached, so nothing was wrong. Now the number comes back from the allocation. The author had no GCC, so that the warnings are
+gone is only known from reading the C, not tested.
+
+**H. Time of clang** for many equal statements in one function, in seconds, one run each:
+
+| Statements | Before | Now | Official C |
+| --- | --- | --- | --- |
+| 800 times `n += select(handle_at(p, 0) == h, 1, 2)` | 5.3 | 0.2 | 0.5 |
+| 1,600 times | over 45 | 0.6 | 2.0 |
+| 800 times `append(mut l, i)` | 1.0 | 0.7 | 0.3 |
+| 1,600 times | 4.3 | 2.0 | 0.7 |
+
+- The first came from `&&` in the comparison of handles, for which one pass of clang needs time with the square. `&` does the same here.
+- The second came from a capacity that clang knows: all checks fold away, and one very large block is left. **It is still open in part:** time still grows with
+  the square, now in the pass that removes conditions. An `append` that is a function of its own in the C needs 0.2 s for 1,600.
+
+**Speed of loops**, processor time, median of 7 runs:
+
+| Loop | Before | Now | Official |
+| --- | --- | --- | --- |
+| 4,000,000,000 times `append` to a list that is a `mut` parameter | 6.73 s | 6.71 s | 0.41 s |
+| 2,000,000,000 times `handle_at` and `==` | 0.78 s | 0.70 s | 0.62 s |
+
+The repairs cost nothing. But the first line is **open**: the function with the loop is `noinline`, so clang does not see that the elements do not overlap the list. With
+`always_inline`, as 11.8 has it for small functions, the same C needs 0.40 s, and a loop on a local list is as fast as the official one. This belongs to the
+functions of 11.8 that may be put into others, in step 9.
+
+**I. Small things.** The function for pools has no parameter for the alignment any more, as it was not used. The handler of faults reads atomic objects, as 14.7 says. An empty
+line in the C was missing.
+
+**Can these tests fail?** Each repair was taken out alone, and the programs of both sides counted as above:
+
+| Taken out | Official tests | This repository |
+| --- | --- | --- |
+| A repeated field does not count (A) | 0 | 2 |
+| Slices and lists are judged first (B) | 0 | 28 |
+| Not as a whole result or parameter (B) | 0 | 7 |
+| A constant with a wrong name has no value (C) | 0 | 1 |
+| Types of fields first in a circle (D) | 0 | 4 |
+| What needs `copy` first in a circle (D) | 0 | 1 |
+| 8.8 in a `defer` (E) | 2 | 1 |
+| One write (F), with the compiler from before | – | `test/writes.sh` fails |
+
+G, H and the atomic objects of I have no test: a program does the same with and without them.
+
+After the repairs the author's generators ran again with new seeds: 4,000 random wrong programs, 12,000 test files with changes, 6,000 random declarations that contain each other,
+6,000 more circles of constants, and 300 right programs. There were 0 differences, apart from other errors of the same declaration, which 13.3 allows. About half
+of the changed test files use something that is still unsupported, so they say nothing. `test/compile_edge.sh` has 1,034 programs now, with 0
+differences. The closing tests ran after this log was finished.
 
 ## Hard to read
 
@@ -331,6 +443,6 @@ The types are written by depth, with one walk over all types for each depth. In 
 
 - 14.15 asks that arms and ends that leave to the same point share a label. As in step 7, this is not done.
 - The memory of the arenas could not be had (exit code 104). No test makes the system refuse it.
-- GCC and Linux were not used in this step. `test/compile_stack.sh` was not built for x86-64.
-- The difference with a constant in a circle that step 6 left open ("Known differences" in the log of step 7) is still there.
+- The author did not use GCC or Linux in this step; the independent checks did. `test/compile_stack.sh` was not built for x86-64.
+- The difference with a constant in a circle that step 6 left open ("Known differences" in the log of step 7) is repaired, see D below.
 - A handle in C, and so the numbers in it, can only be seen with step 9.
