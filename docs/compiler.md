@@ -151,8 +151,8 @@ of the function so far, and the last one in the innermost loop. `return` and `?`
 function in the variable `result` before, which no deferred call can change.
 
 14.15 lets the arms that leave to the same point share a label. That is not taken over: each way out has its own
-jump. It was measured with a `match` of 5,000 arms in which most leave: clang needs less time for this C than the
-whole `chidoli build` ([log](../log/7-unions-and-match.md#speed-and-memory)).
+jump. Up to a `match` of 2,500 arms in which most leave, clang needs as much time for this C as the whole
+`chidoli build`, and for 5,000 arms 14 s in place of 9 ([log](../log/7-unions-and-match.md#speed-and-memory)).
 
 **Payloads.** A payload that is a struct, a union, an `Option` or a `Result` is an array of one element in the C.
 14.3 leaves out structs with only simple fields; one rule for all is shorter.
