@@ -126,7 +126,7 @@ not changed. The details are below.
 | `defer` | Its call is checked, and its names are read, where it stands. In the C it stands at the end of its block | 7.12, 8.6 |
 | Views, pools and handles | A slice, a list, a pool and a handle are each a form of their own in the table of types, found by the form and the element. `Arena` is a fixed row like `str`. Each row has its kind: value, view, or managed. Slices, lists, pools and handles have their size at once (5.11, 5.17), whatever the element is | One question, "is it a value type", is asked at 20 places. The element of a handle or a pool can come later in the file, or be the struct with the handle in it |
 | Where a type may stand | Each place in the source has one of the positions of 5.10, and one function says which kinds of types a position allows | The table of 5.10 is then one function, not a test at each place |
-| Pool structs | A struct is one if a field is written with the word `Pool`. This is known before any type is worked out | `Pool[World]` with `World` a pool struct is E4020, not a cycle, also when `World` comes later or has the error |
+| Pool structs | A struct is one if a field is written with the word `Pool`. A field that repeats a name (E3002) does not count, by 5.2. This is known before any type is worked out | `Pool[World]` with `World` a pool struct is E4020, not a cycle, also when `World` comes later or has the error |
 | Order with handles | What stands in the brackets of a `Handle` or a `Pool` in a struct, or is the element of a slice or a `List` there, is not needed by the struct, but the constants in its lengths are. From a constant every name in its type counts. The types in a type are gone over with `program.next_type`: their rows have no useful order | 5.4 and 6.10. The official compiler does the same, also for slices and lists, of which 5.4 does not speak |
 | Types in the C | Each type is written after those in it: by its depth (5.6), not in the order in which the types were finished | A field with a handle in it is checked again when all structs are finished, and can get a type then that is younger than its struct |
 | No table of who holds what | A view, an arena and a pool never move: 5.10 keeps them out of fields, payloads and results, 7.3 makes them never assigned, 9.6 makes them never copied. So a name is the only thing that holds one, and it is not visible outside of the block of its arena | The rules together leave no way out, so nothing has to follow lifetimes. Each of them is a check at one place, and each has tests on both sides |
@@ -134,6 +134,9 @@ not changed. The details are below.
 | Arguments for slices | An argument for `ref []T` keeps its own type: an array, a list, a slice or rows. Only the C makes the slice of it | 6.20. The cost of the argument is then 16 in every case, and a place is still a place |
 | Parameters of the built-in functions | `library.chi` says how many arguments each one has, and which of them change the first one. The checks, the costs and the C ask there. What is expected of the other arguments follows from the type of the first, so it is set when that one is done | `append(mut l, v)` is then checked like a call of a function of the program, also in the order of its errors |
 | Rows held by a loop | The tree of steps of the borrows has a second top that stays for the whole function. Each `b.rows.len` in the end of a range adds the path of `b` there, and takes it away after the loop. Each `mut` argument is looked up in it, but only while something is held | 8.8. One range can name 100,000 pools, so a chain of loops with a comparison for each would take hours |
+| Order of errors in a type | A slice or a list in a wrong place is reported before what is wrong in it, but not if it is the whole result or a whole parameter without a mode. A pool is reported after what is in it, and the length of an array comes last | 13.3 allows any error of the declaration. This is the order of the official compiler, so places can be compared |
+| Values of constants | A constant with any error in its declaration, also one of its name, has no known value | 13.3. The errors of a value that is not known are not reported |
+| Constants in a circle | If there is an E7003, all fields and payloads get their types before the constants are checked | No order is right for a circle. Else a literal would be checked against a field without a type, and an error would be lost |
 | Arenas that are shared | In the literal of a struct with a pool, the arenas of all `alloc_pool` that are the whole value of a field may be the same one. A row of the tree of borrows counts those apart from the others | 20.2 allows it, and only there |
 | Arenas | The end of an arena is like a `defer` registered first in its block: the same variable `way` and the same `switch` go on from there | 7.9: it closes after the registered calls and on every way out. Nothing new is needed for `?`, `return`, `break` and `continue` |
 | Not taken in | One pass over all nodes before any name is checked, with a number for each feature. Their names and steps are in [`test/features.txt`](../test/features.txt) | `unsupported` comes before all errors of the later phases |
@@ -184,7 +187,15 @@ A slice of an array has the address of its first element. An array without eleme
 a null pointer and the length 0, and every index into it stops first.
 
 If the system takes back the memory of the region, the program ends with 104 (11.7). The handler of the signal looks whether the
-address is in the region; all other addresses are the end of the stack.
+address is in the region; all other addresses are the end of the stack. The two bounds of the region are atomic objects,
+because a handler may read no others (14.7).
+
+An allocation gives back its elements together with their number, and the code after it takes the number from there. A C compiler that
+sees a constant number which always stops would warn about the loop after it. This also hides the capacity of a
+list, so clang does not fold hundreds of checks into one very large block.
+
+**Output.** `print` writes a line with one call (12.4), a string and its line feed with one `writev`. After a short write or
+`EINTR` it goes on with the rest. `test/writes.sh` counts the calls.
 
 A constant is a static object. If it consists only of literals, its C has them as data. All
 others are filled by one C function, `chd_constants`, before `main` runs. It writes each part once,
@@ -199,7 +210,8 @@ Every function is `noinline`. Its frame is then at most four times its cost, whi
 `test/compile_stack.sh` checks with the reports of the C compiler (11.8). Without this, clang may put a function
 with a large frame into a small one that calls itself, and the stack ends before the budget does.
 The rule of 11.8 for functions that may be put into others asks for a second build when a frame is too
-large. `out/compile` does not see the frames, so this is left to step 9.
+large. `out/compile` does not see the frames, so this is left to step 9. It costs most in a small function with a loop of
+`append` to a list that is a parameter ([log](../log/8-arenas-and-pools.md#independent-checks-and-review)).
 
 **Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
 each line, so the compiler needs no file but its input.
