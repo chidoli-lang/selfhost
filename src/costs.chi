@@ -1,0 +1,41 @@
+// The frame cost of each function (11.3).
+//
+// It cannot be over the budget yet (11.5): a file has at most 1,000,000 tokens, and no
+// type is larger than 8 bytes. The step that brings larger types adds E4019.
+
+import lexer
+import parser
+import program
+import types
+
+let base_cost = 256
+
+pub fn find_costs(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut program.Facts) {
+    for i in 0..facts.functions.rows.len {
+        let function = facts.functions.rows[i]
+        var cost = base_cost + types.size_of(function.result)
+        for node in function.first..function.node {
+            if counts(tokens, tree, node) {
+                cost += types.size_of(facts.nodes.rows[node].kind)
+            }
+        }
+        facts.functions.rows[i].cost = cost
+    }
+}
+
+// Whether a node is a local or an expression that counts. A variable that is assigned to
+// does not, and a number with its `-` is one expression.
+fn counts(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> bool {
+    let kind = tree.nodes.rows[node].kind
+    if kind == parser.node_param or kind == parser.node_let or kind == parser.node_var {
+        return true
+    }
+    if kind == parser.node_for {
+        // Its type is that of its variable, or none.
+        return true
+    }
+    if kind < parser.node_binary or kind == parser.node_paren {
+        return false
+    }
+    return not program.is_target(tree, node) and not program.is_folded(tokens, tree, node)
+}

@@ -1,0 +1,72 @@
+// Types as numbers. Two types are the same if their numbers are.
+
+pub type Type = distinct i32
+
+// No type: a function without a result, or no expected type (6.1).
+pub let type_none: Type = 0
+
+// After an error (13.3).
+pub let type_unknown: Type = 1
+
+// The primitive types, in the order of their names in symbols.chi.
+pub let type_i8: Type = 2
+
+pub let type_i64: Type = 5
+
+pub let type_u8: Type = 6
+
+pub let type_u32: Type = 8
+
+pub let type_u64: Type = 9
+
+pub let type_f32: Type = 10
+
+pub let type_f64: Type = 11
+
+pub let type_bool: Type = 12
+
+pub fn is_known(t: Type) -> bool {
+    return t > type_unknown
+}
+
+pub fn is_signed(t: Type) -> bool {
+    return t >= type_i8 and t <= type_i64
+}
+
+pub fn is_unsigned(t: Type) -> bool {
+    return t >= type_u8 and t <= type_u64
+}
+
+pub fn is_integer(t: Type) -> bool {
+    return t >= type_i8 and t <= type_u64
+}
+
+pub fn is_float(t: Type) -> bool {
+    return t == type_f32 or t == type_f64
+}
+
+pub fn is_numeric(t: Type) -> bool {
+    return t >= type_i8 and t <= type_f64
+}
+
+// In bytes (5.5).
+pub fn size_of(t: Type) -> i64 {
+    if not is_known(t) {
+        return 0
+    }
+    if t == type_bool {
+        return 1
+    }
+    if t >= type_f32 {
+        return select(t == type_f32, 4, 8)
+    }
+    let first = select(is_signed(t), type_i8, type_u8)
+    return 1 << u32(i32(t - first))
+}
+
+// The largest value of an integer type.
+pub fn largest(t: Type) -> u64 {
+    let all: u64 = 18446744073709551615
+    let bits = size_of(t) * 8
+    return all >> u64(64 - bits + select(is_signed(t), 1, 0))
+}
