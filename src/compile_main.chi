@@ -137,8 +137,9 @@ fn compile(
             found: alloc_pool(mut work, pairs.capacity(borrows.capacity(length))),
         }
         flow.begin(mut sets, variables)
+        borrows.begin(mut paths, length)
         costs.find_costs(tokens, tree, mut facts)
-        flow.check_flow(tokens, tree, mut facts, mut sets, mut paths, length, mut faults)
+        flow.check_flow(tokens, tree, mut facts, mut sets, mut paths, mut faults)
     }
     if faults.rows.len > 0 {
         write_faults(source, tokens, faults, mut out, mut used)

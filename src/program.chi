@@ -39,6 +39,9 @@ pub let role_mut: Role = 5
 // The argument for a parameter with `ref`.
 pub let role_ref: Role = 6
 
+// See `Fact.symbol`. No row has this number, and `nothing` is another one.
+pub let symbol_rows: i32 = -2
+
 // About a node of the tree, in the same row.
 pub struct Fact {
     // The value of a number or a `bool` in a constant expression. A negative number has the bits
@@ -56,7 +59,8 @@ pub struct Fact {
     //   built-in;
     // - a pattern: the number of the name of its union, or `nothing` without one;
     // - a field access, the field in a struct or in a struct literal, the case in a union: a row of
-    //   the fields, or `nothing` for a length and for a field or a case that repeats a name;
+    //   the fields, or `nothing` for a length and for a field or a case that repeats a name, or
+    //   `symbol_rows` for the rows of a pool;
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
     symbol: i32
@@ -79,7 +83,8 @@ pub struct Fact {
     // - a part of a literal expression: it has an error, but keeps its type (13.3);
     // - a call, a struct or an array literal, before its type is known: its shape is wrong, so
     //   its parts are not checked against anything;
-    // - the declaration of a constant: it has an error, or is in a cycle.
+    // - the declaration of a constant: it has an error, or is in a cycle;
+    // - a type: it is in the brackets of a `Pool` or a `Handle` (order.chi).
     bad: bool
     // An error in this expression itself, or a doubtful name (17.2), leaves it without a type.
     // The type of one that is only unknown, such as a local without a type, does not take away
@@ -272,6 +277,11 @@ pub fn is_type(kind: parser.NodeKind) -> bool {
     return kind >= parser.node_type and kind <= parser.node_soa_type
 }
 
+// Whether this is the name of a type that has the type of its elements in brackets, but no element.
+pub fn is_of_pool(id: i32) -> bool {
+    return id == symbols.name_pool or id == symbols.name_handle
+}
+
 // The value of a `let` or `var`, or `nothing`.
 pub fn initializer(tree: ref parser.Tree, declaration: i32) -> i32 {
     let child = tree.nodes.rows[declaration].child
@@ -405,7 +415,7 @@ pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
     return parser.nothing
 }
 
-// Whether a step is the length of an array or a string. Only for a right program.
+// Whether a step is the length of an array, a string and so on. Only for a right program.
 pub fn is_length(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
     return tree.nodes.rows[node].kind == parser.node_member and facts.nodes.rows[node].symbol == parser.nothing
 }

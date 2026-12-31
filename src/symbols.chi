@@ -61,17 +61,44 @@ pub let name_checked_add: i32 = 33
 
 pub let name_checked_end: i32 = 38
 
+pub let name_arena: i32 = 38
+
+// What is done with arenas and with what is in them: library.chi says more about these functions.
+pub let name_alloc_zeroed: i32 = 39
+
+pub let name_alloc_filled: i32 = 40
+
+pub let name_copy_string: i32 = 41
+
+pub let name_is_utf8: i32 = 42
+
+pub let name_list: i32 = 43
+
+pub let name_alloc_list: i32 = 44
+
+pub let name_append: i32 = 45
+
+pub let name_clear: i32 = 46
+
+pub let name_pool: i32 = 47
+
+pub let name_handle: i32 = 48
+
+pub let name_alloc_pool: i32 = 49
+
+pub let name_insert: i32 = 50
+
+pub let name_get: i32 = 51
+
+pub let name_set: i32 = 52
+
+pub let name_remove: i32 = 53
+
+pub let name_handle_at: i32 = 54
+
 // The names of features that are not taken in yet begin here, in the groups that
 // subset.chi asks for: each constant is the first number after its group.
-pub let name_known_end: i32 = 38
-
-pub let name_arena_end: i32 = 39
-
-pub let name_slice_end: i32 = 43
-
-pub let name_list_end: i32 = 47
-
-pub let name_pool_end: i32 = 55
+pub let name_known_end: i32 = 55
 
 pub let name_map_end: i32 = 58
 
@@ -91,11 +118,14 @@ pub let name_clock_end: i32 = 90
 // Not predeclared, but asked for by 4.7.
 pub let name_main: i32 = 90
 
-// The length of an array or a string.
+// The length of an array, a slice, a string, a list or the rows of a pool.
 pub let name_len: i32 = 91
 
+// All elements of a pool.
+pub let name_rows: i32 = 92
+
 // The names that only the program has begin here.
-let name_first_own: i32 = 92
+let name_first_own: i32 = 93
 
 // The bytes of all predeclared names, and a bit more.
 let max_words = 1024
@@ -159,7 +189,7 @@ pub fn pool_bytes(length: i64) -> i64 {
 }
 
 // Fills `names`, which is empty and has the capacities above, with the predeclared
-// names, `main` and `len`.
+// names, `main`, `len` and `rows`.
 pub fn begin(names: mut Names, length: i64) {
     for i in 0..head_capacity(length) {
         let h = insert(mut names.heads, parser.nothing)
@@ -177,7 +207,7 @@ pub fn begin(names: mut Names, length: i64) {
     add_words(mut names, "Saves alloc_saves save restore append_bytes read_bytes Stop attempt ")
     add_words(mut names, "Vec2 Vec3 Vec4 dot cross sqrt ")
     add_words(mut names, "f32x4 f32x8 i32x4 i32x8 u32x4 u32x8 f64x4 f64x8 boolx4 boolx8 ")
-    add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main len ")
+    add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main len rows ")
     assert(names.list.rows.len == i64(name_first_own))
 }
 

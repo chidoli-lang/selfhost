@@ -33,8 +33,10 @@ pub let type_bool: Type = 12
 
 pub let type_str: Type = 13
 
+pub let type_arena: Type = 14
+
 // The types of the program begin here.
-let first_own: Type = 14
+let first_own: Type = 15
 
 // What is 5.6: in bytes, and in types inside each other.
 let max_size = 16777216
@@ -65,6 +67,33 @@ pub let form_option: Form = 6
 
 pub let form_result: Form = 7
 
+// These five have an element. Their size does not depend on it (5.5), and nothing of it is in them.
+pub let form_slice: Form = 8
+
+pub let form_list: Form = 9
+
+pub let form_pool: Form = 10
+
+pub let form_handle: Form = 11
+
+// Of `rows` in a pool (20.1). It is no type of the language: only the expression has it.
+pub let form_rows: Form = 12
+
+pub let form_arena: Form = 13
+
+// What may be done with the values of a type (5.9).
+pub type Class = distinct u8
+
+pub let class_value: Class = 0
+
+// Strings, slices and lists: what they show is somewhere else.
+pub let class_view: Class = 1
+
+// A pool, or a struct with one.
+pub let class_managed: Class = 2
+
+pub let class_arena: Class = 3
+
 // The numbers of the cases that `?` takes a value out of, and of the others (5.5).
 pub let case_some: i32 = 1
 
@@ -92,7 +121,9 @@ pub struct Row {
     vague: bool
     // The other row of a type, or a type with such a one in it: see `written_outside`.
     twin: bool
-    // Of an array the type of its elements, of a distinct type its base type, of an `Option` or a
+    // A struct with a pool in it (20.2).
+    managed: bool
+    // Of a type with elements the type of these, of a distinct type its base type, of an `Option` or a
     // `Result` its first type.
     element: Type
     // The type of the error of a `Result`.
@@ -130,19 +161,20 @@ pub struct Made {
 // - `fields`: the fields of all structs and the cases of all unions, without those that repeat
 //   a name (5.2);
 // - `found`: from the element and the length of an array to its type, from the types in the brackets of
-//   an `Option` or a `Result` to it, and from a struct or a union, as a negative number, and a name
-//   to a field;
+//   an `Option` or a `Result` to it, from an element and a form to a slice and the like, and from
+//   a struct or a union, as a negative number, and a name to a field;
 // - `finished`: the types with parts and of known size, each after the types in it.
 //
 // Each token gives at most one: `[n][n]i32` has two types with their length, two more where only
 // `n` in the outer or the inner one is not known, and two for a constant in a cycle. `Some(x)` has one.
+// `p.rows` has two: its own, and the slice that it is passed as.
 pub fn capacity(length: i64) -> i64 {
     return parser.node_capacity(length) + i64(i32(first_own))
 }
 
 pub fn pool_bytes(length: i64) -> i64 {
     let count = capacity(length)
-    return count * (32 + 12 + 16 + 12 + 4 + 12) + pairs.pool_bytes(count) + 48
+    return count * (36 + 12 + 16 + 12 + 4 + 12) + pairs.pool_bytes(count) + 48
 }
 
 pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
@@ -150,18 +182,20 @@ pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
     for i in 0..i32(first_own) {
         let kind = Type(i)
         let size = primitive_size(kind)
+        let form = select(kind == type_str, form_str, form_primitive)
         let made = Row{
-            form: select(kind == type_str, form_str, form_primitive),
+            form: select(kind == type_arena, form_arena, form),
             copied: copied_no,
             listed: false,
             vague: false,
             twin: false,
+            managed: false,
             element: type_none,
             failure: type_none,
             length: 0,
             first: 0,
             size: size,
-            alignment: select(kind == type_str, 8, size),
+            alignment: select(kind >= type_str, 8, size),
             depth: 0,
         }
         let h = insert(mut table, made)
@@ -174,6 +208,10 @@ fn primitive_size(kind: Type) -> i32 {
     }
     if kind == type_str {
         return 16
+    }
+    if kind == type_arena {
+        // No value has this size: it is the cost of a block with an arena (11.3).
+        return 24
     }
     if kind >= type_f32 {
         return select(kind == type_bool, 1, select(kind == type_f32, 4, 8))
@@ -270,9 +308,32 @@ pub fn is_scalar(table: ref Pool[Row], t: Type) -> bool {
     return is_primitive(base_of(table, t))
 }
 
-// The types of 5.9 that this compiler knows and that are no views.
-pub fn is_value(t: Type) -> bool {
-    return is_known(t) and t != type_str
+// 5.9. An unknown type counts as a value type, so that nothing is reported for it.
+pub fn class_of(table: ref Pool[Row], t: Type) -> Class {
+    let row = table.rows[i32(t)]
+    let form = row.form
+    if form == form_str or form == form_slice or form == form_list or form == form_rows {
+        return class_view
+    }
+    if form == form_pool or row.managed {
+        return class_managed
+    }
+    return select(form == form_arena, class_arena, class_value)
+}
+
+// Whether this is a known type that is no value type.
+pub fn is_no_value(table: ref Pool[Row], t: Type) -> bool {
+    return class_of(table, t) != class_value
+}
+
+pub fn has_form(table: ref Pool[Row], t: Type, form: Form) -> bool {
+    return table.rows[i32(t)].form == form
+}
+
+// Whether `[index]` and `.len` go on from it. The elements of a pool are in its `rows` only.
+pub fn has_elements(table: ref Pool[Row], t: Type) -> bool {
+    let form = table.rows[i32(t)].form
+    return form == form_array or form == form_slice or form == form_list or form == form_rows
 }
 
 // In bytes (5.5), or `unknown`.
@@ -355,6 +416,7 @@ pub fn array_of(
         listed: false,
         vague: length == unknown or inner.vague,
         twin: inner.twin,
+        managed: false,
         element: element,
         failure: type_none,
         length: length,
@@ -388,6 +450,46 @@ fn list(table: mut Pool[Row], finished: mut Pool[Type], t: Type) {
         table.rows[i32(t)].listed = true
         let h = insert(mut finished, t)
     }
+}
+
+// A slice, a list, a pool, the handle of a pool or its rows, with elements of this known type.
+pub fn with_elements(table: mut Pool[Row], found: mut Pool[pairs.Pair], form: Form, element: Type) -> Type {
+    let inner = table.rows[i32(element)]
+    var size: i32 = 16
+    if form == form_list {
+        size = 24
+    } else if form == form_pool {
+        size = 40
+    } else if form == form_handle {
+        size = 12
+    }
+    let made = Row{
+        form: form,
+        copied: copied_no,
+        listed: false,
+        vague: inner.vague,
+        twin: inner.twin,
+        managed: false,
+        element: element,
+        failure: type_none,
+        length: 0,
+        first: 0,
+        size: size,
+        alignment: select(form == form_handle, 4, 8),
+        depth: 0,
+    }
+    // No other key is as low as this.
+    let key = -2_000_000_000 - i32(u8(form))
+    let row = pairs.find(found, i32(element), key)
+    if row == parser.nothing {
+        let t = i32(table.rows.len)
+        pairs.add(mut found, i32(element), key, t)
+        let h = insert(mut table, made)
+        return Type(t)
+    }
+    // As in `array_of`.
+    table.rows[row] = made
+    return Type(row)
 }
 
 pub fn option_of(
@@ -468,6 +570,7 @@ pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
         listed: false,
         vague: false,
         twin: false,
+        managed: false,
         element: type_unknown,
         failure: type_none,
         length: 0,
@@ -508,6 +611,10 @@ pub fn set_base(table: mut Pool[Row], t: Type, base: Type) {
     table.rows[i32(t)].copied = select(is_known(base), copied_no, copied_unknown)
     table.rows[i32(t)].size = inner.size
     table.rows[i32(t)].alignment = inner.alignment
+}
+
+pub fn set_managed(table: mut Pool[Row], t: Type, managed: bool) {
+    table.rows[i32(t)].managed = managed
 }
 
 pub fn round_up(n: i64, step: i64) -> i64 {
