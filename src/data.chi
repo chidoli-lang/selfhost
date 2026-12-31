@@ -26,6 +26,8 @@ pub fn write_types(facts: ref program.Facts, out: mut []u8, used: mut i64) {
                 texts.write_label(" f", field, mut out, mut used)
                 output.write_text(";", mut out, mut used)
             }
+        } else if row.form != types.form_array {
+            write_cases(facts, t, mut out, mut used)
         } else if row.length == 0 {
             output.write_text(" char unused;", mut out, mut used)
         } else {
@@ -42,6 +44,31 @@ pub fn write_types(facts: ref program.Facts, out: mut []u8, used: mut i64) {
         output.write_text(", \"layout\");\n", mut out, mut used)
     }
     output.write_text("\n", mut out, mut used)
+}
+
+// The tag, and the payloads of a union, an `Option` or a `Result`, if it has any (14.3).
+fn write_cases(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
+    output.write_text(" u32 tag;", mut out, mut used)
+    var some = false
+    for i in 0..types.case_count(facts.types, t) {
+        let kind = types.payload_of(facts.types, facts.fields, t, i)
+        if kind != types.type_none {
+            if not some {
+                output.write_text(" union {", mut out, mut used)
+            }
+            some = true
+            output.write_text(" ", mut out, mut used)
+            texts.write_type(facts, kind, mut out, mut used)
+            texts.write_label(" e", i, mut out, mut used)
+            if texts.is_wrapped(facts, kind) {
+                output.write_text("[1]", mut out, mut used)
+            }
+            output.write_text(";", mut out, mut used)
+        }
+    }
+    if some {
+        output.write_text(" } u;", mut out, mut used)
+    }
 }
 
 // Constants.
@@ -78,12 +105,13 @@ pub fn write_constants(
     output.write_text("}\n\n", mut out, mut used)
 }
 
-// Whether the value is a number, or an array or a struct made only of numbers.
+// Whether the value is a number, or an array or a struct made only of numbers. What has a case is
+// never flat, because C would need inner brackets for it.
 fn is_flat(tree: ref parser.Tree, facts: ref program.Facts, value: i32) -> bool {
     for node in program.first_part(tree, value)..value + 1 {
         let kind = tree.nodes.rows[node].kind
         let has_parts = not types.is_scalar(facts.types, facts.nodes.rows[node].kind)
-        if has_parts and (kind == parser.node_call or kind == parser.node_name) {
+        if has_parts and (kind == parser.node_call or kind == parser.node_name or kind == parser.node_value) {
             return false
         }
     }
@@ -172,7 +200,7 @@ fn write_parts(
     output.write_text("}", mut out, mut used)
 }
 
-// Fills the constant with this value. Each array and struct in it is made where it belongs: `d<row>`
+// Fills the constant with this value. Each array, struct and union in it is made where it belongs: `d<row>`
 // is its address. So nothing is copied, however deep they are, and the walk needs no call.
 fn fill(
     source: ref []u8,
@@ -207,7 +235,7 @@ fn fill(
         }
         let whole = tree.nodes.rows[part].parent
         let next = next_with_parts(tree, facts, tree.nodes.rows[part].next)
-        if tree.nodes.rows[whole].kind == parser.node_call {
+        if facts.nodes.rows[whole].id == symbols.name_filled and tree.nodes.rows[whole].kind == parser.node_call {
             write_copies(facts, whole, mut out, mut used)
         }
         entering = next != parser.nothing
@@ -228,7 +256,7 @@ fn value_of(tree: ref parser.Tree, part: i32) -> i32 {
     return program.inside(tree, part)
 }
 
-// The first of these parts that is an array or a struct, without its `name:`.
+// The first of these parts that is no number, without its `name:`.
 fn next_with_parts(tree: ref parser.Tree, facts: ref program.Facts, first: i32) -> i32 {
     var part = first
     for part != parser.nothing and types.is_scalar(facts.types, facts.nodes.rows[part].kind) {
@@ -237,8 +265,7 @@ fn next_with_parts(tree: ref parser.Tree, facts: ref program.Facts, first: i32) 
     return part
 }
 
-// Writes what is done at once for this array or struct, and gives the first part that is an array
-// or a struct itself.
+// Writes what is done at once for this value, and gives the first part that is no number either.
 fn fill_numbers(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
@@ -250,6 +277,22 @@ fn fill_numbers(
 ) -> i32 {
     let here = tree.nodes.rows[node]
     let fact = facts.nodes.rows[node]
+    let number = values.case_of(tree, facts, node)
+    if number != parser.nothing {
+        texts.write_label("  d", node, mut out, mut used)
+        texts.write_label("->tag = ", number, mut out, mut used)
+        output.write_text(";\n", mut out, mut used)
+        if here.child != parser.nothing and types.is_scalar(facts.types, facts.nodes.rows[here.child].kind) {
+            texts.write_label("  d", node, mut out, mut used)
+            output.write_text("->", mut out, mut used)
+            texts.write_payload(facts, fact.kind, number, mut out, mut used)
+            output.write_text(" = ", mut out, mut used)
+            write_number(source, tokens, tree, facts, here.child, mut out, mut used)
+            output.write_text(";\n", mut out, mut used)
+            return parser.nothing
+        }
+        return here.child
+    }
     let copied = here.kind == parser.node_call and fact.id == symbols.name_copy
     if copied or here.kind == parser.node_name {
         // The whole value of another constant.
@@ -280,15 +323,15 @@ fn fill_numbers(
         if types.is_scalar(facts.types, facts.nodes.rows[part].kind) {
             texts.write_label("  (*d", node, mut out, mut used)
             output.write_text(")", mut out, mut used)
-            var number = part
+            var value = part
             if here.kind == parser.node_array {
                 texts.write_element(row, mut out, mut used)
             } else {
                 texts.write_label(".f", facts.nodes.rows[part].symbol, mut out, mut used)
-                number = tree.nodes.rows[part].child
+                value = tree.nodes.rows[part].child
             }
             output.write_text(" = ", mut out, mut used)
-            write_number(source, tokens, tree, facts, number, mut out, mut used)
+            write_number(source, tokens, tree, facts, value, mut out, mut used)
             output.write_text(";\n", mut out, mut used)
         }
         row += 1
@@ -332,7 +375,13 @@ fn write_address(
         output.write_text(";\n", mut out, mut used)
         return
     }
-    if before == parser.nothing {
+    let number = values.case_of(tree, facts, whole)
+    if number != parser.nothing {
+        texts.write_label(" = &d", whole, mut out, mut used)
+        output.write_text("->", mut out, mut used)
+        texts.write_payload(facts, facts.nodes.rows[whole].kind, number, mut out, mut used)
+        output.write_text(";\n", mut out, mut used)
+    } else if before == parser.nothing {
         texts.write_label(" = d", whole, mut out, mut used)
         output.write_text("->e;\n", mut out, mut used)
     } else {

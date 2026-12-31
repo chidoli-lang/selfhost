@@ -1,0 +1,133 @@
+// The type of a field, a payload or a constant is an `Option` or a `Result` whose size is unknown because of a
+// struct in it. Then it is not known whether the value needs `copy`. In a function it is known.
+let n: i32 = "s"
+
+struct T {
+    a: [2]u8
+    b: [n]u8
+}
+
+struct ByOption {
+    a: Option[T]
+}
+
+union ByResult {
+    A(Result[i32, T])
+    B
+}
+
+struct ByLength {
+    a: Option[[n]T]
+}
+
+struct Mixed {
+    a: Option[T]
+    b: [2]u8
+}
+
+struct Inner {
+    a: ByOption
+}
+
+struct NoCopy {
+    a: Option[Small]
+}
+
+struct Small {
+    a: u8
+    b: Later
+}
+
+union Later {
+    A([n]u8)
+}
+
+fn move_byoption(x: ref ByOption) {
+    let a = x
+}
+
+fn copy_byoption(x: ref ByOption) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_byresult(x: ref ByResult) {
+    let a = x
+}
+
+fn copy_byresult(x: ref ByResult) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_bylength(x: ref ByLength) {
+    let a = x
+}
+
+fn copy_bylength(x: ref ByLength) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_mixed(x: ref Mixed) {
+    let a = x
+}
+
+fn copy_mixed(x: ref Mixed) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_inner(x: ref Inner) {
+    let a = x
+}
+
+fn copy_inner(x: ref Inner) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_nocopy(x: ref NoCopy) {
+    let a = x
+}
+
+fn copy_nocopy(x: ref NoCopy) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_small(x: ref Small) {
+    let a = x
+}
+
+fn copy_small(x: ref Small) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_later(x: ref Later) {
+    let a = x
+}
+
+fn copy_later(x: ref Later) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_option_byoption(x: ref Option[ByOption]) {
+    let a = x
+}
+
+fn copy_option_byoption(x: ref Option[ByOption]) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_2_byoption(x: ref [2]ByOption) {
+    let a = x
+}
+
+fn copy_2_byoption(x: ref [2]ByOption) {
+    let a: i32 = copy(x) & true
+}
+
+fn move_option_small(x: ref Option[Small]) {
+    let a = x
+}
+
+fn copy_option_small(x: ref Option[Small]) {
+    let a: i32 = copy(x) & true
+}
+
+fn main() {}

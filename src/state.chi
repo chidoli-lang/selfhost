@@ -16,8 +16,12 @@ pub struct State {
     doubt: bool
     // Whether the expression has to be a constant one (6.9).
     constant: bool
+    // Whether the expression is the call of a `defer` (7.12).
+    deferred: bool
     // Whether it is the length of an array type.
     length: bool
+    // Whether a type is that of a field, a payload or a constant.
+    outside: bool
     // The number of errors found.
     errors: i32
     fault: program.Fault
@@ -29,7 +33,9 @@ pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
         result: types.type_none,
         doubt: doubt,
         constant: false,
+        deferred: false,
         length: false,
+        outside: false,
         errors: 0,
         fault: facts.declarations.rows[declaration].fault,
     }
@@ -53,7 +59,7 @@ pub let means_doubtful: Meaning = 1
 
 pub let means_local: Meaning = 2
 
-// A primitive type or `str`.
+// A primitive type, `str`, `Option` or `Result`.
 pub let means_built_in_type: Meaning = 3
 
 pub let means_built_in: Meaning = 4
@@ -66,6 +72,8 @@ pub let means_struct: Meaning = 7
 
 pub let means_distinct: Meaning = 8
 
+pub let means_union: Meaning = 9
+
 pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, id: i32, s: ref State) -> Meaning {
     let name = names.list.rows[id]
     if name.local != parser.nothing {
@@ -75,7 +83,8 @@ pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
         return means_doubtful
     }
     if id < symbols.name_clock_end {
-        let is_type = id <= symbols.name_bool or id == symbols.name_str
+        let with_brackets = id == symbols.name_option or id == symbols.name_result
+        let is_type = id <= symbols.name_bool or id == symbols.name_str or with_brackets
         return select(is_type, means_built_in_type, means_built_in)
     }
     if name.declaration == parser.nothing {
@@ -87,6 +96,9 @@ pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
     }
     if sort == parser.node_struct {
         return means_struct
+    }
+    if sort == parser.node_union {
+        return means_union
     }
     return select(sort == parser.node_distinct, means_distinct, means_function)
 }
@@ -107,7 +119,8 @@ pub fn bind(
     s: mut State,
 ) {
     let id = facts.nodes.rows[node].id
-    let token = tree.nodes.rows[node].name
+    let here = tree.nodes.rows[node]
+    let token = select(here.kind == parser.node_pattern, program.payload_token(here), here.name)
     let name = names.list.rows[id]
     if id < symbols.name_clock_end or name.local != parser.nothing or name.declaration != parser.nothing {
         report(mut s, 3002, token)

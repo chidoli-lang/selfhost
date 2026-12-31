@@ -1,0 +1,133 @@
+// Unions, `Option` and `Result` in circles with constants (5.4, 6.10). A name before a `.` in a constant uses
+// a union, and one before a `{` a struct. Anything else is an error of its own and no circle.
+let through_union: Loop = Loop.A(zeroed())
+
+union Loop {
+    A([through_union]i32)
+}
+
+let through_struct: i32 = Box.A(1)
+
+struct Box {
+    y: [through_struct]i32
+}
+
+let through_literal: i32 = Cases{y: 1}
+
+union Cases {
+    A([through_literal]i32)
+}
+
+// The declared type of a constant in a circle is known before the constant is checked.
+let typed: Option[Whole] = Some(Whole{a: zeroed(), b: 1})
+
+struct Whole {
+    a: [typed]i32
+    b: i32
+}
+
+let nested: Result[[2]Option[bool], i32] = Ok([size_of_nested, None])
+
+let size_of_nested: [nested]i32 = zeroed()
+
+fn use_typed() {
+    let y: bool = typed
+}
+
+fn use_nested() {
+    let y: bool = copy(nested)
+}
+
+// Whether `Outer` needs `copy` depends on `Inner`, which is checked later.
+struct Inner {
+    a: [2]i32
+    b: [start]i32
+}
+
+let start: Outer = Outer.B
+
+union Outer {
+    A(Inner)
+    B
+}
+
+fn used(a: ref Outer, b: ref Option[Inner]) {
+    let c = a
+}
+
+fn used_inside(b: ref Option[Inner]) {
+    let c = b
+}
+
+// A case that repeats a name is no case, so it makes no circle.
+union Doubled {
+    A(Back)
+    A(i32)
+}
+
+union Back {
+    A(i32)
+    A(Doubled)
+}
+
+// In a circle a constant can be checked before a union. A case without a payload is known to have none.
+let first: Later = Later.B
+
+union Later {
+    A([first]i32)
+    B
+}
+
+// `Empty` is wrong, so what `Filled` takes is not known.
+let count = Filled.A(1.5)
+
+union Filled {
+    A([count + 1]Empty)
+}
+
+struct Empty {}
+
+// `Broken` has an error, so nothing is said about its use, but it is no circle.
+let of_struct: i32 = Broken.A(1)
+
+struct Broken {
+    y: [of_struct]i32
+    z: Missing
+}
+
+// A constant is checked with what is known in this round, not with what the one before found.
+let of_later: Early = Early{x: []}
+
+struct Early {
+    x: Result[i32, Late]
+}
+
+union Late {
+    A([of_later]Missing)
+}
+
+// Whether a union that contains itself needs `copy` is not known.
+union Itself {
+    A(Itself)
+    B
+}
+
+struct Holder {
+    a: Itself
+}
+
+let from_copy = Holder{a: copy(value)}
+
+let value: Itself
+
+fn given(a: [from_copy]i32) {}
+
+fn call_given() {
+    given()
+}
+
+type OfOption = distinct Option[i32]
+
+type OfResult = distinct Result[i32, bool]
+
+fn main() {}

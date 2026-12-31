@@ -39,19 +39,27 @@ pub let role_mut: Role = 5
 // The argument for a parameter with `ref`.
 pub let role_ref: Role = 6
 
+// An argument without the `mut` that its parameter needs.
+pub let role_unmarked: Role = 7
+
 // About a node of the tree, in the same row.
 pub struct Fact {
     // The value of a number or a `bool` in a constant expression. A negative number has the bits
     // of an `i64`, `true` is 1. Floats are in `number`, also those of an `f32`.
     whole: u64
     number: f64
-    // The number of its name (symbols.chi), or `nothing`.
+    // The number of its name (symbols.chi), or `nothing`. That of a pattern is the name of its
+    // payload, because it declares it.
     id: i32
+    // The number of the name of the case in a `Union.Case` and in a pattern.
+    case_id: i32
     // What the name means. This depends on the kind of the node:
     // - a `name`: the node of its declaration;
-    // - a call or a struct literal: a row of `declarations`, or `nothing` for a built-in;
-    // - a field access, the field in a struct or in a struct literal: a row of the fields, or
-    //   `nothing` for a length and for a field that repeats a name;
+    // - a call, a struct literal or a `Union.Case`: a row of `declarations`, or `nothing` for a
+    //   built-in;
+    // - a pattern: the number of the name of its union, or `nothing` without one;
+    // - a field access, the field in a struct or in a struct literal, the case in a union: a row of
+    //   the fields, or `nothing` for a length and for a field or a case that repeats a name;
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
     symbol: i32
@@ -95,12 +103,12 @@ pub struct Declaration {
     node: i32
     // The first of its nodes. They are together, and its own is the last.
     first: i32
-    // The type that a struct or a distinct type declares, the result of a function.
+    // The type that a struct, a union or a distinct type declares, the result of a function.
     kind: types.Type
     parameters: i32
     // The error that is reported for it.
     fault: Fault
-    // The first constant of its cycle of 6.10, or for a struct the first one of its cycle of
+    // The first constant of its cycle of 6.10, or for a struct or a union the first one of its cycle of
     // 5.4, as a row of this pool; `nothing` without a cycle.
     cycle: i32
     // The length of an array needs the value of this constant.
@@ -115,8 +123,8 @@ pub struct Facts {
     fields: Pool[types.Field]
     found: Pool[pairs.Pair]
     finished: Pool[types.Type]
-    // For each token the column where it begins.
-    columns: Pool[i32]
+    // Where each line begins, for the columns in the C. Only filled for a program without errors.
+    lines: Pool[i32]
     // The first declaration with the name `main` that is not a valid one, or `nothing` (4.7).
     wrong_main: i32
     // The first constant that makes all of them too large (12.6), or `nothing`.
@@ -130,7 +138,11 @@ pub fn declaration_capacity(length: i64) -> i64 {
 
 pub fn pool_bytes(length: i64) -> i64 {
     let nodes = parser.node_capacity(length) * (48 + 12) + declaration_capacity(length) * (48 + 12)
-    return nodes + types.pool_bytes(length) + lexer.token_capacity(length) * (4 + 12) + 48
+    return nodes + types.pool_bytes(length) + line_capacity(length) * (4 + 12) + 48
+}
+
+pub fn line_capacity(length: i64) -> i64 {
+    return length + 1
 }
 
 // Makes the rows of all nodes, tokens and functions, and numbers the names.
@@ -147,6 +159,7 @@ pub fn begin(
             whole: 0,
             number: 0.0,
             id: parser.nothing,
+            case_id: parser.nothing,
             symbol: parser.nothing,
             kind: types.type_none,
             wanted: types.type_none,
@@ -165,6 +178,16 @@ pub fn begin(
         if node.name != parser.nothing and tokens.rows[node.name].kind == lexer.kind_name {
             fact.id = symbols.number_of(source, tokens.rows[node.name], mut names)
         }
+        if node.kind == parser.node_value {
+            fact.case_id = symbols.number_of(source, tokens.rows[case_token(tokens, node)], mut names)
+        } else if node.kind == parser.node_pattern {
+            fact.case_id = symbols.number_of(source, tokens.rows[case_token(tokens, node)], mut names)
+            fact.symbol = select(has_union(tokens, node), fact.id, parser.nothing)
+            fact.id = parser.nothing
+            if has_payload_name(tokens, node) {
+                fact.id = symbols.number_of(source, tokens.rows[payload_token(node)], mut names)
+            }
+        }
         // The parser makes the operands of an expression before the expression.
         if node.kind == parser.node_int or node.kind == parser.node_float {
             fact.literal = true
@@ -182,7 +205,6 @@ pub fn begin(
         }
         let h = insert(mut facts.nodes, fact)
     }
-    find_columns(source, tokens, mut facts)
     find_declarations(tree, mut facts)
 }
 
@@ -208,6 +230,26 @@ fn is_plain(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref Fac
         child = tree.nodes.rows[child].next
     }
     return true
+}
+
+// Whether the case of a pattern stands after the name of a union.
+pub fn has_union(tokens: ref Pool[lexer.Token], pattern: parser.Node) -> bool {
+    return pattern.first < pattern.last and tokens.rows[pattern.first + 1].kind == lexer.kind_dot
+}
+
+// The name of the case in a `Union.Case` or a pattern.
+pub fn case_token(tokens: ref Pool[lexer.Token], node: parser.Node) -> i32 {
+    return select(has_union(tokens, node), node.first + 2, node.first)
+}
+
+// Whether a name for the payload stands in a pattern, or parentheses after a `Union.Case`.
+pub fn has_payload_name(tokens: ref Pool[lexer.Token], node: parser.Node) -> bool {
+    return case_token(tokens, node) < node.last
+}
+
+// The name of the payload in a pattern that has one.
+pub fn payload_token(pattern: parser.Node) -> i32 {
+    return pattern.last - 1
 }
 
 // The operators that a literal expression may have, and whose operands and result
@@ -262,21 +304,20 @@ pub fn first_part(tree: ref parser.Tree, expression: i32) -> i32 {
     return node
 }
 
-fn find_columns(source: ref []u8, tokens: ref Pool[lexer.Token], facts: mut Facts) {
-    var line: i32 = 0
-    var start: i32 = 0
-    for i in 0..tokens.rows.len {
-        let token = tokens.rows[i]
-        if token.line != line {
-            // Every line is looked at once, however many tokens it has.
-            line = token.line
-            start = token.start
-            for start > 0 and source[start - 1] != '\n' {
-                start -= 1
-            }
+// Finds where each line begins. `column_of` can be asked after this.
+pub fn find_lines(source: ref []u8, facts: mut Facts) {
+    let first = insert(mut facts.lines, 0)
+    for i in 0..source.len {
+        if source[i] == '\n' {
+            let h = insert(mut facts.lines, i32(i + 1))
         }
-        let h = insert(mut facts.columns, token.start - start + 1)
     }
+}
+
+// The column where a token begins (13.1). A line can be as long as the file, so its start is not
+// searched from the token.
+pub fn column_of(facts: ref Facts, token: lexer.Token) -> i32 {
+    return token.start - facts.lines.rows[token.line - 1] + 1
 }
 
 fn find_declarations(tree: ref parser.Tree, facts: mut Facts) {
@@ -301,6 +342,11 @@ fn find_declarations(tree: ref parser.Tree, facts: mut Facts) {
 
 // Declarations.
 //
+// Whether a declaration of this kind gives a type with parts: fields or cases.
+pub fn has_parts(sort: parser.NodeKind) -> bool {
+    return sort == parser.node_struct or sort == parser.node_union
+}
+
 // The kind of the node of a declaration: `node_fn`, `node_struct` and so on.
 pub fn sort_of(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> parser.NodeKind {
     return tree.nodes.rows[facts.declarations.rows[declaration].node].kind

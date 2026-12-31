@@ -1,5 +1,5 @@
 // The values of constant expressions (6.9). Only numbers and `bool` get one: nothing in a
-// constant expression takes an array or a struct apart, so their value is the expression.
+// constant expression takes an array, a struct or a union apart, so their value is the expression.
 
 import lexer
 import numbers
@@ -62,7 +62,10 @@ pub fn evaluate(
         if types.size_of(facts.types, facts.nodes.rows[i].kind) == i64(types.unknown) {
             return false
         }
-        if tree.nodes.rows[i].kind == parser.node_name and not facts.nodes.rows[facts.nodes.rows[i].symbol].known {
+        // `None` has no declaration.
+        let declaration = facts.nodes.rows[i].symbol
+        let named = tree.nodes.rows[i].kind == parser.node_name and declaration != parser.nothing
+        if named and not facts.nodes.rows[declaration].known {
             // A constant in it has no value because of an error. Then nothing in it is evaluated.
             return false
         }
@@ -70,8 +73,9 @@ pub fn evaluate(
     var node = first
     for node <= root {
         let here = tree.nodes.rows[node]
-        if here.kind == parser.node_name {
-            let value = facts.nodes.rows[facts.nodes.rows[node].symbol]
+        let declaration = facts.nodes.rows[node].symbol
+        if here.kind == parser.node_name and declaration != parser.nothing {
+            let value = facts.nodes.rows[declaration]
             facts.nodes.rows[node].whole = value.whole
             facts.nodes.rows[node].number = value.number
         } else if types.is_scalar(facts.types, facts.nodes.rows[node].kind) {

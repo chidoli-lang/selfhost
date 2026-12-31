@@ -3,6 +3,7 @@
 # the sandbox, after build.sh.
 #
 #   --cc <cc>   another C compiler, or one with options, such as "clang -arch x86_64"
+#   -s <k>/<n>  only one of n shares (test/share.sh)
 #   --no-run    only the reports, for a C compiler that builds for another machine
 #
 # The C compiler reports the real frame of every function (-fstack-usage). For a function of the
@@ -11,7 +12,7 @@
 # test/programs have, and programs made here: many values that are needed at the same time, of each
 # type, and arrays, structs and strings, in functions that call themselves, that call each other in
 # a circle, and that a small recursive function calls in one place, so that a C compiler would like
-# to put them into it. These also run until their budget ends, which must be R0401 and not a crash.
+# to put them into it, and large payloads, arms, ways out and deferred calls. These also run until their budget ends, which must be R0401 and not a crash.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 LC_ALL=C
@@ -86,9 +87,11 @@ fi
 
 STACK_CC=${CC:-clang}
 STACK_RUN=yes
+share=1/1
 while [ $# -gt 0 ]; do
     case $1 in
     --cc) STACK_CC=$2; shift ;;
+    -s) share=$2; shift ;;
     --no-run) STACK_RUN=no ;;
     *) echo "compile_stack.sh: unknown argument $1" >&2; exit 2 ;;
     esac
@@ -213,8 +216,88 @@ for type in bool u8 i32 f64; do
 done
 whole u8 1 strings
 
-{ cat test/compile.txt; find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/files"
-tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 6 test/compile_stack.sh --part > "$STACK_TEMP/results"
+# choose <element> <length> <shape>: large payloads, arms and deferred calls in functions that call
+# themselves.
+#   arms:    a union is a parameter and a result, and each arm needs its payload after a call
+#   ways:    `?`, `ok_or` and results, with a way out after each
+#   defer:   deferred calls with large values, which are made at the end
+#   scalars: many payloads that are needed at the same time, and the checked_ functions
+choose() {
+    awk -v type="$1" -v length_="$2" -v shape="$3" 'BEGIN {
+        array = "[" length_ "]" type
+        one = "1"
+        if (type ~ /^f/) one = "1.5"
+        if (type == "bool") one = "true"
+        print "union Shape {\n    All(" array ")\n    One(" type ")\n    Two(Option[" array "])\n    Empty\n}"
+        if (shape == "arms") {
+            print "fn large(n: i64, s: Shape) -> Shape {"
+            print "    match large(n + 1, Shape.Two(Some(filled(" one ")))) {"
+            print "        Shape.All(a) {\n            let b = large(n + 2, Shape.All(copy(a)))"
+            print "            match copy(b) {\n                Shape.All(c) {\n                    return Shape.One(c[n % " length_ "])\n                }"
+            print "                Shape.One(c) {\n                    return Shape.Two(Some(copy(a)))\n                }"
+            print "                Shape.Two(c) {\n                    return Shape.Two(copy(c))\n                }"
+            print "                Shape.Empty {}\n            }\n            return Shape.All(copy(a))\n        }"
+            print "        Shape.One(a) {\n            return large(n + 3, Shape.One(a))\n        }"
+            print "        Shape.Two(a) {\n            match copy(a) {\n                Some(b) {\n                    return large(n + 4, Shape.All(copy(b)))\n                }"
+            print "                None {}\n            }\n        }\n        Shape.Empty {\n            return copy(s)\n        }\n    }"
+            print "    return Shape.Empty\n}\nfn main() {\n    let a = large(0, Shape.Empty)\n}"
+        } else if (shape == "ways") {
+            print "fn large(n: i64, o: Option[" array "]) -> Result[" array ", i64] {"
+            print "    let a = ok_or(copy(o), n)?"
+            print "    let b = large(n + 1, Some(copy(a)))?"
+            print "    let c = ok_or(small(n + 1, Ok(copy(b))), 7)?"
+            print "    let d = [(large(n + 2, Some(copy(c)))?)[0], b[0], (large(n + 3, None)?)[n % " length_ "]]"
+            print "    return Ok(filled(d[n % 3]))\n}"
+            print "fn small(n: i64, r: Result[" array ", i64]) -> Option[" array "] {"
+            print "    match large(n + 1, None) {\n        Ok(a) {\n            return Some(copy(a))\n        }"
+            print "        Err(e) {\n            return Some(small(e, copy(r))?)\n        }\n    }\n}"
+            print "fn main() {\n    let a = large(0, Some(filled(" one ")))\n}"
+        } else if (shape == "defer") {
+            print "fn keep(a: " array ", s: Shape, n: i64) {}"
+            print "fn change(a: mut " array ", n: i64) {\n    a[n % " length_ "] = " one "\n}"
+            print "fn large(n: i64, a: " array ") -> Option[" array "] {"
+            print "    var b = copy(a)"
+            print "    defer again(n + 1, Shape.All(copy(b)))"
+            print "    defer change(mut b, n)"
+            print "    for i in 0..2 {\n        defer keep(copy(b), Shape.Two(Some(copy(a))), i)"
+            print "        let c = large(n + 1, copy(b))?"
+            print "        if n % 3 == i {\n            return Some(copy(c))\n        }"
+            print "        defer again(n + 2, Shape.All(copy(c)))"
+            print "        if n % 5 == i {\n            break\n        }\n    }"
+            print "    return large(n + 3, copy(b))\n}"
+            print "fn again(n: i64, s: Shape) {\n    defer again(n + 1, copy(s))\n    match copy(s) {\n        Shape.All(a) {\n            match large(n + 1, copy(a)) {\n                Some(b) {\n                    again(n + 1, Shape.All(copy(b)))\n                }\n                None {}\n            }\n        }"
+            print "        Shape.One(a) {}\n        Shape.Two(a) {}\n        Shape.Empty {}\n    }\n}"
+            print "fn main() {\n    again(0, Shape.All(filled(" one ")))\n}"
+        }
+    }' > "$STACK_TEMP/made/$3_$1_$2.chi"
+}
+for type in bool u8 i32 f64; do
+    for length in 1 3 100 5000 200000; do
+        for shape in arms ways defer; do choose $type $length $shape; done
+    done
+done
+# Many payloads that are all needed at the same time, and the calls that give an `Option`.
+for type in u8 i32 i64; do
+    awk -v type=$type 'BEGIN {
+        of = type == "i64" ? "" : type
+        wide = type == "i64" ? "p" : "i64(p)"
+        print "fn large(n: i64, o: Option[" type "]) -> Option[" type "] {"
+        print "    defer show(large(n + 7, o), n)"
+        for (i = 0; i < 60; i++) {
+            printf "    let a%d = checked_add(%s, %s)?\n", i, i ? "a" i - 1 : of "(n % 9)", of "(n % " i + 1 ")"
+            printf "    let b%d = checked_mul(a%d, %d)\n", i, i, i % 2
+            printf "    match b%d {\n        Some(p) {\n            show(large(n + " wide ", o), n)\n        }\n        None {\n            return None\n        }\n    }\n", i
+        }
+        print "    var sum = large(n + 1, b0)?"
+        for (i = 0; i < 60; i++) print "    sum = wrapping_mul(sum, 31) ^ a" i "\n    sum = sum ^ (b" i "?)"
+        print "    return Some(sum)\n}\nfn show(o: Option[" type "], n: i64) {}"
+        print "fn main() {\n    let a = large(0, None)\n}"
+    }' > "$STACK_TEMP/made/scalars_$type.chi"
+done
+
+{ cat test/compile.txt; find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/all"
+test/share.sh "$share" < "$STACK_TEMP/all" > "$STACK_TEMP/files" || exit 2
+tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 5 test/compile_stack.sh --part > "$STACK_TEMP/results"
 grep '^DIFFERS' "$STACK_TEMP/results" | sort
 files=$(wc -l < "$STACK_TEMP/files")
 done=$(grep -c '^program' "$STACK_TEMP/results")

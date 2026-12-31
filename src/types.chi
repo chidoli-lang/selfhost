@@ -2,6 +2,7 @@
 
 import pairs
 import parser
+import symbols
 
 pub type Type = distinct i32
 
@@ -40,6 +41,9 @@ let max_size = 16777216
 
 let max_depth: i32 = 1000
 
+// The number of the case, before the payload (5.5).
+let tag_size: i32 = 4
+
 // For a length, a size, or a field that is not known (13.3).
 pub let unknown: i32 = -1
 
@@ -55,6 +59,21 @@ pub let form_struct: Form = 3
 
 pub let form_distinct: Form = 4
 
+pub let form_union: Form = 5
+
+pub let form_option: Form = 6
+
+pub let form_result: Form = 7
+
+// The numbers of the cases that `?` takes a value out of, and of the others (5.5).
+pub let case_some: i32 = 1
+
+pub let case_none: i32 = 0
+
+pub let case_ok: i32 = 0
+
+pub let case_err: i32 = 1
+
 // Whether a type is an explicit-copy type (5.7).
 pub type Copied = distinct u8
 
@@ -69,11 +88,18 @@ pub struct Row {
     copied: Copied
     // In `finished`.
     listed: bool
-    // Of an array the type of its elements, of a distinct type its base type.
+    // A length in it is unknown, so a type that looks different may be the same.
+    vague: bool
+    // The other row of a type, or a type with such a one in it: see `written_outside`.
+    twin: bool
+    // Of an array the type of its elements, of a distinct type its base type, of an `Option` or a
+    // `Result` its first type.
     element: Type
-    // Of an array, or `unknown`. Of a struct the number of its fields.
+    // The type of the error of a `Result`.
+    failure: Type
+    // Of an array, or `unknown`. Of a struct or a union the number of its fields or cases.
     length: i32
-    // The row of the first field of a struct. The others follow.
+    // The row of the first field of a struct or case of a union. The others follow.
     first: i32
     // 5.5 and 5.6. With a size that is `unknown`, the other two have no meaning.
     size: i32
@@ -81,30 +107,42 @@ pub struct Row {
     depth: i32
 }
 
+// A field of a struct or a case of a union.
 pub struct Field {
     // The number of its name.
     id: i32
     node: i32
+    // For a case without a payload none.
     kind: Type
+    // The `match` that was checked last with an arm for this case, as a node.
+    seen: i32
+}
+
+// A type with brackets, and whether it meets 5.6.
+pub struct Made {
+    kind: Type
+    fits: bool
 }
 
 // A program has four pools for its types (program.chi):
 //
 // - `types`: a row for each type;
-// - `fields`: the fields of all structs, without those that repeat a name (5.2);
-// - `found`: from the element and the length of an array to its type, and from a struct, as
-//   a negative number, and a name to a field;
-// - `finished`: the arrays and structs of known size, each after the types in it.
+// - `fields`: the fields of all structs and the cases of all unions, without those that repeat
+//   a name (5.2);
+// - `found`: from the element and the length of an array to its type, from the types in the brackets of
+//   an `Option` or a `Result` to it, and from a struct or a union, as a negative number, and a name
+//   to a field;
+// - `finished`: the types with parts and of known size, each after the types in it.
 //
 // Each token gives at most one: `[n][n]i32` has two types with their length, two more where only
-// `n` in the outer or the inner one is not known, and two for a constant in a cycle.
+// `n` in the outer or the inner one is not known, and two for a constant in a cycle. `Some(x)` has one.
 pub fn capacity(length: i64) -> i64 {
     return parser.node_capacity(length) + i64(i32(first_own))
 }
 
 pub fn pool_bytes(length: i64) -> i64 {
     let count = capacity(length)
-    return count * (32 + 12 + 12 + 12 + 4 + 12) + pairs.pool_bytes(count) + 48
+    return count * (32 + 12 + 16 + 12 + 4 + 12) + pairs.pool_bytes(count) + 48
 }
 
 pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
@@ -116,7 +154,10 @@ pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
             form: select(kind == type_str, form_str, form_primitive),
             copied: copied_no,
             listed: false,
+            vague: false,
+            twin: false,
             element: type_none,
+            failure: type_none,
             length: 0,
             first: 0,
             size: size,
@@ -184,6 +225,46 @@ pub fn is_struct(table: ref Pool[Row], t: Type) -> bool {
     return table.rows[i32(t)].form == form_struct
 }
 
+pub fn is_union(table: ref Pool[Row], t: Type) -> bool {
+    return table.rows[i32(t)].form == form_union
+}
+
+// The number of cases of a union, an `Option` or a `Result`; 0 for any other type.
+pub fn case_count(table: ref Pool[Row], t: Type) -> i32 {
+    let row = table.rows[i32(t)]
+    if row.form == form_union {
+        return row.length
+    }
+    return select(row.form == form_option or row.form == form_result, 2, 0)
+}
+
+// The type of the payload of a case, or none.
+pub fn payload_of(table: ref Pool[Row], fields: ref Pool[Field], t: Type, number: i32) -> Type {
+    let row = table.rows[i32(t)]
+    if row.form == form_union {
+        return fields.rows[row.first + number].kind
+    }
+    if row.form == form_option {
+        return select(number == case_some, row.element, type_none)
+    }
+    return select(number == case_ok, row.element, row.failure)
+}
+
+// The number of the case with this name, or `nothing`.
+pub fn case_of(table: ref Pool[Row], found: ref Pool[pairs.Pair], t: Type, id: i32) -> i32 {
+    let row = table.rows[i32(t)]
+    if row.form == form_union {
+        let field = find_field(found, t, id)
+        return select(field == parser.nothing, parser.nothing, field - row.first)
+    }
+    let first: i32 = select(row.form == form_option, symbols.name_none, symbols.name_ok)
+    if id == first {
+        return 0
+    }
+    let second: i32 = select(row.form == form_option, symbols.name_some, symbols.name_err)
+    return select(id == second, 1, parser.nothing)
+}
+
 // Whether a value of this type is one C value without parts.
 pub fn is_scalar(table: ref Pool[Row], t: Type) -> bool {
     return is_primitive(base_of(table, t))
@@ -214,16 +295,29 @@ pub fn width_of(t: Type) -> i32 {
 // Whether two known types are surely not the same: a length that is not known may be
 // any.
 pub fn differ(table: ref Pool[Row], a: Type, b: Type) -> bool {
+    return differ_in(table, a, b, 0)
+}
+
+// `depth` is the number of `Result`s around the two types. Only those need a call, and a limit: a
+// type of unknown size can be as deep as the file. Then there is an error for the length anyway.
+fn differ_in(table: ref Pool[Row], a: Type, b: Type, depth: i32) -> bool {
     var left = a
     var right = b
     for left != right {
         let one = table.rows[i32(left)]
         let other = table.rows[i32(right)]
-        if one.form != form_array or other.form != form_array {
+        let same_row = not (one.vague or one.twin or other.vague or other.twin)
+        if one.form != other.form or same_row {
             return true
         }
-        if one.length != other.length and one.length != unknown and other.length != unknown {
-            return true
+        if one.form == form_array {
+            if one.length != other.length and one.length != unknown and other.length != unknown {
+                return true
+            }
+        } else if one.form == form_result and depth < max_depth {
+            if differ_in(table, one.failure, other.failure, depth + 1) {
+                return true
+            }
         }
         left = one.element
         right = other.element
@@ -234,14 +328,7 @@ pub fn differ(table: ref Pool[Row], a: Type, b: Type) -> bool {
 // Whether a length that is not known is in it. Then it cannot be compared with another type that
 // has the same form.
 pub fn is_unsure(table: ref Pool[Row], t: Type) -> bool {
-    var at = t
-    for table.rows[i32(at)].form == form_array {
-        if table.rows[i32(at)].length == unknown {
-            return true
-        }
-        at = table.rows[i32(at)].element
-    }
-    return false
+    return is_known(t) and table.rows[i32(t)].vague
 }
 
 // Whether an array meets the limits of 5.6. They do not apply where something is unknown.
@@ -266,7 +353,10 @@ pub fn array_of(
         form: form_array,
         copied: copied_yes,
         listed: false,
+        vague: length == unknown or inner.vague,
+        twin: inner.twin,
         element: element,
+        failure: type_none,
         length: length,
         first: 0,
         size: unknown,
@@ -300,15 +390,86 @@ fn list(table: mut Pool[Row], finished: mut Pool[Type], t: Type) {
     }
 }
 
-// A new struct without fields, whose first one will be the row `first`, or a distinct type
-// without its base type.
+pub fn option_of(
+    table: mut Pool[Row],
+    found: mut Pool[pairs.Pair],
+    finished: mut Pool[Type],
+    fields: ref Pool[Field],
+    element: Type,
+) -> Made {
+    // No array has this length.
+    return with_brackets(mut table, mut found, mut finished, fields, form_option, element, type_none, -2)
+}
+
+pub fn result_of(
+    table: mut Pool[Row],
+    found: mut Pool[pairs.Pair],
+    finished: mut Pool[Type],
+    fields: ref Pool[Field],
+    element: Type,
+    failure: Type,
+) -> Made {
+    return with_brackets(mut table, mut found, mut finished, fields, form_result, element, failure, -2 - i32(failure))
+}
+
+// The `Option` or `Result` with these known types. `key` stands for all but the first of them in
+// `found`.
+fn with_brackets(
+    table: mut Pool[Row],
+    found: mut Pool[pairs.Pair],
+    finished: mut Pool[Type],
+    fields: ref Pool[Field],
+    form: Form,
+    element: Type,
+    failure: Type,
+    key: i32,
+) -> Made {
+    var t = Type(pairs.find(found, i32(element), key))
+    if i32(t) == parser.nothing {
+        t = declare(mut table, form, 0)
+        pairs.add(mut found, i32(element), key, i32(t))
+        table.rows[i32(t)].element = element
+        table.rows[i32(t)].failure = failure
+    }
+    return Made{kind: t, fits: finish_union(mut table, mut finished, fields, t)}
+}
+
+// The type of a field, a payload or a constant, where `t` is written there with brackets. If its size is
+// unknown because of a struct or a union in it, the official compiler does not know whether such a
+// value needs `copy`. It does know it for the same type in a function. So the type has a second row then.
+// A length that is unknown where the type is written does not count.
+pub fn written_outside(table: mut Pool[Row], found: mut Pool[pairs.Pair], t: Type) -> Type {
+    var row = table.rows[i32(t)]
+    if row.size != unknown or row.vague {
+        return t
+    }
+    row.copied = copied_unknown
+    row.twin = true
+    // No type has a number as large as this.
+    let key = -1_000_000_000 - i32(row.failure)
+    let known = pairs.find(found, i32(row.element), key)
+    if known != parser.nothing {
+        table.rows[known] = row
+        return Type(known)
+    }
+    let twin = i32(table.rows.len)
+    pairs.add(mut found, i32(row.element), key, twin)
+    let h = insert(mut table, row)
+    return Type(twin)
+}
+
+// A new struct or union without fields, whose first one will be the row `first`, or another type
+// without the types that it is made of.
 pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
     let t = Type(i32(table.rows.len))
     let made = Row{
         form: form,
         copied: copied_unknown,
         listed: false,
+        vague: false,
+        twin: false,
         element: type_unknown,
+        failure: type_none,
         length: 0,
         first: i32(first),
         size: unknown,
@@ -319,7 +480,7 @@ pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
     return t
 }
 
-// Adds a field to the struct that was declared last. Another one with its name is kept.
+// Adds a field to the struct or a case to the union that was declared last. Another one with its name is kept.
 pub fn add_field(
     table: mut Pool[Row],
     fields: mut Pool[Field],
@@ -331,12 +492,12 @@ pub fn add_field(
     if find_field(found, t, id) == parser.nothing {
         let row = i32(fields.rows.len)
         pairs.add(mut found, -i32(t), id, row)
-        let h = insert(mut fields, Field{id: id, node: node, kind: type_unknown})
+        let h = insert(mut fields, Field{id: id, node: node, kind: type_unknown, seen: parser.nothing})
         table.rows[i32(t)].length += 1
     }
 }
 
-// The row of the field of a struct, or `nothing`.
+// The row of the field of a struct or the case of a union, or `nothing`.
 pub fn find_field(found: ref Pool[pairs.Pair], t: Type, id: i32) -> i32 {
     return pairs.find(found, -i32(t), id)
 }
@@ -353,13 +514,22 @@ pub fn round_up(n: i64, step: i64) -> i64 {
     return (n + step - 1) / step * step
 }
 
-// For a struct whose fields are not known yet, or that contains itself: whether it needs `copy` is
+// What a field or a payload of this type adds to the type around it, but for its size.
+fn add_part(whole: mut Row, kind: Type, part: Row) {
+    whole.copied = add_copied(whole.copied, select(is_known(kind), part.copied, copied_unknown))
+    if part.size != unknown {
+        whole.alignment = select(part.alignment > whole.alignment, part.alignment, whole.alignment)
+        whole.depth = select(part.depth >= whole.depth, part.depth + 1, whole.depth)
+    }
+}
+
+// For a struct or a union whose parts are not known yet, or that contains itself: whether it needs `copy` is
 // not known.
 pub fn forget_copied(table: mut Pool[Row], t: Type) {
     table.rows[i32(t)].copied = copied_unknown
 }
 
-// Finds whether a struct needs `copy`, if that was not known. Gives whether it is new.
+// Finds whether a struct or a union needs `copy`, if that was not known. Gives whether it is new.
 pub fn find_copied(table: mut Pool[Row], fields: ref Pool[Field], t: Type) -> bool {
     let row = table.rows[i32(t)]
     if row.copied != copied_unknown {
@@ -368,7 +538,10 @@ pub fn find_copied(table: mut Pool[Row], fields: ref Pool[Field], t: Type) -> bo
     var copied = copied_no
     for i in row.first..row.first + row.length {
         let kind = fields.rows[i].kind
-        copied = add_copied(copied, select(is_known(kind), table.rows[i32(kind)].copied, copied_unknown))
+        // A case can be without a payload.
+        if kind != type_none {
+            copied = add_copied(copied, select(is_known(kind), table.rows[i32(kind)].copied, copied_unknown))
+        }
     }
     table.rows[i32(t)].copied = copied
     return copied != copied_unknown
@@ -388,32 +561,60 @@ pub fn finish_struct(
 ) -> bool {
     var row = table.rows[i32(t)]
     row.copied = copied_no
-    row.size = unknown
     row.alignment = 1
     row.depth = 1
     var size = 0
     var complete = row.length > 0
-    var fits = true
     for i in row.first..row.first + row.length {
         let kind = fields.rows[i].kind
         let inner = table.rows[i32(kind)]
-        let copied = select(is_known(kind), inner.copied, copied_unknown)
-        row.copied = add_copied(row.copied, copied)
+        add_part(mut row, kind, inner)
         complete = complete and inner.size != unknown
-        if complete and fits {
-            row.alignment = select(inner.alignment > row.alignment, inner.alignment, row.alignment)
-            row.depth = select(inner.depth >= row.depth, inner.depth + 1, row.depth)
+        // After the limit nothing is added, so the sum stays small.
+        if complete and size <= max_size {
             size = round_up(size, i64(inner.alignment)) + i64(inner.size)
-            fits = size <= max_size
         }
     }
-    if complete and fits {
-        size = round_up(size, i64(row.alignment))
-        fits = size <= max_size and row.depth <= max_depth
+    return finish(mut table, mut finished, t, row, complete, size)
+}
+
+// The same for the cases of a union, an `Option` or a `Result`: the tag, and then one of the payloads.
+pub fn finish_union(
+    table: mut Pool[Row],
+    finished: mut Pool[Type],
+    fields: ref Pool[Field],
+    t: Type,
+) -> bool {
+    let count = case_count(table, t)
+    var row = table.rows[i32(t)]
+    row.copied = copied_no
+    row.vague = false
+    row.twin = false
+    row.alignment = tag_size
+    row.depth = 1
+    var most: i32 = 0
+    var complete = count > 0
+    for i in 0..count {
+        let kind = payload_of(table, fields, t, i)
+        if kind != type_none {
+            let inner = table.rows[i32(kind)]
+            add_part(mut row, kind, inner)
+            // A union is only the same as itself.
+            row.vague = row.vague or row.form != form_union and inner.vague
+            complete = complete and inner.size != unknown
+            most = select(inner.size > most, inner.size, most)
+        }
     }
-    if complete and fits {
-        row.size = i32(size)
-    }
+    let start = select(most == 0, tag_size, row.alignment)
+    return finish(mut table, mut finished, t, row, complete, i64(start) + i64(most))
+}
+
+// Gives a type its row, with this size before the bytes at its end. Gives false if it breaks 5.6.
+fn finish(table: mut Pool[Row], finished: mut Pool[Type], t: Type, made: Row, complete: bool, size: i64) -> bool {
+    var row = made
+    let whole = round_up(size, i64(row.alignment))
+    let fits = whole <= max_size and row.depth <= max_depth
+    row.size = select(complete and fits, i32(whole), unknown)
     table.rows[i32(t)] = row
     list(mut table, mut finished, t)
     return fits or not complete

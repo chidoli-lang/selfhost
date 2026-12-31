@@ -122,6 +122,9 @@ pub struct Token {
     start: i32
     length: i32
     line: i32
+    // Of a name, the hash of its bytes. The passes after this one find names by it, so nobody reads
+    // the bytes of a name again only to look it up.
+    hash: u32
     kind: Kind
     class: Class
 }
@@ -157,6 +160,8 @@ struct State {
     // Tokens so far, without the inserted terminators.
     count: i64
     open: i64
+    // Of the last word.
+    hash: u32
     // The last token, and where it ends.
     previous: Kind
     end: i64
@@ -187,7 +192,7 @@ pub fn comment_capacity(length: i64) -> i64 {
 // The bytes that the two pools take in an arena: for each element its size and
 // 12 bytes for its slot (10.10).
 pub fn pool_bytes(length: i64) -> i64 {
-    return token_capacity(length) * (16 + 12) + comment_capacity(length) * (12 + 12) + 32
+    return token_capacity(length) * (20 + 12) + comment_capacity(length) * (12 + 12) + 32
 }
 
 // Fills `out`, which is empty and has the capacities above, and gives the
@@ -196,7 +201,7 @@ pub fn scan(source: ref []u8, out: mut Tokens) -> Result[i64, Fault] {
     if source.len > max_source {
         return Err(Fault{code: 9001, at: max_source})
     }
-    var s = State{at: 0, line: 1, count: 0, open: 0, previous: kind_newline, end: 0, fault: None, stopped: false}
+    var s = State{at: 0, line: 1, count: 0, open: 0, hash: hash_start, previous: kind_newline, end: 0, fault: None, stopped: false}
     for s.at < source.len and not s.stopped {
         let b = source[s.at]
         let next = peek(source, s.at + 1)
@@ -280,6 +285,7 @@ fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
                 start: i32(s.at),
                 length: i32(end - s.at),
                 line: s.line,
+                hash: s.hash,
                 kind: kind,
                 class: class_lower,
             }
@@ -299,7 +305,14 @@ fn end_line(out: mut Tokens, s: mut State) {
     match s.fault {
         Some(fault) {}
         None {
-            let token = Token{start: i32(s.end), length: 0, line: s.line, kind: kind_newline, class: class_lower}
+            let token = Token{
+                start: i32(s.end),
+                length: 0,
+                line: s.line,
+                hash: hash_start,
+                kind: kind_newline,
+                class: class_lower,
+            }
             let h = insert(mut out.tokens, token)
         }
     }
@@ -322,7 +335,13 @@ fn ends_statement(kind: Kind) -> bool {
 
 fn scan_name(source: ref []u8, out: mut Tokens, s: mut State) {
     let start = s.at
-    let end = word_end(source, start)
+    var end = start
+    var hash = hash_start
+    for end < source.len and is_word(source[end]) {
+        hash = hash_step(hash, source[end])
+        end += 1
+    }
+    s.hash = hash
     if end - start > max_name {
         exceed(mut s)
         return
@@ -332,6 +351,13 @@ fn scan_name(source: ref []u8, out: mut Tokens, s: mut State) {
         report(mut s, 1004, start)
     }
     add(mut out, mut s, kind, end)
+}
+
+pub let hash_start: u32 = 2166136261
+
+// The hash of some bytes and one more.
+pub fn hash_step(hash: u32, b: u8) -> u32 {
+    return wrapping_mul(hash ^ u32(b), 16777619)
 }
 
 fn scan_underscore(source: ref []u8, out: mut Tokens, s: mut State) {

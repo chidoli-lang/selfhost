@@ -1,0 +1,89 @@
+// More of `doubtful_cases.chi`: at most 20 errors are reported for a file.
+struct Wrong {
+    a: Missing
+}
+
+struct Whole {
+    x: Wrong
+}
+
+union Half {
+    A(Wrong)
+    B
+}
+
+struct Holder {
+    o: Option[i32]
+    r: Result[i32, bool]
+}
+
+let length = missing
+
+fn give(a: i32) -> Option[i32] {
+    return None
+}
+
+fn option(a: Option[i32]) -> i32 {
+    return 1
+}
+
+fn result(a: Result[i32, bool]) -> i32 {
+    return 1
+}
+
+fn t55(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Some(copy(open))
+    let y: bool = x
+}
+
+fn t56(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Some(open)
+    let y: bool = x
+}
+
+fn t57(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Some(b)
+    let y: bool = x
+}
+
+fn t58(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Some(w)
+    let y: bool = x
+}
+
+fn t59(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Some(half)
+    let y: bool = x
+}
+
+fn t60(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = copy(h)
+    let y: bool = x
+}
+
+fn t61(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = ok_or(give(1), copy(open))
+    let y: bool = x
+}
+
+fn t62(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = [Some(w)]
+    let y: bool = x
+}
+
+fn t63(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = [Some(copy(open))]
+    let y: bool = x
+}
+
+fn t64(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = [Some(b)]
+    let y: bool = x
+}
+
+fn t65(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Some([copy(open)])
+    let y: bool = x
+}
+
+fn main() {}

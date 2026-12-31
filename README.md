@@ -23,8 +23,8 @@ size in Chidoli, and two detours are proposed as changes of the language.
 
 The second goal has begun: a [compiler](docs/compiler.md) for the part of the language
 that `src/` itself uses, so that in the end it compiles itself. So far it
-compiles programs of one module with numbers, `bool`, strings, arrays, structs, constants and
-borrows; anything else is reported as `unsupported`.
+compiles programs of one module with numbers, `bool`, strings, arrays, structs, constants,
+borrows, unions, `Option`, `Result`, `match`, `?` and `defer`; anything else is reported as `unsupported`.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for

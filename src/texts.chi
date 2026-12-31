@@ -51,6 +51,21 @@ pub fn write_declaration(
     output.write_text(";\n", mut out, mut used)
 }
 
+// The member of a union for the payload of this case. One that is a struct in C is an array with one
+// element.
+pub fn write_payload(facts: ref program.Facts, t: types.Type, number: i32, out: mut []u8, used: mut i64) {
+    write_label("u.e", number, mut out, mut used)
+    if is_wrapped(facts, types.payload_of(facts.types, facts.fields, t, number)) {
+        output.write_text("[0]", mut out, mut used)
+    }
+}
+
+// Whether a payload of this type is a struct, a union, an `Option` or a `Result`. The time of clang
+// for unions in unions grows without the array (14.3).
+pub fn is_wrapped(facts: ref program.Facts, kind: types.Type) -> bool {
+    return facts.types.rows[i32(kind)].form == types.form_struct or types.case_count(facts.types, kind) > 0
+}
+
 // The step to an element of an array.
 pub fn write_element(row: i64, out: mut []u8, used: mut i64) {
     output.write_text(".e[", mut out, mut used)

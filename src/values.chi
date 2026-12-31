@@ -28,7 +28,31 @@ fn is_made(facts: ref program.Facts, node: i32, kind: parser.NodeKind) -> bool {
     if kind == parser.node_call {
         return fact.kind != types.type_none
     }
+    if kind == parser.node_name {
+        // `None` is the only name that is no place.
+        return fact.symbol == parser.nothing
+    }
+    if kind == parser.node_value or kind == parser.node_try {
+        return true
+    }
     return kind == parser.node_binary or kind == parser.node_unary or is_aggregate(kind)
+}
+
+// The number of the case that a node writes, `Some(x)` or `Shape.Point`, or `nothing`.
+pub fn case_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
+    let kind = tree.nodes.rows[node].kind
+    let fact = facts.nodes.rows[node]
+    var id = fact.id
+    if kind == parser.node_value {
+        id = fact.case_id
+    } else {
+        let is_call = kind == parser.node_call and id >= symbols.name_some and id <= symbols.name_err
+        let is_none = kind == parser.node_name and fact.symbol == parser.nothing
+        if not is_call and not is_none {
+            return parser.nothing
+        }
+    }
+    return types.case_of(facts.types, facts.found, fact.kind, id)
 }
 
 // Whether the value of a node goes at once into the variable that it is for.
@@ -93,7 +117,7 @@ pub fn write_position(
     output.write_text(", ", mut out, mut used)
     output.write_number(i64(tokens.rows[token].line), mut out, mut used)
     output.write_text(", ", mut out, mut used)
-    output.write_number(i64(facts.columns.rows[token]), mut out, mut used)
+    output.write_number(i64(program.column_of(facts, tokens.rows[token])), mut out, mut used)
     output.write_text(")", mut out, mut used)
 }
 

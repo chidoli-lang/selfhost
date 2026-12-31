@@ -89,7 +89,7 @@ fn compile(
     let length = source.len
     var names = symbols.Names{
         list: alloc_pool(mut work, symbols.list_capacity(length)),
-        places: alloc_pool(mut work, symbols.place_capacity(length)),
+        heads: alloc_pool(mut work, symbols.head_capacity(length)),
         words: alloc_pool(mut work, symbols.word_capacity()),
     }
     var facts = program.Facts{
@@ -99,7 +99,7 @@ fn compile(
         fields: alloc_pool(mut work, types.capacity(length)),
         found: alloc_pool(mut work, pairs.capacity(types.capacity(length))),
         finished: alloc_pool(mut work, types.capacity(length)),
-        columns: alloc_pool(mut work, lexer.token_capacity(length)),
+        lines: alloc_pool(mut work, program.line_capacity(length)),
         wrong_main: parser.nothing,
         too_large: parser.nothing,
     }
@@ -108,10 +108,11 @@ fn compile(
     program.begin(source, tokens, tree, mut names, mut facts)
     let missing = subset.first_missing(tokens, tree, facts)
     if missing.feature != subset.feature_none {
+        let place = lexer.place_of(source, i64(tokens.rows[missing.token].start))
         output.write_text("unsupported ", mut out, mut used)
-        output.write_number(i64(tokens.rows[missing.token].line), mut out, mut used)
+        output.write_number(place.line, mut out, mut used)
         output.write_text(" ", mut out, mut used)
-        output.write_number(i64(facts.columns.rows[missing.token]), mut out, mut used)
+        output.write_number(place.column, mut out, mut used)
         output.write_text(" ", mut out, mut used)
         subset.write_feature(missing.feature, mut out, mut used)
         output.write_text("\n", mut out, mut used)
@@ -126,15 +127,16 @@ fn compile(
     }
     check.check(source, tokens, tree, mut names, mut facts, mut around, mut faults)
     if faults.rows.len == 0 {
+        let variables = flow.most_variables(tree, facts)
         var sets = flow.Sets{
-            rows: alloc_pool(mut work, flow.row_capacity(length)),
-            depths: alloc_pool(mut work, flow.depth_capacity(length)),
+            rows: alloc_pool(mut work, flow.row_capacity(variables)),
+            depths: alloc_pool(mut work, variables),
         }
         var paths = borrows.Paths{
             rows: alloc_pool(mut work, borrows.capacity(length)),
             found: alloc_pool(mut work, pairs.capacity(borrows.capacity(length))),
         }
-        flow.begin(mut sets, length)
+        flow.begin(mut sets, variables)
         costs.find_costs(tokens, tree, mut facts)
         flow.check_flow(tokens, tree, mut facts, mut sets, mut paths, length, mut faults)
     }
@@ -142,6 +144,7 @@ fn compile(
         write_faults(source, tokens, faults, mut out, mut used)
         return status_errors
     }
+    program.find_lines(source, mut facts)
     emit.write_program(source, path, tokens, tree, names, facts, around.sorted, mut out, mut used)
     return 0
 }

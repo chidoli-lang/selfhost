@@ -1,0 +1,2687 @@
+Small programs for questions of step 7, compared by test/compile_edge.sh. Each begins with a line
+`=== <name>`. A function has one error at most, because of several any one may be reported (13.3).
+=== q1_option_alone
+fn f(a: Option) {}
+=== q1_option_two
+fn f(a: Option[i32, i32]) {}
+=== q1_result_one
+fn f(a: Result[i32]) {}
+=== q1_some_type
+fn f(a: Some) {}
+=== q1_Option_call
+fn f() {
+    let a = Option(1)
+}
+fn main() {}
+=== q1_Some_alone
+fn f() {
+    let a = Some
+}
+fn main() {}
+=== q1_Some_value_typed
+fn f() {
+    let a: Option[i32] = Some
+}
+fn main() {}
+=== q1_ok_or_alone
+fn f() {
+    let a = ok_or
+}
+fn main() {}
+=== q1_None_stmt
+fn f() {
+    None(1)
+}
+fn main() {}
+=== q1_None_stmt2
+fn f() {
+    Some(1)
+}
+fn main() {}
+=== q1_None_const
+let a = None(1)
+=== q1_None_arg_in_call
+fn f() {
+    let a = None(unknown)
+}
+fn main() {}
+=== q1_Shape_const_E3005
+struct P {
+    x: i32
+}
+fn f() {
+    let a = P.x
+}
+fn main() {}
+=== q1_Shape_const_E3005_args
+struct P {
+    x: i32
+}
+fn f() {
+    let a = P.X(unknown)
+}
+fn main() {}
+=== q1_string_in_option
+fn f(a: Option[str]) {}
+=== q1_string_in_option_ref
+fn f(a: ref Option[str]) {}
+=== q1_case_name_Some
+union U { 
+ Some(i32) 
+ None 
+ }
+fn main() {}
+=== q1_case_name_i32
+union U { 
+ i32 
+ }
+=== q1_defer_Some
+fn f() {
+    defer Some(1)
+}
+fn main() {}
+=== q1_try_stmt_const
+let a = Some(1)?
+=== q1_try_const_inner
+let a = unknown?
+=== q1_option_of_unknown
+fn f(a: Option[Zork]) {}
+=== q2_a
+struct Grid {
+    cells: [n]u8
+    count: i64
+}
+let g: Grid = zeroed()
+let n = copy(g)
+fn field(b: ref Grid) {
+    print(b.missing)
+}
+fn main() {}
+=== q2_b
+union Shape {
+    Full([m]u8)
+    Empty
+}
+let s: Shape = zeroed()
+let m = copy(s)
+fn value() {
+    let a = Shape.Square
+}
+fn main() {}
+=== q2_c
+fn f(o: mut Option[i64]) {}
+fn main() {
+    f(mut None)
+    f(mut (None))
+}
+=== q3_a
+struct Grid {
+    cells: [n]u8
+    count: i64
+}
+let g: Grid = zeroed()
+let n = copy(g)
+fn field(b: ref Grid) {
+    let a: bool = 1
+}
+fn main() {}
+=== q3_b
+struct Grid {
+    cells: [n]u8
+    count: i64
+}
+let g: i64 = n
+let n = copy(g)
+fn field(b: ref Grid) {
+    print(b.missing)
+}
+fn main() {}
+=== q3_c
+struct Grid {
+    cells: [n]u8
+    count: i64
+}
+let n = n
+fn field(b: ref Grid) {
+    print(b.missing)
+}
+fn main() {}
+=== q3_d
+struct Grid {
+    cells: [2]u8
+    count: i64
+}
+let n = n
+fn field(b: ref Grid) {
+    print(b.missing)
+}
+fn main() {}
+=== q3_e
+struct Grid {
+    cells: [n]u8
+}
+let n: Grid = zeroed()
+fn field(b: ref Grid) {
+    print(b.missing)
+}
+fn main() {}
+=== q4_a
+fn f(o: mut i64) {}
+fn main() {
+    f(mut None)
+}
+=== q4_b
+fn f(o: mut Option[i64]) {}
+fn main() {
+    f(mut None, 1)
+    g(mut None)
+    print(mut None)
+}
+=== q4_c
+fn f(o: ref Option[i64]) {}
+fn main() {
+    f(ref None)
+    f(None)
+}
+=== q4_d
+fn main() {
+    None = 1
+}
+=== q4_e
+fn main() {
+    var x = None.len
+}
+=== q4_e2
+fn main() {
+    var x = None[0]
+}
+=== q4_f
+fn main() {
+    None += 1
+}
+=== q4_g
+fn main() {
+    None.a = 1
+}
+=== q4_h
+fn f(o: mut i64) {}
+fn main() {
+    f(mut None.len)
+}
+=== q4_i
+fn f(o: mut i64) {}
+fn main() {
+    f(mut None[0])
+}
+=== q4_j
+fn main() {
+    print(None)
+}
+=== q4_k
+fn main() {
+    let a = 1 + None
+}
+=== q4_l
+fn main() {
+    let a = None == None
+}
+=== q4_m
+fn main() {
+    let a = -None
+}
+=== q5_a
+let a = str(1)
+=== q5_b
+let a = Option(1)
+=== q5_c
+let a = Result(1, 2)
+=== q5_d
+struct P {
+    a: i32
+}
+let a = P(1)
+=== q5_e
+union U {
+    A
+}
+let a = U(1)
+=== q5_f
+let a = None(1)
+=== q5_g
+let a = [None()]
+=== q5_h
+let a = i32()
+=== q5_i
+fn main() {
+    let a = Option(1)
+    let b: i32 = 1
+}
+=== q5_j
+let a: Option[i32] = Some(Some(1))
+=== q5_k
+let a: Option[i32] = ok_or(1)
+=== q5_l
+let a = Some(checked_add(1, 2))
+=== q5_m
+let a = U.A
+=== q5_n
+let a: i32 = Some(1, 2)
+=== q5_o
+let a = Err()
+=== q5_p
+let a: Result[i32, i32] = Err(true)
+=== q5_q
+let a: Option[Option[i32]] = Some(None)
+let b: Option[[2]i32] = Some([1, 2])
+let c = Some(b)
+=== q5_r
+let b: Option[[2]i32] = Some([1, 2])
+let c = Some(copy(b))
+let d = Some(Some([1]))
+fn main() {
+    match d {
+        None {}
+        Some(x) {}
+    }
+}
+=== q5_s
+let b = Some("a")
+let c = Some(print(1))
+let d = Some(copy(1))
+let e: Option[i32] = zeroed()
+let f = Some(zeroed())
+let g: Option[i32] = select(true, None, None)
+=== q6_doubt_match
+union U {
+    A(Zork)
+    B
+}
+fn fn_f(u: U) {
+    match u {
+        U.A(x) {
+            let y: bool = x
+            print(x + 1)
+        }
+        U.C {}
+    }
+    let c: bool = 1
+}
+=== q6_doubt_match2
+union U {
+    A(Zork)
+    B
+}
+fn fn_f(u: U) {
+    let v = U.A(1)
+    let w = U.Q(missing)
+    let c: bool = 1
+}
+fn fn_g(u: U) {
+    match U.A(1) {
+        U.A(x) {}
+        V.B {
+ let e: i32 = true
+        }
+    }
+}
+fn fn_h(u: Option[U]) {
+    match u {
+        Some(x) {
+            match x {
+                U.A(p) {
+ let e: i32 = true
+                }
+            }
+        }
+    }
+}
+fn fn_k(u: Option[U]) -> Option[i32] {
+    let z = u?
+    let y: i32 = u?
+    let q: i32 = z
+    let e: i32 = true
+    return None
+}
+=== q6_doubt_types
+struct P {
+    a: Zork
+}
+fn fn_a(p: P) {
+    let x = Some(p)
+    let y: i32 = x
+    let e: i32 = true
+}
+fn fn_b(p: Option[P]) {
+    let x: Option[i32] = p
+    let e: i32 = true
+}
+fn fn_c() -> Result[P, i32] {
+    return Err(true)
+}
+fn fn_d() -> Result[i32, P] {
+    let x: Option[i32] = Some(1)
+    let y = x?
+    let e: i32 = true
+    return Ok(1)
+}
+fn fn_e(p: P) -> Option[P] {
+    let y = ok_or(Some(p), 1)
+    let z = ok_or(p, 1)
+    let e: i32 = true
+    return None
+}
+fn fn_f(p: P) {
+    let y = ok_or(1, p)
+    let e: i32 = true
+}
+=== q6_doubt_len
+let n = missing
+fn fn_a(x: Option[[n]i32]) {
+    let y: Option[[3]i32] = copy(x)
+    let z: Option[[3]i64] = copy(x)
+}
+fn fn_b(x: Result[[n]i32, [2]i32]) -> Result[[7]i32, [n]i32] {
+    let y = copy(x)?
+    let z: [5]i32 = copy(y)
+    return copy(x)
+}
+fn fn_c(x: Result[[n]i32, [2]i32]) -> Result[i32, [3]i32] {
+    let y = copy(x)?
+    return Ok(1)
+}
+fn fn_d(x: Option[[n]i32]) {
+    let y = x
+}
+fn fn_e(x: Option[[n]i32]) {
+    match x {
+        Some(v) {}
+        None {}
+    }
+}
+fn fn_f(x: Option[[n]i32]) {
+    match copy(x) {
+        Some(v) {
+            let w: [2]i64 = copy(v)
+        }
+        None {}
+    }
+}
+=== q6_doubt_len2
+let n = missing
+union U {
+    A([n]i32)
+    B(Option[[n]i64])
+}
+fn fn_f(u: U) {
+    let x = u
+}
+fn fn_g(u: ref U) {
+    match copy(u) {
+        U.A(x) {
+            let z: i32 = x[0]
+            let q: i64 = x[0]
+        }
+        U.B(x) {}
+    }
+}
+=== q6_cyc
+union A {
+    X(Option[B])
+    Y
+}
+union B {
+    X([2]A)
+}
+struct C {
+    a: Result[A, C]
+}
+fn fn_f(a: A) {
+    let z = a
+    let y = A.Q
+}
+=== q6_cyc2
+union A {
+    X([n]B)
+}
+struct B {
+    a: A
+}
+let n = 1
+=== q6_empty
+union A {
+}
+union b {
+    X
+    X(i32)
+    x
+    i32
+    Some(str)
+}
+fn fn_f(a: A) {
+    let e = A.X
+    match a {
+    }
+}
+=== q6_dup
+union A {
+    X(i32)
+    X
+    Y(bool)
+}
+fn fn_f(a: A) {
+    match a {
+        A.X(z) {}
+        A.Y(z) {}
+    }
+    let y = A.X
+}
+=== q6_dup2
+union A {
+    X(i32)
+    Y
+}
+union A {
+    Z
+}
+fn fn_f(a: A) {
+    let y = A.Z
+    let e: i32 = true
+}
+=== q6_wrongshape
+fn fn_a() {
+    let x: i32 = Some(1)
+}
+fn fn_b() {
+    let x: i32 = Some(1, 2)
+}
+fn fn_c() {
+    let x: i32 = Some(zork)
+}
+fn fn_d() {
+    let x: Option[i32] = Ok(zork)
+}
+fn fn_e() {
+    let x: Result[i32, bool] = ok_or(1, 2)
+}
+fn fn_f() {
+    let x: Option[i32] = ok_or(1, 2)
+}
+fn fn_g() {
+    let x: Option[bool] = checked_add(1, 2)
+}
+fn fn_h() {
+    let x: Option[i32] = checked_add(true, zork)
+}
+fn fn_i() {
+    let x: i32 = checked_add(1, zork)
+}
+fn fn_j() {
+    let x = checked_add(true, false)
+}
+fn fn_k() {
+    let x = checked_add(1.5, 2)
+}
+fn fn_l() {
+    let x = checked_add(1)
+}
+fn main() {}
+=== q6_wrongshape_more
+fn fn_m() {
+    let x = checked_add(1, 2, 3)
+}
+fn fn_n() {
+    let a: u8 = 1
+    let x = checked_add(1, a)
+    let y: Option[i32] = checked_add(1, a)
+}
+fn fn_o() {
+    let a: u8 = 1
+    let x: Option[u8] = checked_add(a, 256)
+}
+fn fn_p() {
+    let x = ok_or(1, 2)
+}
+fn fn_q() {
+    let x = ok_or(None, 2)
+}
+fn fn_r() {
+    let x = ok_or(Some(1), None)
+}
+fn fn_s() {
+    let x = Some("a")
+}
+fn fn_t(a: ref str) {
+    let x = Some(a)
+}
+fn fn_u(a: ref str) {
+    let x = ok_or(Some(1), a)
+}
+fn fn_v() {
+    let x = Some(None)
+}
+fn fn_w() {
+    let x = Some(print(1))
+}
+fn main() {}
+=== q6_try
+fn fn_a() {
+    let x = Some(1)?
+}
+fn fn_b() -> i32 {
+    let x = Some(1)?
+    return 1
+}
+fn fn_c() -> Option[i32] {
+    let x = 1?
+    return None
+}
+fn fn_d() -> Option[i32] {
+    let x = None?
+    return None
+}
+fn fn_e() -> Result[i32, bool] {
+    let x = Some(1)?
+    return Ok(1)
+}
+fn fn_f() -> Result[i32, bool] {
+    let r: Result[i32, i32] = Ok(1)
+    let x = r?
+    return Ok(1)
+}
+fn fn_g() -> Result[i32, bool] {
+    let r: Result[bool, bool] = Ok(true)
+    let x: i32 = r?
+    return Ok(1)
+}
+fn fn_h() -> Option[i32] {
+    let r: Option[Option[i32]] = Some(None)
+    let x: bool = (r?)?
+    return r?
+}
+fn fn_i() -> Option[i32] {
+    let r: Option[[1]i32] = None
+    let x = r?
+    let y = (r)?
+    return None
+}
+fn fn_j() -> Option[i32] {
+    let s = "a"
+    let x = s?
+    return None
+}
+fn fn_k() -> Option[i32] {
+    defer print(Some(1)?)
+    return None
+}
+fn fn_l() -> Option[i32] {
+    defer print(1?)
+    return None
+}
+fn fn_m() -> Option[i32] {
+    defer print(zork?)
+    return None
+}
+fn fn_n() -> Zork {
+    let x = Some(1)?
+    return 1?
+}
+fn fn_o() -> Option[Zork] {
+    let x = Some(1)?
+    return 1?
+}
+fn main() {
+    let x = Some(1)?
+}
+=== q6_try2
+fn f(a: i32) {}
+fn fn_a() {
+    defer f(1, Some(1)?)
+}
+fn fn_b() -> Option[i32] {
+    let k = Some(1)
+    return None
+}
+fn fn_c() -> Option[i32] {
+    return None
+}
+=== q6_try3
+fn f(a: i32) {}
+fn g() -> i32 {
+    return 1
+}
+fn fn_a() {
+    defer g()
+}
+fn fn_b() {
+    defer Some(1)
+}
+fn fn_c() {
+    defer f(true)
+}
+fn fn_d() {
+    defer zork(zork)
+}
+fn fn_e() {
+    defer copy(1)
+}
+fn fn_h() {
+    defer assert(1)
+}
+fn fn_i() {
+    let x: i32
+    defer f(x)
+    x = 1
+}
+fn fn_j() {
+    var x: i32
+    defer print(x)
+}
+fn fn_k() {
+    defer i32(1)
+}
+=== q6_s1
+fn a() -> Option[i32] {
+    Some(1)?
+    return None
+}
+=== q6_s2
+fn f() {}
+fn a() {
+    defer f
+}
+=== q6_s3
+fn f() {}
+fn a() {
+    defer { f() }
+}
+=== q6_s4
+fn f() {}
+fn a() {
+    if true {
+        defer f()
+    }
+}
+fn main() {}
+=== q6_s5
+fn a(o: Option[i32]) -> Option[i32] {
+    o? = 1
+    return None
+}
+=== q6_s6
+fn f(a: mut i32) {}
+fn a(o: Option[i32]) -> Option[i32] {
+    f(mut o?)
+    return None
+}
+=== q6_s7
+fn a(o: Option[[2]i32]) -> Option[i32] {
+    let x = o?[0]
+    let y = o?.len
+    return None
+}
+=== q6_s8
+struct P {
+    a: [2]i32
+}
+fn a(o: Option[P]) -> Option[i32] {
+    let x = o?.a[0]
+    let y = copy(o)?.a[1]
+    let y = copy(o)?.a
+    return None
+}
+=== q6_s9
+struct P {
+    a: [2]i32
+}
+fn a(o: Option[P]) -> Option[i32] {
+    let y = copy(o)?.a[1]
+    print(copy(o)?.a[1])
+    print(copy(o)?.a.len)
+    let z = copy(o)?.a
+    let w = copy(copy(o)?.a)
+    return None
+}
+=== q7_flow
+fn fa(o: Option[i32]) -> i32 {
+    match o {
+        Some(x) {
+            return x
+        }
+        None {
+            return 1
+        }
+    }
+    return 2
+}
+fn fb(o: Option[i32]) -> i32 {
+    match o {
+        Some(x) {
+            return x
+        }
+        None {}
+    }
+}
+fn fc(o: Option[i32]) -> i32 {
+    match o {
+        Some(x) {
+            return x
+        }
+        None {
+            return 1
+        }
+    }
+}
+fn fd(o: Option[i32]) -> i32 {
+    let a: i32
+    match o {
+        Some(x) {
+            a = x
+        }
+        None {}
+    }
+    return a
+}
+fn fe(o: Option[i32]) -> i32 {
+    let a: i32
+    match o {
+        Some(x) {
+            a = x
+        }
+        None {
+            return 1
+        }
+    }
+    return a
+}
+fn ff(o: Option[i32]) -> i32 {
+    let a: i32
+    match o {
+        Some(x) {
+            a = x
+        }
+        None {
+            a = 1
+        }
+    }
+    a = 2
+    return a
+}
+fn fg(o: Option[i32]) -> i32 {
+    let a: i32
+    for {
+        match o {
+            Some(x) {
+                a = x
+                break
+            }
+            None {
+                continue
+            }
+        }
+        print(1)
+    }
+    return a
+}
+fn fh(o: Option[i32]) -> i32 {
+    let a: i32
+    for {
+        match o {
+            Some(x) {
+                a = x
+                break
+            }
+            None {
+                break
+            }
+        }
+    }
+    return a
+}
+fn fi() -> i32 {
+    let o: Option[i32]
+    match o {
+        Some(x) {}
+        None {}
+    }
+    return 1
+}
+fn fj() -> Option[i32] {
+    let o: Option[i32]
+    let x = o?
+    return o
+}
+fn fl(o: Option[i32]) -> i32 {
+    let a: i32
+    if true and fnn(o, a) {
+        a = 1
+    }
+    return a
+}
+fn fnn(o: Option[i32], b: i32) -> bool {
+    return true
+}
+fn fm(o: Option[i32]) {
+    return
+    match o {
+        Some(x) {}
+        None {}
+    }
+}
+fn fo(o: Option[i32]) {
+    for {
+        match o {
+            Some(x) {}
+            None {}
+        }
+    }
+    print(1)
+}
+fn main() {}
+=== q7_flow2
+fn f(a: i32) {}
+fn g(a: mut i32) {}
+fn h(a: mut i32, b: i32) {}
+fn fa() {
+    var a: i32
+    defer g(mut a)
+    a = 1
+}
+fn fb() {
+    var a: i32 = 1
+    defer h(mut a, a)
+}
+fn fc() {
+    let a: i32
+    defer f(a)
+    a = 1
+}
+fn fd() {
+    let a: i32
+    a = 1
+    defer f(a)
+}
+fn fe() {
+    defer f(1)
+    return
+    defer f(1)
+}
+fn ff() {
+    for {
+        defer f(1)
+    }
+}
+fn fg() {
+    var o: Option[i32] = Some(1)
+    h2(mut o, o)
+}
+fn h2(a: mut Option[i32], b: Option[i32]) {}
+fn fh() {
+    var o: Option[i32] = Some(1)
+    match o {
+        Some(x) {
+            h2(mut o, Some(x))
+        }
+        None {}
+    }
+}
+fn main() {}
+=== q7_names
+fn fi(o: Option[i32]) {
+    match o {
+        Some(o) {}
+        None {}
+    }
+}
+fn fj(o: Option[i32]) {
+    match o {
+        Some(X) {}
+        None {}
+    }
+}
+fn fk(o: Option[i32]) {
+    match o {
+        Some(None) {}
+        None {}
+    }
+}
+fn fl(o: Option[i32]) {
+    match o {
+        Some(x) {
+            let x = 1
+        }
+        None {}
+    }
+    let x = 1
+}
+fn fm(o: Option[i32]) {
+    match o {
+        Some(fa) {}
+        None {}
+    }
+}
+fn fnn(o: Option[i32]) {
+    match o {
+        Some(x) {}
+        None {
+            print(x)
+        }
+    }
+}
+=== q7_pat
+union U {
+    A(i32)
+    B
+}
+union W {
+    A(i32)
+}
+fn fa(u: U) {
+    match u {
+        A(x) {}
+        U.B {}
+    }
+}
+fn fb(u: U) {
+    match u {
+        U.A {}
+        U.B {}
+    }
+}
+fn fc(u: U) {
+    match u {
+        U.A(x) {}
+        U.B(y) {}
+    }
+}
+fn fd(u: U) {
+    match u {
+        W.A(x) {}
+        U.B {}
+    }
+}
+fn fe(u: U) {
+    match u {
+        U.C {}
+    }
+}
+fn ff(u: U) {
+    match u {
+        U.A(x) {}
+    }
+}
+fn fg(u: U) {
+    match u {
+        U.A(x) {}
+        U.B {}
+        U.A(y) {}
+    }
+}
+fn fh(u: Option[i32]) {
+    match u {
+        U.A(x) {}
+        None {}
+    }
+}
+fn fi(u: Option[i32]) {
+    match u {
+        Ok(x) {}
+        None {}
+    }
+}
+fn fj(u: Option[i32]) {
+    match u {
+        Option.Some(x) {}
+        None {}
+    }
+}
+fn main() {}
+=== q7_pat_more
+union U {
+    A(i32)
+    B
+}
+union W {
+    A(i32)
+}
+fn fk(u: Option[i32]) {
+    match u {
+        None(x) {}
+        Some {}
+    }
+}
+fn fl(u: Option[i32]) {
+    match u {
+    }
+}
+fn fm(u: U) {
+    match (1) {
+        U.A(x) {
+            let y: bool = x
+            x = 1
+        }
+    }
+}
+fn fnn(u: U) {
+    match zork {
+        U.A(x) {
+            let y: bool = x
+            print(y)
+        }
+        U.A(x) {}
+        Q {}
+    }
+}
+fn fo(u: U) {
+    match u {
+        zork.A(x) {}
+        U.B {}
+    }
+}
+fn fp(u: U) {
+    match U {
+        U.B {}
+    }
+}
+fn fq(u: U) {
+    match fp(u) {
+        U.B {}
+    }
+}
+fn fr(u: U) {
+    match Some(1) {
+        Some(x) {}
+        None {}
+        Some(x) {}
+    }
+}
+fn fs(u: U) {
+    match U.A(1) {
+        U.A(x) {
+            match u {
+                U.A(z) {}
+                U.B {}
+            }
+        }
+        U.B {}
+        U.B {}
+    }
+}
+fn main() {}
+=== q7_sizes
+union A {
+    X([16777212]u8)
+}
+union B {
+    X([16777213]u8)
+}
+union C {
+    X([16777208]u8)
+    Y(f64)
+}
+union D {
+    X([16777209]u8)
+    Y(f64)
+}
+fn fa(a: ref Option[[16777212]u8]) {}
+fn fb(a: ref Option[[16777213]u8]) {}
+fn fc(a: ref Result[f64, [16777209]u8]) {}
+fn fd(a: ref [16777213]u8) {
+    let x = Some(copy(a))
+}
+fn fe(a: ref [16777212]u8) {
+    let x = Some(copy(a))
+}
+fn ff(a: ref [16777209]u8) {
+    let o: Option[f64] = None
+    let y = ok_or(o, copy(a))
+}
+fn fg(a: ref [16777209]u8) {
+    let y: Result[f64, [16777209]u8] = Err(copy(a))
+}
+fn fh(a: ref B) {
+    match copy(a) {
+        B.X(x) {
+            let e: bool = 1
+        }
+    }
+}
+=== q7_sizes2
+struct S {
+    a: [2]Option[[8388605]u8]
+    b: Option[[2]Option[[8388601]u8]]
+}
+=== q7_roles
+union U {
+    A(i32)
+    B
+}
+struct P {
+    a: i32
+}
+let g = 1
+fn fa() {
+    let x = P.a
+}
+fn fb() {
+    let x = P.A(1)
+}
+fn fc() {
+    let x = g.A
+}
+fn fd() {
+    let x = U.a
+}
+fn fe() {
+    let x = U.B()
+}
+fn ff() {
+    let x = U.A
+}
+fn fg() {
+    let x = U.A()
+}
+fn fh() {
+    let x = U.A(1, 2)
+}
+fn fi() {
+    let x = U.B(zork)
+}
+fn fj() {
+    let x = Option.Some(1)
+}
+fn fk() {
+    let x = Zork.Some(1)
+}
+fn fl(u: U) {
+    print(u.A)
+}
+fn fm(u: U) {
+    print(u == u)
+}
+fn fnn(u: Option[i32]) {
+    print(u == None)
+}
+fn fo(u: Option[i32]) {
+    let y = not u
+}
+fn fp() {
+    let y = U
+}
+fn fq() {
+    let y = U(1)
+}
+fn fr() {
+    let y = U{a: 1}
+}
+=== order_of_parts
+union U {
+    A([3]i64)
+    B
+}
+fn say(n: i64) -> i64 {
+    print(n)
+    return n
+}
+fn maybe(n: i64) -> Option[i64] {
+    print(n)
+    if n < 0 {
+        return None
+    }
+    return Some(n)
+}
+fn wrong(n: i64) -> Result[i64, i64] {
+    print(n)
+    return Err(n)
+}
+fn show(a: i64, b: Option[i64], c: i64) {
+    print("show")
+    print(a + c)
+    match b {
+        Some(x) {
+            print(x)
+        }
+        None {
+            print("None")
+        }
+    }
+}
+fn change(a: mut i64, n: i64) -> i64 {
+    a += n
+    return a
+}
+fn try_in_the_middle(n: i64) -> Option[i64] {
+    defer show(say(100), maybe(n), say(101))
+    var a = 1
+    defer show(change(mut a, 10), Some(say(102)), 1)
+    let b = [say(1), maybe(n)?, say(2)]
+    a = 5
+    let c = say(3) + maybe(n - 1)? * say(4)
+    return Some(say(5) + a + b[1] + c)
+}
+fn from_a_result(n: i64) -> Result[bool, i64] {
+    for i in 0..3 {
+        defer print(i)
+        if i == n {
+            let x = say(i + 10) + wrong(i + 20)? + say(i + 30)
+        }
+        match checked_div(say(i), n) {
+            Some(q) {
+                continue
+            }
+            None {
+                break
+            }
+        }
+    }
+    return Ok(ok_or(maybe(n), say(7))? == 1)
+}
+fn once(u: U) -> i64 {
+    var n = 0
+    match copy(u) {
+        U.A(a) {
+            defer print("arm")
+            for i in 0..a.len {
+                n += a[i]
+            }
+            return n
+        }
+        U.B {
+            return -1
+        }
+    }
+}
+fn main() {
+    let ns = [2, 0, -1]
+    for i in 0..ns.len {
+        print("round")
+        show(1, try_in_the_middle(ns[i]), 2)
+        match from_a_result(ns[i]) {
+            Ok(b) {
+                print(b)
+            }
+            Err(e) {
+                print(e)
+            }
+        }
+    }
+    print(once(U.A([say(1), say(2), say(3)])) + once(U.B))
+}
+=== stop_in_a_deferred_call
+fn f(n: i64) {
+    defer print("last")
+    defer print(1 / n)
+    print("body")
+}
+fn main() {
+    f(1)
+    f(0)
+}
+=== stop_in_an_argument
+fn f(o: Option[i32]) -> Option[i32] {
+    defer print("never")
+    return checked_add(o?, 1 << 40)
+}
+fn main() {
+    let a = f(None)
+    let b = f(Some(2))
+}
+=== checked_limits
+fn i(o: Option[i32]) {
+    match o {
+        Some(x) {
+            print(x)
+        }
+        None {
+            print("None")
+        }
+    }
+}
+fn u(o: Option[u64]) {
+    match o {
+        Some(x) {
+            print(x)
+        }
+        None {
+            print("None")
+        }
+    }
+}
+fn main() {
+    let low: i32 = -2147483648
+    let high: i32 = 2147483647
+    let top: u64 = 18446744073709551615
+    i(checked_add(high, 0))
+    i(checked_add(high, 1))
+    i(checked_sub(low, 0))
+    i(checked_sub(low, 1))
+    i(checked_mul(low, 1))
+    i(checked_mul(low, -1))
+    i(checked_div(low, -1))
+    i(checked_div(low, 1))
+    i(checked_div(1, 0))
+    i(checked_rem(low, -1))
+    i(checked_rem(-7, 3))
+    i(checked_rem(7, 0))
+    i(checked_rem(low, 1))
+    u(checked_add(top, 0))
+    u(checked_add(top, 1))
+    u(checked_sub(1, 1))
+    u(checked_sub(0, 1))
+    u(checked_mul(top, 1))
+    u(checked_mul(4294967296, 4294967296))
+    u(checked_mul(4294967296, 4294967295))
+    u(checked_div(top, 0))
+    u(checked_rem(top, 10))
+}
+=== ways_out_of_loops
+fn f(n: i64) -> i64 {
+    defer print("outside")
+    var sum = 0
+    for i in 0..4 {
+        if i == 0 {
+            defer print("inside")
+            sum += 1
+        }
+        if i == n {
+            return sum + 10
+        }
+        if i == n + 1 {
+            continue
+        }
+        if i == n + 2 {
+            break
+        }
+        for {
+            defer print("inner")
+            sum += 1
+            if i == n + 3 {
+                return 7
+            }
+            break
+        }
+    }
+    print("after")
+    return sum
+}
+fn main() {
+    for n in -4..5 {
+        print(f(n))
+    }
+}
+=== q8_m1
+union Option {
+    A
+}
+fn f(a: mut Option[i32]) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m2
+fn f(a: mut Zork) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m3
+struct S {
+    a: Zork
+}
+fn f(a: mut Option[S]) {}
+fn g(a: mut S) {}
+fn h(a: mut i32) {}
+fn t() {
+    f(mut None)
+}
+fn t1() {
+    g(mut None)
+}
+fn t2() {
+    h(mut None)
+}
+fn t3() {
+    print(mut None)
+}
+fn main() {}
+=== q8_m4
+fn None() {}
+fn None() {}
+fn f(a: mut Option[i32]) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m5
+let c = zork
+fn f(a: mut Option[[c]i32]) {}
+fn t() {
+    f(mut None)
+}
+fn main() {}
+=== q8_m6
+type U = distinct Zork
+fn f(a: mut U) {}
+fn g(a: mut [3]U) {}
+fn t() {
+    f(mut None)
+}
+fn t2() {
+    g(mut None)
+}
+fn main() {}
+=== q9_a
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]i32 = kl
+}
+fn main() {}
+=== q9_b
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [2]i32 = dl
+}
+fn main() {}
+=== q9_c
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = dl
+}
+fn main() {}
+=== q9_d
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = Some(dl)
+}
+fn main() {}
+=== q9_e
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: Option[[n]i32] = o
+}
+fn main() {}
+=== q9_f
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: Option[[2]i32] = Some(dl)
+}
+fn main() {}
+=== q9_h
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = G{b: dl}
+}
+fn main() {}
+=== q9_i
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    k(dl)
+}
+fn main() {}
+=== q9_j
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    u(kl)
+}
+fn main() {}
+=== q9_k
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    u(dl)
+}
+fn main() {}
+=== q9_l
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    uo(o)
+}
+fn main() {}
+=== q9_m
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let y = copy(dl)
+}
+fn main() {}
+=== q9_n
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let z: [n]i32 = zeroed()
+    let y = z
+}
+fn main() {}
+=== q9_o
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    match od {
+    Some(p) {}
+    None {}
+    }
+}
+fn main() {}
+=== q9_p
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    match od {
+    Some(p) {
+        let w = p
+    }
+    None {}
+    }
+}
+fn main() {}
+=== q9_q
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]Option[i32] = kl
+}
+fn main() {}
+=== q9_r
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = od
+}
+fn main() {}
+=== q9_s
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x = G{b: kl}
+}
+fn main() {}
+=== q9_t
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]i32 = [1, true]
+}
+fn main() {}
+=== q9_u
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    uo(od)
+}
+fn main() {}
+=== q9_v
+let n = zork
+let dl: [n]i32 = zeroed()
+let kl: [2]i32 = zeroed()
+fn k(a: [2]i32) {}
+fn u(a: [n]i32) {}
+fn uo(a: Option[[n]i32]) {}
+struct G {
+    b: [2]i32
+}
+fn t(o: Option[[2]i32], od: Option[[n]i32]) {
+    let x: [n]u8 = kl
+}
+fn main() {}
+=== defer_q10_a
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[p.f()]
+}
+=== defer_q10_b
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1
+}
+=== defer_q10_c
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[+].f()
+}
+=== defer_q10_d
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[p.f()].g()
+}
+=== defer_q10_e
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[0]
+}
+=== defer_q10_f
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(p.f())
+}
+=== defer_q11_q0
+fn main() {
+    let p: [1]i64 = [1]
+    defer p?.f()
+}
+=== defer_q11_q1
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1).f()
+}
+=== defer_q11_q2
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[p.f()]
+}
+=== defer_q11_q3
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[p.f()].g()
+}
+=== defer_q11_q4
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).f()
+}
+=== defer_q11_q5
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p.f())
+}
+=== defer_q11_q6
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p.f()).g()
+}
+=== defer_q11_q7
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0][p.f()].g()
+}
+=== defer_q11_q8
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a.f()
+}
+=== defer_q11_q9
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[+].f()
+}
+=== defer_q11_q10
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[+]
+}
+=== defer_q11_q11
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1.f()
+}
+=== defer_q11_q12
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1].f()
+}
+=== defer_q11_q13
+fn main() {
+    let p: [1]i64 = [1]
+    defer [p.f()]
+}
+=== defer_q11_q14
+fn main() {
+    let p: [1]i64 = [1]
+    defer -p.f()
+}
+=== defer_q11_q15
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[(1].f()
+}
+=== defer_q11_q16
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[
+1].f()
+}
+=== defer_q11_q17
+fn main() {
+    let p: [1]i64 = [1]
+    defer p{a: 1}.f()
+}
+=== defer_q11_q18
+fn main() {
+    let p: [1]i64 = [1]
+    defer p{a: p.f()}.g()
+}
+=== defer_q11_q19
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0]?.f()
+}
+=== defer_q11_q20
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.1.f()
+}
+=== defer_q11_q21
+fn main() {
+    let p: [1]i64 = [1]
+    defer p. f()
+}
+=== defer_q11_q22
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(+).f()
+}
+=== defer_q11_q23
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(+)
+}
+=== defer_q11_q24
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)(2)
+}
+=== defer_q11_q25
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)?(2).f()
+}
+=== defer_q11_q26
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1](+).f()
+}
+=== defer_q11_q27
+fn main() {
+    let p: [1]i64 = [1]
+    defer not p.f()
+}
+=== defer_q11_q28
+fn main() {
+    let p: [1]i64 = [1]
+    defer if a.f()
+}
+=== defer_q11_q29
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1] + p.f()
+}
+=== defer_q11_q30
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[{].f()
+}
+=== defer_q11_q31
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f(
+}
+=== defer_q11_q32
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f(+)
+}
+=== defer_q11_q33
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f() + 1
+}
+=== defer_q11_q34
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[0].f()[+]
+}
+=== defer_q11_q35
+fn main() {
+    let p: [1]i64 = [1]
+    defer "a".f()
+}
+=== defer_q11_q36
+fn main() {
+    let p: [1]i64 = [1]
+    defer true.f()
+}
+=== defer_q11_q37
+fn main() {
+    let p: [1]i64 = [1]
+    defer Some(1).f()
+}
+=== defer_q11_q38
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[p[+].f()]
+}
+=== defer_q11_q39
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[if].f()
+}
+=== defer_q12_r0
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)? .f()
+}
+=== defer_q12_r1
+fn main() {
+    let p: [1]i64 = [1]
+    defer p? .f()
+}
+=== defer_q12_r2
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]? [2].f()
+}
+=== defer_q12_r3
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]? (2).f()
+}
+=== defer_q12_r4
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1](2).f()
+}
+=== defer_q12_r5
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[2](3).f()
+}
+=== defer_q12_r6
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)? [2].f()
+}
+=== defer_q12_r7
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]?
+}
+=== defer_q12_r8
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)?
+}
+=== defer_q12_r9
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1(2).f()
+}
+=== defer_q12_r10
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1](2).f()
+}
+=== defer_q12_r11
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)(2).f()
+}
+=== defer_q12_r12
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a(1)(2).f()
+}
+=== defer_q12_r13
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1](+)
+}
+=== defer_q12_r14
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)(2).f()
+}
+=== defer_q12_r15
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)(+).f()
+}
+=== defer_q12_r16
+fn main() {
+    let p: [1]i64 = [1]
+    defer 
+}
+=== defer_q12_r17
+fn main() {
+    let p: [1]i64 = [1]
+    defer (
+}
+=== defer_q12_r18
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1
+}
+=== defer_q12_r19
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]? + p.f()
+}
+=== defer_q12_r20
+fn main() {
+    let p: [1]i64 = [1]
+    defer p. a[1](3).f()
+}
+=== defer_q12_r21
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1] (3).f()
+}
+=== defer_q12_r22
+fn main() {
+    let p: [1]i64 = [1]
+    defer ok_or(1, 2)?
+}
+=== defer_q12_r23
+fn main() {
+    let p: [1]i64 = [1]
+    defer p{}.f()
+}
+=== defer_q12_r24
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1]{}.f()
+}
+=== defer_q12_r25
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.f
+}
+=== defer_q12_r26
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a.b[1]
+}
+=== defer_q12_r27
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1].x[+].y[1].f()
+}
+=== defer_q12_r28
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[1].x[+].y[1].f
+}
+=== defer_q13_s0
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[1](2)
+}
+=== defer_q13_s1
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[1](2).f()
+}
+=== defer_q13_s2
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[+](2)
+}
+=== defer_q13_s3
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p)[+].f()
+}
+=== defer_q13_s4
+fn main() {
+    let p: [1]i64 = [1]
+    defer [1][+](2)
+}
+=== defer_q13_s5
+fn main() {
+    let p: [1]i64 = [1]
+    defer p.a[+](2)
+}
+=== defer_q13_s6
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[+](2)
+}
+=== defer_q13_s7
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[+](2)
+}
+=== defer_q13_s8
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[1](2)
+}
+=== defer_q13_s9
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1)[+]
+}
+=== defer_q13_s10
+fn main() {
+    let p: [1]i64 = [1]
+    defer p(1).a[+](1)
+}
+=== defer_q13_s11
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).a[+](1)
+}
+=== defer_q13_s12
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).a[+](1).f()
+}
+=== defer_q13_s13
+fn main() {
+    let p: [1]i64 = [1]
+    defer (p).a[+][1](1).f()
+}
+=== defer_q13_s14
+fn main() {
+    let p: [1]i64 = [1]
+    defer p[+]{}
+}
+=== defer_q13_s15
+fn main() {
+    let p: [1]i64 = [1]
+    defer (+).f()
+}
+=== defer_q13_s16
+fn main() {
+    let p: [1]i64 = [1]
+    defer (+)(1)
+}
+=== defer_q13_s17
+fn main() {
+    let p: [1]i64 = [1]
+    defer (+)[1](1)
+}
+=== defer_q13_s18
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1[+].f()
+}
+=== defer_q13_s19
+fn main() {
+    let p: [1]i64 = [1]
+    defer 1[+](1)
+}
+=== defer_q13_s20
+fn main() {
+    let p: [1]i64 = [1]
+    defer "a"[+](1)
+}
+=== q14_case_twice_in_a_circle
+let c3 = not V3.A('a')
+let c2: T2 = S1{x: "x", y: not 1}
+type T1 = distinct bool
+type T2 = distinct i64
+union V2 {
+    A(Result[T1, Option[i32]])
+    A([c2]Option[i64])
+}
+let c1 = V2.A(c3)
+struct S1 {
+    x: [c1]i32
+}
+=== q14_types_of_the_first_round
+type T2 = distinct i32
+struct S3 {
+    x: Result[T2, V3]
+}
+union V3 {
+    A([c2]T3)
+}
+let c2: S3 = S3{x: []}
+=== q14_no_payload_in_a_circle
+union V2 {
+    A([c1 + 1]Result[i64, u8])
+    B
+}
+let c1 = V2.B
+=== q14_struct_before_a_dot
+struct S1 {
+    y: Result[[c4]i32, u8]
+}
+let c4: V2 = S1.A(c1)
+union V2 {
+}
+let c1 = 3
+=== q15_copy_of_a_union_in_a_circle
+union Inner {
+    A([cycle]u64)
+}
+let cycle: Outer = zeroed()
+union Outer {
+    A(Inner)
+}
+fn length(a: [copy(cycle)]bool) {}
+fn call() {
+    length()
+}
+fn main() {}
+=== q15_copy_of_a_union_in_a_circle_2
+let start: Second = zeroed()
+union First {
+    A([middle][start]bool)
+}
+let middle: Second = copy(middle)
+union Second {
+    A(First)
+}
+fn length(a: [copy(start)]bool) {}
+fn call() {
+    length()
+}
+fn main() {}
+=== q15_option_in_a_circle
+let start: Option[Second] = Some(copy(middle))
+union First {
+    A([middle][start]bool)
+}
+let middle: Second = copy(middle)
+union Second {
+    A(First)
+}
+fn main() {}
+=== q15_type_of_a_constant_in_a_circle
+let c1: V3 = Ok(1)
+union V3 {
+    A(Option[[c1]i32])
+}
+=== q15_required_type_of_another_kind
+let c1: Some = c4?
+fn f2() -> Option[V2] {
+    return zeroed() + v2
+}
+struct S2 {
+    x: [c1]i32
+}
+union V2 {
+    B
+}
+fn f3(a: S2) -> V2 {
+    var w1: [c1 + 1]Option[bool]
+    return (zeroed() + w1)
+}
+fn f4(b: Option[S2]) -> Option[V2] {
+    let v2: [c1 + 1]Result[i32, bool] = []
+    return select(true, v2, b)
+}
+=== defer_operand_0
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)
+}
+=== defer_operand_1
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1 +)
+}
+=== defer_operand_2
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)?
+}
+=== defer_operand_3
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)(2)
+}
+=== defer_operand_4
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U .B(1)
+}
+=== defer_operand_5
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B
+}
+=== defer_operand_6
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.b(1)
+}
+=== defer_operand_7
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1)[0](1)
+}
+=== defer_operand_8
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer U.B(1).c(2)
+}
+=== defer_operand_9
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}.b(1)
+}
+=== defer_operand_10
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}[0](1)
+}
+=== defer_operand_11
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1 +}.b(1)
+}
+=== defer_operand_12
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}(1)
+}
+=== defer_operand_13
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer P{a: 1}.b.c(1 +)
+}
+=== defer_operand_14
+struct P {
+    a: i64
+}
+union U {
+    B(i32)
+}
+fn main() {
+    defer if.g(1)
+}
+=== q16_brackets_no_type
+fn a() {
+    let x: Some[i32] = None
+}
+fn b(x: Ok[i32, i32]) {}
+fn c() -> copy[u8] {
+}
+struct S {
+    a: [2]None[i32]
+}
+union U {
+    A(Option[ok_or[i32]])
+}
+fn d(x: ref checked_add[i32]) {}
+fn main() {}
+=== q17_mut_and_unknown_types
+union S {
+    A
+    B(f64)
+    A(str)
+}
+struct M {
+    a: Result[f64, f64]
+    a: i32
+}
+struct P {
+    o: Option[f64]
+    a: [2]f64
+}
+fn g(a: f64, b: f64) -> f64 {
+    return a
+}
+fn gm(a: f64, b: mut f64) -> f64 {
+    return a
+}
+fn f0(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[S, S] = ok_or(Some(S.B(1.5)), mut v)
+}
+fn f1(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, S] = ok_or(Some(d), mut v)
+}
+fn f2(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = ok_or(mut v, d)
+}
+fn f3(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = Err(mut v)
+}
+fn f4(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Option[S] = Some(mut v)
+}
+fn f5(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = M{a: ok_or(Some(1.5), mut v)}
+}
+fn f6(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[S, S] = ok_or(Some(1.5), mut d)
+}
+fn f7(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = select(true, "s", "s")
+}
+fn f8(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(Some(S.B(1.5)), mut v)
+}
+fn f9(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(S.B(1.5), mut v)
+}
+fn f10(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(Some(1.5), mut v)
+}
+fn f11(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Option[S] = checked_add(d, mut v)
+}
+fn f12(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = select(true, d, mut v)
+}
+fn f13(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = filled(mut v)
+}
+fn f14(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: S = ok_or(Some(1.5), zork)
+}
+fn main() {}
+=== q17_order_of_arguments
+union S {
+    A
+    B(f64)
+    A(str)
+}
+struct M {
+    a: Result[f64, f64]
+    a: i32
+}
+struct P {
+    o: Option[f64]
+    a: [2]f64
+}
+fn g(a: f64, b: f64) -> f64 {
+    return a
+}
+fn gm(a: f64, b: mut f64) -> f64 {
+    return a
+}
+fn f0(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(d, mut v)
+}
+fn f1(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Result[f64, f64] = ok_or(Some(b), mut v)
+}
+fn f2(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = ok_or(Some(d), mut v)
+}
+fn f3(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(d, mut v)
+}
+fn f4(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(d, zeroed())
+}
+fn f5(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = ok_or(p.o, print(1))
+}
+fn f6(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = select(true, b, mut v)
+}
+fn f7(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = select(d, 1.5, mut v)
+}
+fn f8(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = select(true, mut v, b)
+}
+fn f9(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: f64 = wrapping_add(b, mut v)
+}
+fn f10(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = checked_add(1, mut v)
+}
+fn f11(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x: Option[i64] = checked_add(b, mut v)
+}
+fn f12(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = g(b, mut v)
+}
+fn f13(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = g(mut v, b)
+}
+fn f14(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = gm(b, d)
+}
+fn f15(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = gm(d, d)
+}
+fn f16(d: f64, b: bool, p: ref P) {
+    var v = 1.5
+    let x = select(true, "s", "s")
+}
+fn main() {}

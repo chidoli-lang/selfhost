@@ -43,28 +43,49 @@ pub struct Sets {
 // Blocks, and with them `if` and `for`, are at most 256 deep, and one of them is the body.
 let max_depth = 255
 
-// A declaration without a value has four tokens.
-pub fn depth_capacity(length: i64) -> i64 {
-    return parser.node_capacity(length) / 4 + 1
+// Of the function with the most variables that are followed: how many it has.
+pub fn most_variables(tree: ref parser.Tree, facts: ref program.Facts) -> i64 {
+    var most = 0
+    for i in 0..facts.declarations.rows.len {
+        let function = facts.declarations.rows[i]
+        if tree.nodes.rows[function.node].kind == parser.node_fn {
+            var count = 0
+            for node in function.first..function.node {
+                count += select(starts_without_value(tree, node), 1, 0)
+            }
+            most = select(count > most, count, most)
+        }
+    }
+    return most
+}
+
+fn starts_without_value(tree: ref parser.Tree, node: i32) -> bool {
+    let kind = tree.nodes.rows[node].kind
+    return (kind == parser.node_let or kind == parser.node_var) and program.initializer(tree, node) == parser.nothing
 }
 
 fn width_of(count: i64) -> i64 {
     return count / 64 + 1
 }
 
-pub fn row_capacity(length: i64) -> i64 {
-    return width_of(depth_capacity(length)) * 2 * (1 + sets_for_each * (max_depth + 1))
+// The rows of the sets for a function with this many variables. All of them are filled, so the pool is
+// made as large as the program needs, not as large as a file of its length could need: that is
+// a thousand times as much.
+pub fn row_capacity(variables: i64) -> i64 {
+    return width_of(variables) * 2 * (1 + sets_for_each * (max_depth + 1))
 }
 
 pub fn pool_bytes(length: i64) -> i64 {
-    return row_capacity(length) * (8 + 12) + depth_capacity(length) * (4 + 12) + 32
+    // A declaration without a value has four tokens.
+    let variables = parser.node_capacity(length) / 4 + 1
+    return row_capacity(variables) * (8 + 12) + variables * (4 + 12) + 32
 }
 
-pub fn begin(sets: mut Sets, length: i64) {
-    for i in 0..row_capacity(length) {
+pub fn begin(sets: mut Sets, variables: i64) {
+    for i in 0..row_capacity(variables) {
         let h = insert(mut sets.rows, 0)
     }
-    for i in 0..depth_capacity(length) {
+    for i in 0..variables {
         let h = insert(mut sets.depths, 0)
     }
 }
@@ -113,7 +134,7 @@ fn number_variables(tree: ref parser.Tree, facts: mut program.Facts, function: p
     for i in function.first..function.node {
         let kind = tree.nodes.rows[i].kind
         if kind == parser.node_let or kind == parser.node_var {
-            if program.initializer(tree, i) == parser.nothing {
+            if starts_without_value(tree, i) {
                 facts.nodes.rows[i].symbol = s.count
                 s.count += 1
             } else {
@@ -207,6 +228,8 @@ fn follow_block(
             follow_if(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_for {
             follow_for(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
+        } else if here.kind == parser.node_match {
+            follow_match(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_return {
             if here.child != parser.nothing {
                 read(tree, facts, program.first_part(tree, here.child), here.child, sets, mut paths, mut s)
@@ -215,7 +238,9 @@ fn follow_block(
         } else if here.kind == parser.node_break or here.kind == parser.node_continue {
             follow_jump(here, mut sets, mut s)
         } else {
-            read(tree, facts, program.first_part(tree, node), node, sets, mut paths, mut s)
+            // A call. That of a `defer` reads here too (8.1).
+            let call = select(here.kind == parser.node_defer, here.child, node)
+            read(tree, facts, program.first_part(tree, call), call, sets, mut paths, mut s)
         }
         node = here.next
     }
@@ -250,7 +275,7 @@ fn read(
     for i in first..last + 1 {
         let kind = tree.nodes.rows[i].kind
         has_mut = has_mut or kind == parser.node_mut
-        if kind == parser.node_name and facts.nodes.rows[i].role != program.role_target {
+        if kind == parser.node_name and facts.nodes.rows[i].place and facts.nodes.rows[i].role != program.role_target {
             if not has_value(tree, facts, i, sets) and not is_of_length(tree, facts, i) {
                 report(mut s.fault, 5001, tree.nodes.rows[i].name)
             }
@@ -398,6 +423,39 @@ fn follow_if(
             joined = true
         }
         part = next
+    }
+    s.reached = joined
+    if joined {
+        copy_sets(mut sets, s, place_after(depth), 0)
+    }
+}
+
+// Like an `if` whose last branch is an `else`: each value has its arm.
+fn follow_match(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    node: i32,
+    depth: i64,
+    sets: mut Sets,
+    paths: mut borrows.Paths,
+    s: mut Flow,
+) {
+    let value = tree.nodes.rows[node].child
+    read(tree, facts, program.first_part(tree, value), value, sets, mut paths, mut s)
+    copy_sets(mut sets, s, 0, place_before(depth))
+    var joined = false
+    var arm = tree.nodes.rows[value].next
+    for arm != parser.nothing and s.fault.code == 0 {
+        let body = tree.nodes.rows[tree.nodes.rows[arm].child].next
+        follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut paths, mut s)
+        if s.reached {
+            join(mut sets, s, place_after(depth), not joined)
+            joined = true
+        }
+        copy_sets(mut sets, s, place_before(depth), 0)
+        s.reached = true
+        arm = tree.nodes.rows[arm].next
     }
     s.reached = joined
     if joined {

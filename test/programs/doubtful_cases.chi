@@ -1,0 +1,148 @@
+// Unions, `Option` and `Result` with parts of an unknown type (13.3, 17.2). `Wrong` has an error, so
+// `Whole` and `Half` are right but have a part that is not known. Each `let y: bool` asks whether the
+// whole has a type: then it is E4001.
+struct Wrong {
+    a: Missing
+}
+
+struct Whole {
+    x: Wrong
+}
+
+union Half {
+    A(Wrong)
+    B
+}
+
+struct Holder {
+    o: Option[i32]
+    r: Result[i32, bool]
+}
+
+let length = missing
+
+fn give(a: i32) -> Option[i32] {
+    return None
+}
+
+fn option(a: Option[i32]) -> i32 {
+    return 1
+}
+
+fn result(a: Result[i32, bool]) -> i32 {
+    return 1
+}
+
+fn t1(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(filled(Some(b)))
+}
+
+fn t2(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: filled(Some(b))}
+}
+
+fn t3(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(filled(b))
+}
+
+fn t4(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: filled(b)}
+}
+
+fn t5(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(Some(b))
+}
+
+fn t6(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: Some(b)}
+}
+
+fn t7(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(filled([b]))
+}
+
+fn t8(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: filled([b])}
+}
+
+fn t9(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(filled(None))
+}
+
+fn t10(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: filled(None)}
+}
+
+fn t11(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A([Some(b)])
+}
+
+fn t12(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: [Some(b)]}
+}
+
+fn t13(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A([Ok(b)])
+}
+
+fn t14(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: [Ok(b)]}
+}
+
+fn t15(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(Err(b))
+}
+
+fn t16(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: Err(b)}
+}
+
+fn t17(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(ok_or(None, b))
+}
+
+fn t18(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: ok_or(None, b)}
+}
+
+fn t19(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(checked_add(b, 1))
+}
+
+fn t20(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: checked_add(b, 1)}
+}
+
+fn t21(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(None)
+}
+
+fn t22(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: None}
+}
+
+fn t23(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A([filled(1)])
+}
+
+fn t24(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: [filled(1)]}
+}
+
+fn t25(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(missing)
+}
+
+fn t26(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: missing}
+}
+
+fn t27(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(w)
+}
+
+fn t28(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: w}
+}
+
+fn main() {}

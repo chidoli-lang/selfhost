@@ -1,0 +1,137 @@
+// The type of a field, a payload or a constant is an `Option` or a `Result` whose size is unknown because of a
+// struct in it. Then it is not known whether the value needs `copy`. In a function it is known.
+let n: i32 = "s"
+
+struct T {
+    a: [2]u8
+    b: [n]u8
+}
+
+struct Holder {
+    one: Option[T]
+    list: [2]Option[T]
+    deep: Result[i32, Option[T]]
+}
+
+struct Around {
+    a: Option[Holder]
+}
+
+union Cases {
+    P(Result[T, i32])
+}
+
+let constant: Option[T] = zeroed()
+
+fn unknown_0(x: ref Holder) {
+    let a = x.one
+}
+
+fn unknown_1(x: ref Holder) {
+    let a: bool = copy(x.one)
+}
+
+fn unknown_2(x: ref Holder) {
+    let a = copy(x.deep) + true
+}
+
+fn unknown_3(x: ref Holder) {
+    let a = x.list[0]
+}
+
+fn unknown_4() {
+    let a = constant
+}
+
+fn unknown_5() {
+    let a: i32 = copy(constant) & true
+}
+
+fn unknown_6(x: ref Cases) {
+    match x {
+        Cases.P(p) {
+            let a = p
+        }
+    }
+}
+
+fn unknown_7(x: ref Holder) {
+    match copy(x.one) {
+        Cases.P(p) {}
+    }
+}
+
+fn unknown_8(x: ref Holder) {
+    match copy(x.one) {}
+}
+
+fn known_0(x: ref Option[T]) {
+    let a = x
+}
+
+fn known_1(x: ref Holder) {
+    let a = x
+}
+
+fn known_2(x: ref Holder) {
+    let a = x.list
+}
+
+fn known_3(x: ref [2]Option[T]) {
+    let a = x[0]
+}
+
+fn known_4(x: ref Option[T]) {
+    let a: bool = copy(x)
+}
+
+fn known_5(x: ref Holder) {
+    let a: bool = x.one
+}
+
+fn known_6(x: ref Holder) {
+    let a = x.one[0]
+}
+
+fn known_7(x: ref Holder) {
+    let a = x.one == x.one
+}
+
+fn known_8(x: ref Holder) {
+    let a = x.one?
+}
+
+fn known_9(x: ref T) {
+    let a = x
+}
+
+fn known_10(x: ref Around) {
+    let a = x
+}
+
+fn known_11(x: ref Option[Around]) {
+    let a = x
+}
+
+fn take_one(x: ref Option[T]) {}
+
+fn take_list(x: ref [2]Option[T]) {}
+
+fn take_deep(x: ref Result[i32, Option[T]]) {}
+
+fn same(x: ref Holder) {
+    take_one(x.one)
+    take_list(x.list)
+    take_deep(x.deep)
+    take_one(constant)
+}
+
+struct InCircle {
+    a: [from_copy]u8
+}
+
+let in_circle: Option[InCircle] = zeroed()
+
+let from_copy: i32 = copy(in_circle) & true
+
+fn main() {}
