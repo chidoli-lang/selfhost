@@ -136,6 +136,7 @@ No other difference was found.
 
 The author once read outside of what the task allowed: the first 80 lines, comments only, of
 the script that keeps the test runs in a sandbox. No code of the official compiler was in them.
+To count its runs of the compiler, it also read the record of its own session.
 
 ## Hard to read
 
