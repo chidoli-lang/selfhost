@@ -81,6 +81,13 @@ int main(int argc, char **argv) {
     return 2;
   }
   path = argv[1];
+  /* It could not stand in an error line (12.3, 13.1). */
+  for (const char *c = path; *c != 0; c++) {
+    if ((unsigned char)*c < 0x20) {
+      fprintf(stderr, "compile: a byte below 0x20 in the path\n");
+      return 2;
+    }
+  }
 
   /* A thread, because its stack can be chosen: the one of `main` may be smaller. */
   int result = FAILED;

@@ -117,6 +117,10 @@ node, such as `v12` and `t15`, declared at the start of the function. Literals a
 stand for themselves. Operations that can stop are small functions of the runtime, one for
 each type, with the line and the column as their last arguments.
 
+Every function is `noinline`. Its frame is then at most four times its cost, which
+`test/compile_stack.sh` checks with the reports of the C compiler (11.8). Without this, clang may put a function
+with a large frame into a small one that calls itself, and the stack ends before the budget does.
+
 **Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
 each line, so the compiler needs no file but its input.
 

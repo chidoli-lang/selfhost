@@ -17,8 +17,6 @@ if [ "${1:-}" = --part ]; then
     # One program: one line of result.
     file=$2
     part=$(mktemp -d "$EDGE_TEMP/part.XXXXXX") || exit 1
-    flags="-std=c11 -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off
-        -fno-optimize-sibling-calls -fno-finite-loops -pthread"
     # Leaves the errors, or the place of the stop, without the texts and the help.
     places() {
         sed -n -e 's/^\([a-z]*\)\[\([ER][0-9]*\)\] [^ ]*:\([0-9]*\):\([0-9]*\): .*/\1 \2 \3 \4/p' \
@@ -36,14 +34,17 @@ if [ "${1:-}" = --part ]; then
     out/compile "$file" > "$part/a.c" 2> "$part/message"
     got=$?
     problem=
+    # shellcheck disable=SC2086
     if [ $got -ne $want ]; then
         problem="exit code $got, official $want: $(head -c 300 "$part/want") $(cat "$part/a.c" "$part/message" | head -n 1 | head -c 300)"
     elif [ $got -ne 0 ]; then
         cmp -s "$part/want" "$part/a.c" || problem="$(diff "$part/want" "$part/a.c" | head -n 4 | tr '\n' ' ')"
     elif [ $long = yes ]; then
         :
-    elif ! ${CC:-clang} $flags "$part/a.c" -o "$part/a" -lm 2> "$part/message"; then
+    elif ! $EDGE_CC $EDGE_FLAGS "$part/a.c" -o "$part/a" -lm 2> "$part/message"; then
         problem="C: $(head -n 1 "$part/message")"
+    elif [ -s "$part/message" ]; then
+        problem="a warning for the C: $(head -n 1 "$part/message")"
     else
         for name in official a; do
             "$part/$name" > "$part/$name.out" 2> "$part/message"
@@ -68,8 +69,10 @@ if [ "${1:-}" = --part ]; then
     exit 0
 fi
 
+EDGE_CC=${CC:-clang}
+EDGE_FLAGS=$(test/c_flags.sh "$EDGE_CC") || exit 1
 EDGE_TEMP=$(mktemp -d) || exit 1
-export EDGE_TEMP
+export EDGE_CC EDGE_FLAGS EDGE_TEMP
 trap 'rm -rf "${EDGE_TEMP:?}"' EXIT
 edge=$EDGE_TEMP/made
 mkdir "$edge"
@@ -110,6 +113,11 @@ body() {
 { repeat '    let a#: i64\n' 2000; repeat '    if true {\n        a# = #\n    } else {\n        a# = 1\n    }\n' 2000
   echo '    print(a1999)'; } | body variables
 { repeat '    var a#: i64\n' 100000; repeat '    a# = 1\n' 99999; echo '    print(a99999)'; } | body variables_wrong
+# Literals with very many digits, just at and above the middle between two numbers.
+{ printf '    print(1.00000000000000011102230246251565404236316680908203125'; repeat 0 100000; echo ')'
+  printf '    print(1.00000000000000011102230246251565404236316680908203125'; repeat 0 100000; echo '1)'
+  printf '    print(0.'; repeat 0 100000; echo '1)'
+  printf '    let a: f32 = '; repeat 123456789 11111; echo 'e-99990'; echo '    print(a)'; } | body digits
 # Many functions, names, parameters and errors.
 { echo 'fn f0(n: i64) -> i64 {'; echo '    return n'; echo '}'
   awk 'BEGIN { for (i = 1; i < 3000; i++) printf "fn f%d(n: i64) -> i64 {\n    return f%d(n + 1)\n}\n", i, i - 1 }'

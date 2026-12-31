@@ -1,0 +1,11 @@
+// Calls: each does little, so their own time counts.
+fn fib(n: i32) -> i64 {
+    if n < 2 {
+        return i64(n)
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn main() {
+    print(fib(42))
+}

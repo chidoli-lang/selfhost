@@ -1,0 +1,64 @@
+// What does not need the unknown value of a doubtful function is still checked (13.3, 17.2).
+fn bad(a: nope) -> i32 {
+    return 1
+}
+
+fn good(a: i32) -> i32 {
+    return a
+}
+
+fn two(a: i32, b: bool) -> i32 {
+    return a
+}
+
+fn none(a: i32) {}
+
+fn f0(a: i32, t: bool, f: f64) {
+    let c: bool = wrapping_shl(a, bad(1))
+}
+
+fn f1(a: i32, t: bool, f: f64) {
+    let c: bool = wrapping_shl(1, bad(1))
+}
+
+fn f2(a: i32, t: bool, f: f64) {
+    let c: bool = wrapping_shl(t, bad(1))
+}
+
+fn f3(a: i32, t: bool, f: f64) {
+    let c: bool = wrapping_shl(bad(1), t)
+}
+
+fn f4(a: i32, t: bool, f: f64) {
+    let c: bool = bad(1)[1.5]
+}
+
+fn f5(a: i32, t: bool, f: f64) {
+    let c: bool = bad(1)[t]
+}
+
+fn f6(a: i32, t: bool, f: f64) {
+    let c: bool = bad(1)[1 == 1]
+}
+
+fn f7(a: i32, t: bool, f: f64) {
+    let c: bool = bad(1)[f]
+}
+
+fn f8(a: i32, t: bool, f: f64) {
+    let c: bool = a[bad(1)]
+}
+
+fn f9(a: i32, t: bool, f: f64) {
+    let c: bool = bad(1).x[t]
+}
+
+fn f10(a: i32, t: bool, f: f64) {
+    let c: bool = -(a << bad(1))
+}
+
+fn f11(a: i32, t: bool, f: f64) {
+    let c: bool = two(bad(1))
+}
+
+fn main() {}
