@@ -2,7 +2,7 @@
 // that are checked lexically.
 
 // What a token is. The values are in groups, so that a range of them can be
-// asked for: words from `kind_fn` to `kind_export`, symbols from `kind_plus` on.
+// asked for: words from `kind_fn` to `kind_is`, symbols from `kind_plus` on.
 pub type Kind = distinct u8
 
 // Only inside of the lexer: a token that is an error.
@@ -48,47 +48,49 @@ pub let kind_move: Kind = 35
 pub let kind_import: Kind = 36
 pub let kind_pub: Kind = 37
 pub let kind_export: Kind = 38
+pub let kind_drop: Kind = 39
+pub let kind_is: Kind = 40
 
-pub let kind_plus: Kind = 39
-pub let kind_minus: Kind = 40
-pub let kind_star: Kind = 41
-pub let kind_slash: Kind = 42
-pub let kind_percent: Kind = 43
-pub let kind_amp: Kind = 44
-pub let kind_pipe: Kind = 45
-pub let kind_caret: Kind = 46
-pub let kind_tilde: Kind = 47
-pub let kind_shl: Kind = 48
-pub let kind_shr: Kind = 49
-pub let kind_equal: Kind = 50
-pub let kind_not_equal: Kind = 51
-pub let kind_less: Kind = 52
-pub let kind_less_equal: Kind = 53
-pub let kind_greater: Kind = 54
-pub let kind_greater_equal: Kind = 55
-pub let kind_assign: Kind = 56
-pub let kind_plus_assign: Kind = 57
-pub let kind_minus_assign: Kind = 58
-pub let kind_star_assign: Kind = 59
-pub let kind_slash_assign: Kind = 60
-pub let kind_percent_assign: Kind = 61
-pub let kind_amp_assign: Kind = 62
-pub let kind_pipe_assign: Kind = 63
-pub let kind_caret_assign: Kind = 64
-pub let kind_shl_assign: Kind = 65
-pub let kind_shr_assign: Kind = 66
-pub let kind_open_paren: Kind = 67
-pub let kind_close_paren: Kind = 68
-pub let kind_open_bracket: Kind = 69
-pub let kind_close_bracket: Kind = 70
-pub let kind_open_brace: Kind = 71
-pub let kind_close_brace: Kind = 72
-pub let kind_comma: Kind = 73
-pub let kind_colon: Kind = 74
-pub let kind_dot: Kind = 75
-pub let kind_range: Kind = 76
-pub let kind_arrow: Kind = 77
-pub let kind_question: Kind = 78
+pub let kind_plus: Kind = 41
+pub let kind_minus: Kind = 42
+pub let kind_star: Kind = 43
+pub let kind_slash: Kind = 44
+pub let kind_percent: Kind = 45
+pub let kind_amp: Kind = 46
+pub let kind_pipe: Kind = 47
+pub let kind_caret: Kind = 48
+pub let kind_tilde: Kind = 49
+pub let kind_shl: Kind = 50
+pub let kind_shr: Kind = 51
+pub let kind_equal: Kind = 52
+pub let kind_not_equal: Kind = 53
+pub let kind_less: Kind = 54
+pub let kind_less_equal: Kind = 55
+pub let kind_greater: Kind = 56
+pub let kind_greater_equal: Kind = 57
+pub let kind_assign: Kind = 58
+pub let kind_plus_assign: Kind = 59
+pub let kind_minus_assign: Kind = 60
+pub let kind_star_assign: Kind = 61
+pub let kind_slash_assign: Kind = 62
+pub let kind_percent_assign: Kind = 63
+pub let kind_amp_assign: Kind = 64
+pub let kind_pipe_assign: Kind = 65
+pub let kind_caret_assign: Kind = 66
+pub let kind_shl_assign: Kind = 67
+pub let kind_shr_assign: Kind = 68
+pub let kind_open_paren: Kind = 69
+pub let kind_close_paren: Kind = 70
+pub let kind_open_bracket: Kind = 71
+pub let kind_close_bracket: Kind = 72
+pub let kind_open_brace: Kind = 73
+pub let kind_close_brace: Kind = 74
+pub let kind_comma: Kind = 75
+pub let kind_colon: Kind = 76
+pub let kind_dot: Kind = 77
+pub let kind_range: Kind = 78
+pub let kind_arrow: Kind = 79
+pub let kind_question: Kind = 80
 
 // What the spelling of a name means to the grammar (3.6, 3.15, 3.23, 26.2). The
 // parser finds it; here every name has the first one.
@@ -96,15 +98,17 @@ pub type Class = distinct u8
 
 pub let class_lower: Class = 0
 
-// All others but the last begin with an upper-case letter: `None`, the types with
-// one and with two types in brackets, and the rest.
+// All others but the last begin with an upper-case letter: `None` and `Ok`, which
+// can be values without anything after them, the types with one type in brackets,
+// `Map` with two, `Result` with one or two, and the rest.
 pub let class_upper: Class = 1
 pub let class_none: Class = 2
 pub let class_one: Class = 3
 pub let class_two: Class = 4
+pub let class_result: Class = 5
 
 // A module, with a `.` after it.
-pub let class_module: Class = 5
+pub let class_module: Class = 6
 
 // A byte literal has no escape for it.
 let carriage_return: u8 = 13
@@ -571,6 +575,9 @@ fn word_kind(source: ref []u8, start: i64, length: i64) -> Kind {
         if spells(source, start, "or") {
             return kind_or
         }
+        if spells(source, start, "is") {
+            return kind_is
+        }
         if spells(source, start, "do") {
             return kind_bad
         }
@@ -617,6 +624,9 @@ fn word_kind(source: ref []u8, start: i64, length: i64) -> Kind {
         }
         if spells(source, start, "move") {
             return kind_move
+        }
+        if spells(source, start, "drop") {
+            return kind_drop
         }
         if spells(source, start, "enum") or spells(source, start, "loop") or spells(source, start, "case") or
             spells(source, start, "null") or spells(source, start, "self") or spells(source, start, "impl") {

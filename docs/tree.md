@@ -61,17 +61,19 @@ out has no node.
 | `block` | | statements |
 | `let`, `var` | name | type, source |
 | `assign` | operator | target, value |
-| `if` | | condition, block, then the `if` or `block` after `else` |
+| `if` | | condition, block, then the `if` or `block` after `else`; with `is` (37.5): source, pattern, block |
 | `for` | name, if it has a range | the start and end of the range, or the condition, or nothing; block |
 | `arena` | name | capacity, block |
 | `match` | | source, arms |
 | `arm` | | pattern, block |
 | `pattern` | the names before the parentheses as one part with `.`; then the name in them | |
 | `defer` | | call |
+| `drop` | | the call, or the `try` around it |
 | `break`, `continue` | | |
 | `return` | | source |
 
-A call as a statement is its `call` node, with nothing around it.
+A call as a statement is its `call` node, with nothing around it, and `f(x)?` as
+one its `try` node.
 
 A source (the grammar's `source`) or an argument is the expression, or a node
 `move` or `mut` with the expression as its child.

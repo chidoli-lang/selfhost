@@ -85,7 +85,7 @@ fn write_kind(kind: lexer.Kind, out: mut []u8, used: mut i64) {
         output.write_text("byte\n", mut out, mut used)
     } else if kind == lexer.kind_noalloc {
         output.write_text("mark\n", mut out, mut used)
-    } else if kind <= lexer.kind_export {
+    } else if kind <= lexer.kind_is {
         output.write_text("word\n", mut out, mut used)
     } else {
         output.write_text("op\n", mut out, mut used)

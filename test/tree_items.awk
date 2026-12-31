@@ -33,15 +33,16 @@ BEGIN {
     form["array_type"] = X T
     form["slice_type"] = T
     form["soa_type"] = " (array_type|slice_type)"
-    form["block"] = "( (let|var|assign|if|for|arena|match|defer|break|continue|return|call))*"
+    form["block"] = "( (let|var|assign|if|for|arena|match|defer|drop|break|continue|return|call|try))*"
     form["let"] = form["var"] = "(" T ")?(" S ")?"
     form["assign"] = X X
-    form["if"] = X " block( (if|block))?"
+    form["if"] = "(" X " block( (if|block))?|" S " pattern block)"
     form["for"] = "(" X "(" X ")?)? block"
     form["arena"] = X " block"
     form["match"] = S "( arm)*"
     form["arm"] = " pattern block"
     form["defer"] = " call"
+    form["drop"] = " (call|try)"
     form["return"] = "(" S ")?"
     form["move"] = " name"
     form["mut"] = " (name|field|index)"
