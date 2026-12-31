@@ -103,6 +103,9 @@ not changed. The details are below.
 | Names | Each name gets a number when it is first seen. A pool of names, in chains by their hash. The heads of the chains are a second pool, of at most 65,536 rows. The lexer computes the hash while it reads the name. The names of the language have fixed numbers | A string cannot be stored in a struct or be a key of a map. Two numbers are compared at once, and a constant such as `name_print` can be used in a condition |
 | Visible locals | Each name has one field: the declaration that is visible now, or none. The end of a block takes its names away | No two visible locals can have the same name (4.4), so no stack of blocks is needed |
 | Types | A distinct `i32`, the row of a table. The primitive types and `str` have the first rows, in the order of their names; each struct, distinct type and different array type has one more. A row has the form, the element or base type, the length, size, alignment, depth, and whether the type needs `copy` | Two types are the same if their numbers are. An array type is looked up by element and length before it gets a row. A size, a length or the need for `copy` can be unknown (13.3), so "surely different" is a question to the table |
+| Unions | A union is a type like a struct: its cases are in the pool of the fields, each with the type of its payload or none. `Option` and `Result` are types of their own form with the types in the brackets in their row, and no cases in the pool. One function gives the payload of case `n` for all three, another the number of a case by its name | Layout, size, depth, the need for `copy` and the C type are then found in one place. `Option[i32]` is written often, and its cases are always the same |
+| Types in brackets | `Option[T]` and `Result[T, E]` are looked up by the two types in the same table of pairs as arrays and fields. A type is walked without calls | Two types are the same if their numbers are. They can be as deep as the file |
+| Second names | `Union.Case` and a pattern have two or three names, but a node of the tree has one. The number of the case is a fact of its own. A pattern declares its payload, so its number is that of the payload, and it is the node of a local like a `let` | Everything that asks for a local, such as costs, borrows and the C, then needs no new case |
 | Fields | One pool for the fields of all structs, those of one struct together. A table from two numbers, here a type and a name, to a row; the same table finds the array types | 65,536 fields and as many uses of the last one must not take the time of their product |
 | Order of declarations | Constants and structs are a graph: what a constant names, what a struct contains, and the constants in the lengths of its arrays. A walk without calls puts each one after those it needs, and finds the cycles. A second walk along the structs alone finds those of 5.4 | The names decide, as they are written (6.10). A chain can be as long as the file |
 | Constant values | Only numbers and `bool` are computed: 64 bits for whole numbers, an `f64` for floats, in the row of the node. The value of an array or a struct is its expression, which stays in the tree | Nothing in a constant expression can take a struct or an array apart (6.9), so its parts are never looked up. 16 MiB of `filled(1)` take no memory |
@@ -116,6 +119,9 @@ not changed. The details are below.
 | Errors | In phases 4 and 5 the first one found in a function is kept, each operand before its operator. In phase 6 the one with the first place | An error found later may only follow from the first one. For phase 6 the place decides (13.3) |
 | Initialization | For each variable without a first value two bits: has a value on every path here, on some path. A variable gets its first value whole (8.2), so its parts need none. The sets are in one pool, with a place for each open block | Loops and branches only need copies, `and` and `or` of whole words |
 | Sizes of the tables | A table that is filled at its start is as large as the program needs, not as the largest program of its length could need: the sets of initialization follow from the function with the most variables, a table of pairs has at most 65,536 chains | Filling them was a fifth of the time and most of the memory |
+| Arms | A `match` is a statement with branches like `if`: each arm begins with the sets before it, and those that reach its end are joined. There is no way past all arms, because each case has one | The same sets serve |
+| `?` | It reads its operand and is a way out. It changes no set: nothing in an expression gives a variable its first value | Only the C knows that it leaves |
+| `defer` | Its call is checked, and its names are read, where it stands. In the C it stands at the end of its block | 7.12, 8.6 |
 | Not taken in | One pass over all nodes before any name is checked, with a number for each feature. Their names and steps are in [`test/features.txt`](../test/features.txt) | `unsupported` comes before all errors of the later phases |
 
 **The C.** One C function for each function, without blocks inside: `if`, loops, `and` and
@@ -131,6 +137,18 @@ checks of its indices; what stands before its last step is never copied. An inde
 without elements stops first, so its place is written as one in a small object that is never
 used. An array or a struct that is the first value of a variable is built in it, without a
 copy. Floats are written in base 16, which is exact and short.
+
+A union is a struct with the tag and a C union of the payloads. A `match` keeps the address of its value,
+so a long place is written once, and jumps to its arms with a `switch`. Each arm copies its payload
+first. `e?` checks the tag, and its value is a temporary like that of a call.
+
+**Ways out.** The calls of the `defer`s of a block stand once, at the end of its block, the last one first, each
+with a label. A way out of the block (its end, `break`, `continue`, `return` or `?`) puts a number for its kind
+in the variable `way` and jumps to the call that was registered last at this place. After the calls, a `switch` on `way`
+goes on: to the last registered call of the next block outside, or to the target. Which call that is
+follows from the place in the source. So writing the blocks needs only two rows on the way down: the last `defer`
+of the function so far, and the last one in the innermost loop. `return` and `?` put the value of the
+function in the variable `result` before, which no deferred call can change.
 
 A constant is a static object. If it consists only of literals, its C has them as data. All
 others are filled by one C function, `chd_constants`, before `main` runs. It writes each part once,
