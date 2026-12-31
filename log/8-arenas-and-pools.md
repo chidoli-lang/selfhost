@@ -387,6 +387,9 @@ functions of 11.8 that may be put into others, in step 9.
 **I. Small things.** The function for pools has no parameter for the alignment any more, as it was not used. The handler of faults reads atomic objects, as 14.7 says. An empty
 line in the C was missing.
 
+**A break of the rules, without effect.** While it waited for a test, the author opened the output of another agent's task by mistake, and saw a few command
+lines with pieces of test scripts that it was not allowed to read. It saw no source of a compiler, used nothing of it, and reported it itself.
+
 **Can these tests fail?** Each repair was taken out alone, and the programs of both sides counted as above:
 
 | Taken out | Official tests | This repository |
