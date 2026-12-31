@@ -1,0 +1,57 @@
+// What is evaluated, and in which order.
+fn say(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn yes(n: i64) -> bool {
+    print(n)
+    return true
+}
+
+fn no(n: i64) -> bool {
+    print(n)
+    return false
+}
+
+fn three(a: i64, b: bool, c: u8) -> i64 {
+    print(a)
+    print(b)
+    print(c)
+    return a + i64(c)
+}
+
+fn main() {
+    print(say(1) + say(2) * (say(3) - say(4)))
+    print(yes(1) and no(2) or yes(3) and not (yes(4) or no(5)))
+    print((no(1) or no(2)) and yes(3) == no(4))
+    print(select(yes(1), say(2), say(3)))
+    print(three(say(5), no(6), u8(say(7))) + three(1, yes(2) or no(3), 'a'))
+    var n = 1
+    n += say(n) + n
+    n *= say(n) - 1
+    n <<= u32(say(2))
+    n = n - say(n) / 2
+    print(n)
+    for i in say(1)..say(4) {
+        if i == 2 {
+            continue
+        }
+        print(i * 10)
+    }
+    for i in say(4)..say(1) {
+        print(i)
+    }
+    for n < 1000 and yes(n) {
+        n += n
+        if n > 500 {
+            break
+        }
+    }
+    print(n)
+    var a = n
+    let b = a
+    a = 5
+    print(a + b)
+    print(say(1) / say(0) + say(9))
+}

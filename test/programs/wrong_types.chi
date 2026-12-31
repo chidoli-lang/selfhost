@@ -1,0 +1,83 @@
+// One error in each function.
+fn case_a() {
+    let x: i32 = -(((1.5)))
+}
+
+fn case_b() {
+    let x: u8 = 1 + (-3)
+}
+
+fn case_c() {
+    let x: u8 = 200 + 300
+}
+
+fn case_d(n: i32) {
+    print(1.5 + n)
+}
+
+fn case_e(n: i32) {
+    print(1.5 == n)
+}
+
+fn case_f(n: i32) {
+    print(n + 2147483648)
+}
+
+fn case_g(n: bool) {
+    print(n + 1)
+}
+
+fn case_h(n: bool) {
+    print(1 << n)
+}
+
+fn case_i(n: i32) {
+    print(1 << (0 - 1))
+    print(1.5 << n)
+}
+
+fn case_j(n: u8) {
+    print(n << 256)
+}
+
+fn case_k(n: u8) {
+    print(n << 4294967296)
+}
+
+fn case_l(n: f32) {
+    print(select(true, n, 1))
+}
+
+fn case_m(n: f32) {
+    print(select(1, n, 1.5))
+}
+
+fn case_n(a: f32) {
+    print(wrapping_add(a, 1.5))
+}
+
+fn case_o(a: i32) {
+    for i in 0..1.5 {}
+}
+
+fn case_p(a: i32, b: i64) {
+    for i in a..b {}
+}
+
+fn case_q(a: bool) {
+    for i in a..a {}
+}
+
+fn case_r(a: i32) -> i64 {
+    return -a
+}
+
+fn case_s(a: i32) -> bool {
+    return a and true
+}
+
+fn case_t(a: i32) -> bool {
+    return not a
+}
+
+fn main() {}

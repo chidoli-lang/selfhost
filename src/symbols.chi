@@ -1,0 +1,263 @@
+// Names as numbers: each different name of a file gets one, once, and everything
+// after this module compares numbers instead of bytes. The predeclared names
+// (2.6) come first, so their numbers are constants.
+
+import lexer
+import parser
+
+// These say what a predeclared name is. A primitive type has the number of its
+// name plus 2 (types.chi).
+pub let name_bool: i32 = 10
+
+pub let name_print: i32 = 11
+
+pub let name_assert: i32 = 12
+
+pub let name_select: i32 = 13
+
+pub let name_wrapping_neg: i32 = 14
+
+pub let name_wrapping_shl: i32 = 15
+
+// The functions of two operands of one integer type (10.1), up to `name_pairs_end`.
+pub let name_wrapping_add: i32 = 16
+
+pub let name_wrapping_sub: i32 = 17
+
+pub let name_wrapping_mul: i32 = 18
+
+pub let name_saturating_add: i32 = 19
+
+pub let name_saturating_sub: i32 = 20
+
+pub let name_saturating_mul: i32 = 21
+
+// The names of features that are not taken in yet begin here, in the groups that
+// subset.chi asks for: each constant is the first number after its group.
+pub let name_pairs_end: i32 = 22
+
+pub let name_str_end: i32 = 23
+
+pub let name_copy_end: i32 = 24
+
+pub let name_zeroed_end: i32 = 25
+
+pub let name_filled_end: i32 = 26
+
+pub let name_option_end: i32 = 33
+
+pub let name_checked_end: i32 = 38
+
+pub let name_arena_end: i32 = 39
+
+pub let name_slice_end: i32 = 43
+
+pub let name_list_end: i32 = 47
+
+pub let name_pool_end: i32 = 55
+
+pub let name_map_end: i32 = 58
+
+pub let name_saves_end: i32 = 62
+
+pub let name_bytes_end: i32 = 64
+
+pub let name_attempt_end: i32 = 66
+
+pub let name_math_end: i32 = 72
+
+pub let name_lanes_end: i32 = 89
+
+// Also the number of all predeclared names.
+pub let name_clock_end: i32 = 90
+
+// Not predeclared, but asked for by 4.7.
+pub let name_main: i32 = 90
+
+// The names that only the program has begin here.
+let name_first_own: i32 = 91
+
+// The bytes of all predeclared names, and a bit more.
+let max_words = 1024
+
+pub struct Name {
+    // Where it stands first: in the source, or in `words` for one that `begin` adds.
+    start: i32
+    length: i32
+    // The first function of this name, a row of `functions`, or `nothing`. No row
+    // for a predeclared name: a function cannot take it (4.2).
+    function: i32
+    // The declaration that is visible here: a node, or `nothing`. There is never
+    // more than one, because no local may have the name of another one that is
+    // visible (4.4).
+    local: i32
+    // Whether it is snake_case (4.1).
+    snake: bool
+    // 17.2.
+    doubtful: bool
+}
+
+pub struct Names {
+    list: Pool[Name]
+    // From a hash to a row of `list`, or `nothing`; the next free place is taken if
+    // one is full. The number of places is a power of 2.
+    places: Pool[i32]
+    words: Pool[u8]
+}
+
+// The number of names that a source of `length` bytes has at most.
+fn name_capacity(length: i64) -> i64 {
+    return parser.node_capacity(length) + i64(name_first_own)
+}
+
+// At most half of the places are ever taken.
+fn place_count(length: i64) -> i64 {
+    var count = 256
+    for count < 2 * name_capacity(length) {
+        count *= 2
+    }
+    return count
+}
+
+pub fn list_capacity(length: i64) -> i64 {
+    return name_capacity(length)
+}
+
+pub fn place_capacity(length: i64) -> i64 {
+    return place_count(length)
+}
+
+pub fn word_capacity() -> i64 {
+    return max_words
+}
+
+// The bytes of the three pools in an arena.
+pub fn pool_bytes(length: i64) -> i64 {
+    return name_capacity(length) * (20 + 12) + place_count(length) * (4 + 12) + max_words * (1 + 12) + 48
+}
+
+// Fills `names`, which is empty and has the capacities above, with the predeclared
+// names and `main`.
+pub fn begin(names: mut Names, length: i64) {
+    for i in 0..place_count(length) {
+        let h = insert(mut names.places, parser.nothing)
+    }
+    // A string cannot be stored, so there can be no array of these words. Their order
+    // is that of the constants above.
+    add_words(mut names, "i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool print assert select ")
+    add_words(mut names, "wrapping_neg wrapping_shl wrapping_add wrapping_sub wrapping_mul ")
+    add_words(mut names, "saturating_add saturating_sub saturating_mul ")
+    add_words(mut names, "str copy zeroed filled Option Result Some None Ok Err ok_or ")
+    add_words(mut names, "checked_add checked_sub checked_mul checked_div checked_rem ")
+    add_words(mut names, "Arena alloc_zeroed alloc_filled copy_string is_utf8 ")
+    add_words(mut names, "List alloc_list append clear ")
+    add_words(mut names, "Pool Handle alloc_pool insert get set remove handle_at Map alloc_map put ")
+    add_words(mut names, "Saves alloc_saves save restore append_bytes read_bytes Stop attempt ")
+    add_words(mut names, "Vec2 Vec3 Vec4 dot cross sqrt ")
+    add_words(mut names, "f32x4 f32x8 i32x4 i32x8 u32x4 u32x8 f64x4 f64x8 boolx4 boolx8 ")
+    add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main ")
+    assert(names.list.rows.len == i64(name_first_own))
+}
+
+// Each word ends with a blank. They are all different, so nothing is compared.
+fn add_words(names: mut Names, text: ref str) {
+    var hash = hash_start
+    var start = i32(names.words.rows.len)
+    for i in 0..text.len {
+        if text[i] != ' ' {
+            hash = hash_step(hash, text[i])
+            let h = insert(mut names.words, text[i])
+        } else {
+            let end = i32(names.words.rows.len)
+            var place = first_place(names, hash)
+            for names.places.rows[place] != parser.nothing {
+                place = next_place(names, place)
+            }
+            let row = add_name(mut names, start, end - start, true)
+            names.places.rows[place] = row
+            hash = hash_start
+            start = end
+        }
+    }
+}
+
+let hash_start: u32 = 2166136261
+
+fn hash_step(hash: u32, b: u8) -> u32 {
+    return wrapping_mul(hash ^ u32(b), 16777619)
+}
+
+fn first_place(names: ref Names, hash: u32) -> i64 {
+    // The low bits of this hash depend on few bits of each byte.
+    return i64(hash ^ hash >> 15) & names.places.rows.len - 1
+}
+
+fn next_place(names: ref Names, place: i64) -> i64 {
+    return place + 1 & names.places.rows.len - 1
+}
+
+fn add_name(names: mut Names, start: i32, length: i32, snake: bool) -> i32 {
+    let row = i32(names.list.rows.len)
+    let name = Name{
+        start: start,
+        length: length,
+        function: parser.nothing,
+        local: parser.nothing,
+        snake: snake,
+        doubtful: false,
+    }
+    let h = insert(mut names.list, name)
+    return row
+}
+
+// The number of the name that this token is.
+pub fn number_of(source: ref []u8, token: lexer.Token, names: mut Names) -> i32 {
+    var hash = hash_start
+    for i in token.start..token.start + token.length {
+        hash = hash_step(hash, source[i])
+    }
+    var place = first_place(names, hash)
+    for {
+        let row = names.places.rows[place]
+        if row == parser.nothing {
+            break
+        }
+        if names.list.rows[row].length == token.length {
+            let start = names.list.rows[row].start
+            if row < name_first_own {
+                if same_bytes(names.words.rows, start, source, token.start, token.length) {
+                    return row
+                }
+            } else if same_bytes(source, start, source, token.start, token.length) {
+                return row
+            }
+        }
+        place = next_place(names, place)
+    }
+    let made = add_name(mut names, token.start, token.length, is_snake(source, token))
+    names.places.rows[place] = made
+    return made
+}
+
+fn same_bytes(a: ref []u8, at: i32, b: ref []u8, from: i32, length: i32) -> bool {
+    for i in 0..length {
+        if a[at + i] != b[from + i] {
+            return false
+        }
+    }
+    return true
+}
+
+// `[a-z][a-z0-9]*(_[a-z0-9]+)*`. The lexer has seen to it that there are only
+// letters, digits and `_`, and that the first one is a letter.
+fn is_snake(source: ref []u8, token: lexer.Token) -> bool {
+    var before: u8 = '_'
+    for i in token.start..token.start + token.length {
+        let b = source[i]
+        if b >= 'A' and b <= 'Z' or b == '_' and before == '_' {
+            return false
+        }
+        before = b
+    }
+    return before != '_'
+}

@@ -1,0 +1,15 @@
+// A function does not make its own name doubtful for itself.
+fn round(a: round) {
+    round(1)
+}
+
+fn i64(a: i64) -> i64 {
+    return i64(a)
+}
+
+fn other() {
+    let a: i64 = 1.5
+    let b: i32 = true
+}
+
+fn main() {}

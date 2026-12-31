@@ -1,0 +1,107 @@
+// One error in each function.
+fn case_a(c: bool) {
+    let x: i32
+    if c {
+        x = 1
+    }
+    x = 2
+}
+
+fn case_b() {
+    let x: i32
+    for {
+        x = 1
+        break
+    }
+}
+
+fn case_c() {
+    var x: i32
+    for i in 0..3 {
+        x = 1
+    }
+    print(x)
+}
+
+fn case_d(c: bool) -> i32 {
+    for c {
+        return 1
+    }
+}
+
+fn case_e() -> i32 {
+    for {
+        if true {
+            break
+        }
+    }
+}
+
+fn case_f() {
+    for {}
+    print(1)
+}
+
+fn case_g(c: bool) {
+    if c {
+        return
+    } else {
+        for {
+            continue
+        }
+    }
+    print(1)
+}
+
+fn case_h() {
+    if true {
+        break
+    }
+}
+
+fn case_i(c: bool) {
+    var x: i32
+    for {
+        if c {
+            x = 1
+            break
+        }
+        if not c {
+            break
+        }
+    }
+    print(x)
+}
+
+fn case_j(c: bool) {
+    var x: i32
+    if c and x == 1 {}
+}
+
+fn case_k() {
+    for i in 0..2 {
+        var x: i32
+        if i == 1 {
+            print(x)
+        }
+        x = 1
+    }
+}
+
+fn case_l() -> bool {
+    if true {
+        return true
+    }
+}
+
+fn case_m() {
+    return
+    return
+}
+
+fn case_n() {
+    var x: i64
+    x += x
+}
+
+fn main() {}

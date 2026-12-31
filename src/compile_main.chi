@@ -1,0 +1,152 @@
+// The library behind `compile`: it writes the C of a program, its errors, or the first
+// place that uses something not taken in (docs/compiler.md). C calls it
+// (src/compile.c).
+
+import check
+import costs
+import emit
+import flow
+import lexer
+import output
+import parser
+import program
+import subset
+import symbols
+
+export "compile_start"
+
+// 17.3.
+let max_faults = 20
+
+let status_errors: i32 = 1
+
+let status_unsupported: i32 = 3
+
+// The size of the work block for a source of `length` bytes.
+export "compile_work_bytes" fn work_bytes(length: i64) -> i64 {
+    let tables = lexer.pool_bytes(length) + parser.pool_bytes(length) + symbols.pool_bytes(length)
+    let faults = program.function_capacity(length) + 1
+    return tables + program.pool_bytes(length) + flow.pool_bytes(length) + faults * (8 + 12) + 64
+}
+
+// The longest text for a source and a path of these lengths.
+export "compile_text_bytes" fn text_bytes(length: i64, path_length: i64) -> i64 {
+    return emit.capacity(length, path_length)
+}
+
+// Writes the text and gives its length. `status` is the exit code of docs/compiler.md.
+export "compile_run" fn run(source: ref []u8, path: ref []u8, out: mut []u8, status: mut i32) -> i64 {
+    var used = 0
+    status = 0
+    let length = source.len
+    arena work(work_bytes(length)) {
+        var found = lexer.Tokens{
+            tokens: alloc_pool(mut work, lexer.token_capacity(length)),
+            comments: alloc_pool(mut work, lexer.comment_capacity(length)),
+        }
+        var tree = parser.Tree{
+            nodes: alloc_pool(mut work, parser.node_capacity(length)),
+            first: parser.nothing,
+            state: parser.start(length),
+        }
+        match read(source, mut found, mut tree, mut work) {
+            Ok(count) {
+                status = compile(source, path, found.tokens, tree, mut work, mut out, mut used)
+            }
+            Err(fault) {
+                status = status_errors
+                output.write_fault(source, fault, mut out, mut used)
+            }
+        }
+    }
+    return used
+}
+
+fn read(
+    source: ref []u8,
+    found: mut lexer.Tokens,
+    tree: mut parser.Tree,
+    work: mut Arena,
+) -> Result[i64, lexer.Fault] {
+    let count = lexer.scan(source, mut found)?
+    return parser.parse(source, mut found.tokens, mut tree, mut work)
+}
+
+fn compile(
+    source: ref []u8,
+    path: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    work: mut Arena,
+    out: mut []u8,
+    used: mut i64,
+) -> i32 {
+    let length = source.len
+    var names = symbols.Names{
+        list: alloc_pool(mut work, symbols.list_capacity(length)),
+        places: alloc_pool(mut work, symbols.place_capacity(length)),
+        words: alloc_pool(mut work, symbols.word_capacity()),
+    }
+    var facts = program.Facts{
+        nodes: alloc_pool(mut work, parser.node_capacity(length)),
+        functions: alloc_pool(mut work, program.function_capacity(length)),
+        columns: alloc_pool(mut work, lexer.token_capacity(length)),
+        wrong_main: parser.nothing,
+    }
+    symbols.begin(mut names, length)
+    program.begin(source, tokens, tree, mut names, mut facts)
+    let missing = subset.first_missing(tokens, tree, facts)
+    if missing.feature != subset.feature_none {
+        output.write_text("unsupported ", mut out, mut used)
+        output.write_number(i64(tokens.rows[missing.token].line), mut out, mut used)
+        output.write_text(" ", mut out, mut used)
+        output.write_number(i64(facts.columns.rows[missing.token]), mut out, mut used)
+        output.write_text(" ", mut out, mut used)
+        subset.write_feature(missing.feature, mut out, mut used)
+        output.write_text("\n", mut out, mut used)
+        return status_unsupported
+    }
+
+    // One for each function, and one for a missing `main`.
+    var faults: Pool[check.Fault] = alloc_pool(mut work, program.function_capacity(length) + 1)
+    check.check(source, tokens, tree, mut names, mut facts, mut faults)
+    if faults.rows.len == 0 {
+        var sets = flow.Sets{
+            rows: alloc_pool(mut work, flow.row_capacity(length)),
+            depths: alloc_pool(mut work, flow.depth_capacity(length)),
+        }
+        flow.begin(mut sets, length)
+        flow.check_flow(tokens, tree, mut facts, mut sets, mut faults)
+    }
+    if faults.rows.len > 0 {
+        write_faults(source, tokens, faults, mut out, mut used)
+        return status_errors
+    }
+    costs.find_costs(tokens, tree, mut facts)
+    emit.write_program(source, path, tokens, tree, names, facts, mut out, mut used)
+    return 0
+}
+
+fn write_faults(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    faults: ref Pool[check.Fault],
+    out: mut []u8,
+    used: mut i64,
+) {
+    for i in 0..faults.rows.len {
+        if i == max_faults {
+            output.write_text("more ", mut out, mut used)
+            output.write_number(faults.rows.len - max_faults, mut out, mut used)
+            output.write_text("\n", mut out, mut used)
+            return
+        }
+        let fault = faults.rows[i]
+        // A missing `main` is at the start of the file.
+        var at: i32 = 0
+        if fault.token != parser.nothing {
+            at = tokens.rows[fault.token].start
+        }
+        output.write_fault(source, lexer.Fault{code: fault.code, at: i64(at)}, mut out, mut used)
+    }
+}

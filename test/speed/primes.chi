@@ -1,0 +1,23 @@
+// Divisions and checks for overflow.
+fn primes(limit: i32) -> i32 {
+    var count: i32 = 0
+    for i in 2..limit {
+        var is_prime = true
+        var j: i32 = 2
+        for j * j <= i {
+            if i % j == 0 {
+                is_prime = false
+                break
+            }
+            j += 1
+        }
+        if is_prime {
+            count += 1
+        }
+    }
+    return count
+}
+
+fn main() {
+    print(primes(6000000))
+}

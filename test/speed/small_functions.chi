@@ -1,0 +1,30 @@
+// Small functions, which a C compiler would like to put into the loop.
+fn is_even(n: i64) -> bool {
+    return n % 2 == 0
+}
+
+fn step(n: i64) -> i64 {
+    if is_even(n) {
+        return n / 2
+    }
+    return wrapping_add(wrapping_mul(n, 3), 1)
+}
+
+fn length(first: i64) -> i64 {
+    var n = first
+    var steps = 0
+    for n != 1 {
+        n = step(n)
+        steps += 1
+    }
+    return steps
+}
+
+fn main() {
+    var best = 0
+    for i in 1..2000000 {
+        let steps = length(i)
+        best = select(steps > best, steps, best)
+    }
+    print(best)
+}

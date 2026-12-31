@@ -1,0 +1,194 @@
+// What the passes after the parser find out, kept beside the tree.
+
+import lexer
+import parser
+import symbols
+import types
+
+// About a node of the tree, in the same row.
+pub struct Fact {
+    // The number of its name (symbols.chi), or `nothing`.
+    id: i32
+    // What the name means. This depends on the kind of the node:
+    // - a `name`: the node of its declaration;
+    // - a call: a row of `functions`, or `nothing` for a built-in;
+    // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
+    //   there, or `nothing`.
+    symbol: i32
+    // Of an expression, or of what a declaration declares; of a `for`, that of its variable.
+    kind: types.Type
+    // The expected type (6.1).
+    wanted: types.Type
+    // The expected type must be met, it is not only a default (6.2).
+    required: bool
+    // The operand of a pair that is typed second. It is compared with the first one, not
+    // with the expected type.
+    second: bool
+    // A literal expression (6.1), and whether a float literal is in it.
+    literal: bool
+    float: bool
+    // This too depends on the kind of the node:
+    // - a part of a literal expression: it has an error, but keeps its type (13.3);
+    // - a call: its name or the number of its arguments is wrong, so the arguments are not
+    //   checked against anything.
+    bad: bool
+}
+
+pub struct Function {
+    node: i32
+    // The first of its nodes. They are together, and the one of the function is the last.
+    first: i32
+    parameters: i32
+    result: types.Type
+    // 11.3.
+    cost: i64
+}
+
+pub struct Facts {
+    nodes: Pool[Fact]
+    functions: Pool[Function]
+    // For each token the column where it begins.
+    columns: Pool[i32]
+    // The function of the first `main` that is not a valid one, or `nothing` (4.7).
+    wrong_main: i32
+}
+
+// A function has at least six tokens.
+pub fn function_capacity(length: i64) -> i64 {
+    return parser.node_capacity(length) / 6 + 1
+}
+
+pub fn pool_bytes(length: i64) -> i64 {
+    let nodes = parser.node_capacity(length) * (24 + 12) + function_capacity(length) * (24 + 12)
+    return nodes + lexer.token_capacity(length) * (4 + 12) + 48
+}
+
+// Makes the rows of all nodes, tokens and functions, and numbers the names.
+pub fn begin(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: mut Facts,
+) {
+    for i in 0..tree.nodes.rows.len {
+        let node = tree.nodes.rows[i]
+        var fact = Fact{
+            id: parser.nothing,
+            symbol: parser.nothing,
+            kind: types.type_none,
+            wanted: types.type_none,
+            required: false,
+            second: false,
+            literal: false,
+            float: false,
+            bad: false,
+        }
+        if node.name != parser.nothing and tokens.rows[node.name].kind == lexer.kind_name {
+            fact.id = symbols.number_of(source, tokens.rows[node.name], mut names)
+        }
+        // The parser makes the operands of an expression before the expression.
+        if node.kind == parser.node_int or node.kind == parser.node_float {
+            fact.literal = true
+            fact.float = node.kind == parser.node_float
+        } else if node.kind == parser.node_paren or node.kind == parser.node_unary {
+            let operator = tokens.rows[node.first].kind
+            let operand = facts.nodes.rows[node.child]
+            fact.literal = operand.literal and operator != lexer.kind_not
+            fact.float = operand.float
+        } else if node.kind == parser.node_binary {
+            let left = facts.nodes.rows[node.child]
+            let right = facts.nodes.rows[tree.nodes.rows[node.child].next]
+            fact.literal = left.literal and right.literal and is_arithmetic(tokens.rows[node.name].kind)
+            fact.float = left.float or right.float
+        }
+        let h = insert(mut facts.nodes, fact)
+    }
+    find_columns(source, tokens, mut facts)
+    find_functions(tree, mut facts)
+}
+
+// The operators that a literal expression may have, and whose operands and result
+// have one type (6.1, 6.4).
+pub fn is_arithmetic(operator: lexer.Kind) -> bool {
+    return operator >= lexer.kind_plus and operator <= lexer.kind_caret
+}
+
+pub fn is_comparison(operator: lexer.Kind) -> bool {
+    return operator >= lexer.kind_equal and operator <= lexer.kind_greater_equal
+}
+
+pub fn is_type(kind: parser.NodeKind) -> bool {
+    return kind >= parser.node_type and kind <= parser.node_soa_type
+}
+
+// The value of a `let` or `var`, or `nothing`.
+pub fn initializer(tree: ref parser.Tree, declaration: i32) -> i32 {
+    let child = tree.nodes.rows[declaration].child
+    if child != parser.nothing and is_type(tree.nodes.rows[child].kind) {
+        return tree.nodes.rows[child].next
+    }
+    return child
+}
+
+// Whether this node is the place that an assignment changes.
+pub fn is_target(tree: ref parser.Tree, node: i32) -> bool {
+    let parent = tree.nodes.rows[node].parent
+    return tree.nodes.rows[parent].kind == parser.node_assign and tree.nodes.rows[parent].child == node
+}
+
+// Whether this node is a number that belongs to the `-` before it (6.3).
+pub fn is_folded(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> bool {
+    let kind = tree.nodes.rows[node].kind
+    if kind != parser.node_int and kind != parser.node_float {
+        return false
+    }
+    let parent = tree.nodes.rows[tree.nodes.rows[node].parent]
+    return parent.kind == parser.node_unary and tokens.rows[parent.name].kind == lexer.kind_minus
+}
+
+// The first of the nodes of an expression: they are together, and the expression
+// itself is the last one.
+pub fn first_part(tree: ref parser.Tree, expression: i32) -> i32 {
+    var node = expression
+    for tree.nodes.rows[node].child != parser.nothing {
+        node = tree.nodes.rows[node].child
+    }
+    return node
+}
+
+fn find_columns(source: ref []u8, tokens: ref Pool[lexer.Token], facts: mut Facts) {
+    var line: i32 = 0
+    var start: i32 = 0
+    for i in 0..tokens.rows.len {
+        let token = tokens.rows[i]
+        if token.line != line {
+            // Every line is looked at once, however many tokens it has.
+            line = token.line
+            start = token.start
+            for start > 0 and source[start - 1] != '\n' {
+                start -= 1
+            }
+        }
+        let h = insert(mut facts.columns, token.start - start + 1)
+    }
+}
+
+fn find_functions(tree: ref parser.Tree, facts: mut Facts) {
+    var first: i32 = 0
+    var declaration = tree.first
+    for declaration != parser.nothing {
+        if tree.nodes.rows[declaration].kind == parser.node_fn {
+            let made = Function{
+                node: declaration,
+                first: first,
+                parameters: 0,
+                result: types.type_none,
+                cost: 0,
+            }
+            let h = insert(mut facts.functions, made)
+        }
+        first = declaration + 1
+        declaration = tree.nodes.rows[declaration].next
+    }
+}

@@ -1,0 +1,20 @@
+// A loop with integers.
+fn collatz(limit: i64) -> i64 {
+    var best = 0
+    for i in 1..limit {
+        var n = i
+        var steps = 0
+        for n != 1 {
+            n = select(n % 2 == 0, n / 2, wrapping_add(wrapping_mul(n, 3), 1))
+            steps += 1
+        }
+        if steps > best {
+            best = steps
+        }
+    }
+    return best
+}
+
+fn main() {
+    print(collatz(2000000))
+}

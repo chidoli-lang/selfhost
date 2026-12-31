@@ -1,0 +1,170 @@
+// What a doubtful function gives is unknown, and so is every value that needs it (13.3, 17.2):
+// each operator, conversion and call, where a `bool`, an `i32` and an `f64` are expected. None of
+// the lines in `quiet` is an error.
+fn bad(a: nope) -> i32 {
+    return 1
+}
+
+fn good(a: i32) -> i32 {
+    return a
+}
+
+fn two(a: i32, b: bool) -> i32 {
+    return a
+}
+
+fn none(a: i32) {}
+
+fn quiet(a: i32, t: bool, f: f64) {
+    let c0: bool = bad(1)
+    let d1: i32 = bad(1)
+    print((bad(1)) + 1.5)
+    let c3: bool = (bad(1))
+    let d4: i32 = (bad(1))
+    print(((bad(1))) + 1.5)
+    let c6: bool = -bad(1)
+    let d7: i32 = -bad(1)
+    print((-bad(1)) + 1.5)
+    let c9: bool = ~bad(1)
+    let d10: i32 = ~bad(1)
+    print((~bad(1)) + 1.5)
+    let c12: bool = not bad(1)
+    let d13: i32 = not bad(1)
+    print((not bad(1)) + 1.5)
+    let c15: bool = bad(1) + 1
+    let d16: i32 = bad(1) + 1
+    print((bad(1) + 1) + 1.5)
+    let c18: bool = 1 + bad(1)
+    let d19: i32 = 1 + bad(1)
+    print((1 + bad(1)) + 1.5)
+    let c21: bool = bad(1) + a
+    let d22: i32 = bad(1) + a
+    print((bad(1) + a) + 1.5)
+    let d25: i32 = a + bad(1)
+    print((a + bad(1)) + 1.5)
+    let c27: bool = bad(1) == 1
+    let d28: i32 = bad(1) == 1
+    print((bad(1) == 1) + 1.5)
+    let c30: bool = a == bad(1)
+    let d31: i32 = a == bad(1)
+    print((a == bad(1)) + 1.5)
+    let c33: bool = bad(1) < a
+    let d34: i32 = bad(1) < a
+    print((bad(1) < a) + 1.5)
+    let c36: bool = 1.5 < bad(1)
+    let d37: i32 = 1.5 < bad(1)
+    print((1.5 < bad(1)) + 1.5)
+    let c39: bool = bad(1) and t
+    let d40: i32 = bad(1) and t
+    print((bad(1) and t) + 1.5)
+    let c42: bool = t and bad(1)
+    let d43: i32 = t and bad(1)
+    print((t and bad(1)) + 1.5)
+    let c45: bool = bad(1) or bad(1)
+    let d46: i32 = bad(1) or bad(1)
+    print((bad(1) or bad(1)) + 1.5)
+    let c48: bool = bad(1) << 1
+    let d49: i32 = bad(1) << 1
+    print((bad(1) << 1) + 1.5)
+    let d52: i32 = a << bad(1)
+    print((a << bad(1)) + 1.5)
+    let d58: i32 = 1 << bad(1)
+    print((1 << bad(1)) + 1.5)
+    let d61: i32 = a >> (bad(1) + 1)
+    print((a >> (bad(1) + 1)) + 1.5)
+    let c75: bool = good(bad(1))
+    let d76: i32 = good(bad(1))
+    print((good(bad(1))) + 1.5)
+    let c78: bool = two(a, bad(1))
+    let d79: i32 = two(a, bad(1))
+    print((two(a, bad(1))) + 1.5)
+    let c81: bool = two(bad(1), t)
+    let d82: i32 = two(bad(1), t)
+    print((two(bad(1), t)) + 1.5)
+    let c87: bool = good(a << bad(1))
+    let d88: i32 = good(a << bad(1))
+    print((good(a << bad(1))) + 1.5)
+    let c93: bool = i64(bad(1))
+    let d94: i32 = i64(bad(1))
+    print((i64(bad(1))) + 1.5)
+    let c96: bool = bool(bad(1))
+    let d97: i32 = bool(bad(1))
+    print((bool(bad(1))) + 1.5)
+    let c99: bool = f32(bad(1))
+    let d100: i32 = f32(bad(1))
+    print((f32(bad(1))) + 1.5)
+    let c102: bool = i32(bad(1))
+    let d103: i32 = i32(bad(1))
+    print((i32(bad(1))) + 1.5)
+    let c105: bool = u8(a << bad(1))
+    let d106: i32 = u8(a << bad(1))
+    print((u8(a << bad(1))) + 1.5)
+    let d109: i32 = select(bad(1), a, a)
+    let c111: bool = select(bad(1), t, t)
+    let d115: i32 = select(bad(1), 1, 2)
+    let c117: bool = select(t, bad(1), a)
+    let d118: i32 = select(t, bad(1), a)
+    print((select(t, bad(1), a)) + 1.5)
+    let d121: i32 = select(t, a, bad(1))
+    print((select(t, a, bad(1))) + 1.5)
+    let c123: bool = select(t, bad(1), 1)
+    let d124: i32 = select(t, bad(1), 1)
+    print((select(t, bad(1), 1)) + 1.5)
+    let c126: bool = select(t, 1, bad(1))
+    let d127: i32 = select(t, 1, bad(1))
+    print((select(t, 1, bad(1))) + 1.5)
+    let d130: i32 = select(not bad(1), a, a)
+    let d133: i32 = select(bad(1), a, bad(1))
+    print((select(bad(1), a, bad(1))) + 1.5)
+    let c138: bool = wrapping_add(bad(1), a)
+    let d139: i32 = wrapping_add(bad(1), a)
+    print((wrapping_add(bad(1), a)) + 1.5)
+    let d142: i32 = wrapping_add(a, bad(1))
+    print((wrapping_add(a, bad(1))) + 1.5)
+    let c144: bool = wrapping_add(t, bad(1))
+    print((wrapping_add(t, bad(1))) + 1.5)
+    let c147: bool = saturating_mul(1, bad(1))
+    let d148: i32 = saturating_mul(1, bad(1))
+    print((saturating_mul(1, bad(1))) + 1.5)
+    let c150: bool = wrapping_neg(bad(1))
+    let d151: i32 = wrapping_neg(bad(1))
+    print((wrapping_neg(bad(1))) + 1.5)
+    let d154: i32 = wrapping_shl(a, bad(1))
+    print((wrapping_shl(a, bad(1))) + 1.5)
+    let c156: bool = wrapping_shl(bad(1), 1)
+    let d157: i32 = wrapping_shl(bad(1), 1)
+    print((wrapping_shl(bad(1), 1)) + 1.5)
+    let d160: i32 = wrapping_shl(1, bad(1))
+    print((wrapping_shl(1, bad(1))) + 1.5)
+    let c168: bool = bad(1)[0]
+    let d169: i32 = bad(1)[0]
+    print((bad(1)[0]) + 1.5)
+    let c180: bool = bad(1)[a]
+    let d181: i32 = bad(1)[a]
+    print((bad(1)[a]) + 1.5)
+    let c186: bool = bad(1)[bad(1)]
+    let d187: i32 = bad(1)[bad(1)]
+    print((bad(1)[bad(1)]) + 1.5)
+    let c198: bool = bad(1).x
+    let d199: i32 = bad(1).x
+    print((bad(1).x) + 1.5)
+    let c207: bool = (a << bad(1))[0]
+    let d208: i32 = (a << bad(1))[0]
+    print(((a << bad(1))[0]) + 1.5)
+    let c210: bool = (a << bad(1)).x
+    let d211: i32 = (a << bad(1)).x
+    print(((a << bad(1)).x) + 1.5)
+    let d214: i32 = -(a << bad(1))
+    print((-(a << bad(1))) + 1.5)
+    let c216: bool = ~(bad(1) == 1)
+    let d217: i32 = ~(bad(1) == 1)
+    print((~(bad(1) == 1)) + 1.5)
+    let c219: bool = not (a << bad(1))
+    let d220: i32 = not (a << bad(1))
+    print((not (a << bad(1))) + 1.5)
+    let c222: bool = not (bad(1) == 1)
+    let d223: i32 = not (bad(1) == 1)
+    print((not (bad(1) == 1)) + 1.5)
+}
+
+fn main() {}

@@ -1,0 +1,175 @@
+// The values of number and byte literals (2.7, 2.8, 31).
+
+import lexer
+
+// The value of an integer literal. The lexer has checked that it fits.
+pub fn integer_value(source: ref []u8, token: lexer.Token) -> u64 {
+    let start = i64(token.start)
+    let end = start + i64(token.length)
+    var base: u64 = 10
+    var at = start
+    if token.length > 2 and source[start] == '0' {
+        // A decimal literal with more than one digit begins with no 0.
+        base = select(source[start + 1] == 'x', 16, 2)
+        at += 2
+    }
+    var value: u64 = 0
+    for i in at..end {
+        let b = source[i]
+        if b != '_' {
+            value = value * base + u64(digit_value(b))
+        }
+    }
+    return value
+}
+
+fn digit_value(b: u8) -> u8 {
+    if b <= '9' {
+        return b - '0'
+    }
+    if b >= 'a' {
+        return b - 'a' + 10
+    }
+    return b - 'A' + 10
+}
+
+pub fn byte_value(source: ref []u8, token: lexer.Token) -> u8 {
+    let b = source[token.start + 1]
+    if b != '\\' {
+        return b
+    }
+    let escaped = source[token.start + 2]
+    if escaped == 'n' {
+        return '\n'
+    }
+    return select(escaped == 't', '\t', escaped)
+}
+
+// A float literal as 0.d1d2d3... times a power of ten, where d1 is not 0. The digits stay in
+// the source, from `first` to before `end`, with `_` and `.` among them.
+pub struct Decimal {
+    first: i64
+    end: i64
+    // The power of ten.
+    scale: i64
+    zero: bool
+}
+
+pub fn decimal(source: ref []u8, token: lexer.Token) -> Decimal {
+    let end = i64(token.start) + i64(token.length)
+    var number = Decimal{first: end, end: end, scale: 0, zero: true}
+    var after_point = false
+    for i in i64(token.start)..end {
+        let b = source[i]
+        if b == 'e' or b == 'E' {
+            number.end = i
+            break
+        }
+        if b == '.' {
+            after_point = true
+        } else if b != '_' {
+            if number.zero and b != '0' {
+                number.zero = false
+                number.first = i
+            }
+            if not number.zero and not after_point {
+                number.scale += 1
+            } else if number.zero and after_point {
+                number.scale -= 1
+            }
+        }
+    }
+    number.scale += exponent_value(source, number.end, end)
+    return number
+}
+
+// Whether a float literal is less than (-1), equal to (0) or greater than (1) a number of the same
+// form: 0.`digits` times the power of ten `scale`, whose first digit is not 0. The comparison is
+// one of digits, so it is exact however long the literal is.
+fn compare(source: ref []u8, token: lexer.Token, digits: ref str, scale: i64) -> i32 {
+    let number = decimal(source, token)
+    if number.zero or number.scale < scale {
+        return -1
+    }
+    if number.scale > scale {
+        return 1
+    }
+    var place = 0
+    for i in number.first..number.end {
+        let b = source[i]
+        if b >= '0' and b <= '9' {
+            var other = '0'
+            if place < digits.len {
+                other = digits[place]
+            }
+            if b != other {
+                return select(b > other, 1, -1)
+            }
+            place += 1
+        }
+    }
+    // The digits that are left out are all 0.
+    for i in place..digits.len {
+        if digits[i] != '0' {
+            return -1
+        }
+    }
+    return 0
+}
+
+// The number after `e`, or 0. A huge one is cut: no source has so many digits that it
+// would matter.
+fn exponent_value(source: ref []u8, start: i64, end: i64) -> i64 {
+    var value = 0
+    var negative = false
+    for i in start..end {
+        let b = source[i]
+        if b == '-' {
+            negative = true
+        } else if b >= '0' and b <= '9' and value < 1000000000 {
+            value = value * 10 + i64(b - '0')
+        }
+    }
+    return select(negative, -value, value)
+}
+
+// Whether a float literal is infinite after rounding (6.3): from half a step above the largest
+// number of the type on, because a tie goes to the even neighbor, and that is the infinity.
+// Here 2^128 - 2^103.
+pub fn is_infinite_f32(source: ref []u8, token: lexer.Token) -> bool {
+    return compare(source, token, "340282356779733661637539395458142568448", 39) >= 0
+}
+
+// 2^1024 - 2^970.
+pub fn is_infinite_f64(source: ref []u8, token: lexer.Token) -> bool {
+    let order = compare(
+        source,
+        token,
+        "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792",
+        309,
+    )
+    return order >= 0
+}
+
+// Whether a float literal is 0 after rounding: up to half of the smallest number of the type,
+// because 0 is even. Here 2^-150.
+pub fn is_zero_f32(source: ref []u8, token: lexer.Token) -> bool {
+    let order = compare(
+        source,
+        token,
+        "700649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015625",
+        -45,
+    )
+    return order <= 0
+}
+
+// 2^-1075.
+pub fn is_zero_f64(source: ref []u8, token: lexer.Token) -> bool {
+    let order = compare(
+        source,
+        token,
+        "24703282292062327208828439643411068618252990130716238221279284125033775363510437593264991818081799618989828234772285886546332835517796989819938739800539093906315035659515570226392290858392449105184435931802849936536152500319370457678249219365623669863658480757001585769269903706311928279558551332927834338409351978015531246597263579574622766465272827220056374006485499977096599470454020828166226237857393450736339007967761930577506740176324673600968951340535537458516661134223766678604162159680461914467291840300530057530849048765391711386591646239524912623653881879636239373280423891018672348497668235089863388587925628302755995657524455507255189313690836254779186948667994968324049705821028513185451396213837722826145437693412532098591327667236328125",
+        -323,
+    )
+    return order <= 0
+}

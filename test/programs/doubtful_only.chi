@@ -1,0 +1,8 @@
+// Each error follows from the other one, so the first one is reported after all (17.2).
+fn main() {
+    second(1)
+}
+
+fn first(a: second) {}
+
+fn second(a: first) {}
