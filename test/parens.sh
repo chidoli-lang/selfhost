@@ -6,8 +6,9 @@
 # modules, and in those `main.chi`, with all files of the folder changed. With
 # arguments: these programs.
 #
-# The number of tokens in the source decides how many large constants the C
-# initializes in place, and the parentheses are tokens too. So programs with another C
+# The number of tokens in the source seems to decide how many large constants the C
+# initializes in place: with more statements anywhere in a file, more of them are, and
+# with a longer comment not. The parentheses are tokens too. So programs with another C
 # are compared once more with the same long function at the end of both: then all
 # constants are initialized in place.
 #
@@ -112,6 +113,7 @@ if [ "${1:-}" = --part ]; then
             echo "same C, but the file has no operation"
         else
             echo "same C$again"
+            [ -z "$again" ] || echo "$file" >> "$PARENS_TEMP/again"
         fi
         rm -rf "${now:?}"
     done
@@ -132,6 +134,7 @@ tr '\n' '\0' < "$PARENS_TEMP/files" | xargs -0 -n 40 -P 8 test/parens.sh --part 
 
 grep -E '^(DIFFERS|TOO DEEP)' "$PARENS_TEMP/results" | sort
 grep -v '^DIFFERS' "$PARENS_TEMP/results" | sed 's/^\(TOO DEEP[^:]*\):.*/\1/' | sort | uniq -c
+sed 's/^/compared with a long function: /' "$PARENS_TEMP/again" 2> /dev/null | sort
 # A program that does not build should be a test of an error.
 grep -vE '_e[0-9]{4}|/fmt' "$PARENS_TEMP/rejected" 2> /dev/null | sort
 files=$(wc -l < "$PARENS_TEMP/files")
