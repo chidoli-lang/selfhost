@@ -311,11 +311,15 @@ pub fn is_scalar(table: ref Pool[Row], t: Type) -> bool {
 // 5.9. An unknown type counts as a value type, so that nothing is reported for it.
 pub fn class_of(table: ref Pool[Row], t: Type) -> Class {
     let row = table.rows[i32(t)]
-    let form = row.form
+    return select(row.managed, class_managed, class_of_form(row.form))
+}
+
+// The class of all types of this form, but a struct can have a pool in it.
+pub fn class_of_form(form: Form) -> Class {
     if form == form_str or form == form_slice or form == form_list or form == form_rows {
         return class_view
     }
-    if form == form_pool or row.managed {
+    if form == form_pool {
         return class_managed
     }
     return select(form == form_arena, class_arena, class_value)

@@ -6762,3 +6762,176 @@ fn f6(a: mut Arena) {
     let x: i64 = P{e: alloc_pool(mut a, good()), n: 1}
 }
 fn main() {}
+=== s8_repeated_field_is_no_pool
+struct P {
+    x: i64
+}
+struct S {
+    a: i64
+    a: Pool[P]
+}
+struct T {
+    s: S
+    z: bool
+}
+fn f(t: ref T) {
+    let q: i64 = t.z
+}
+fn main() {}
+=== s8_repeated_field_after_a_pool
+struct P {
+    x: i64
+}
+struct S {
+    a: Pool[P]
+    a: i64
+}
+struct T {
+    s: S
+    z: bool
+}
+struct U {
+    b: Pool[P]
+    a: i64
+}
+struct W {
+    s: U
+    z: bool
+}
+fn f(t: ref T) {
+    let q: i64 = t.z
+}
+fn main() {}
+=== s8_repeated_field_in_a_cycle
+struct P {
+    x: i64
+}
+struct B {
+    f0: Option[B]
+    f0: Pool[P]
+}
+fn main() {}
+=== s8_rows_held_in_a_defer
+struct P {
+    x: i64
+}
+fn empty(p: mut Pool[P]) {}
+fn show(p: ref Pool[P]) {}
+fn f1(p: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        defer empty(mut p)
+    }
+}
+fn f2(p: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        defer show(p)
+    }
+}
+fn f3(p: mut Pool[P], n: i64) {
+    for i in 0..n {
+        defer empty(mut p)
+    }
+}
+fn f4(p: mut Pool[P], q: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        defer empty(mut q)
+    }
+}
+fn f5(p: mut Pool[P]) {
+    defer empty(mut p)
+    for i in 0..p.rows.len {
+        print(i)
+    }
+}
+fn f6(p: mut Pool[P]) {
+    for i in 0..p.rows.len {
+        for k in 0..2 {
+            defer empty(mut p)
+        }
+    }
+}
+fn main() {}
+=== s8_value_of_a_constant_with_a_wrong_name
+let Bad: i32 = 16777217
+let Low: i32 = -1
+let good: i32 = 2
+struct N {
+    s: [Bad]u8
+    b: i64
+}
+struct L {
+    s: [Low]u8
+    b: i64
+}
+struct G {
+    s: [good]u8
+    b: i64
+}
+fn f1(h: ref N) {
+    let x: bool = h.b
+}
+fn f2(h: ref L) {
+    let x: bool = h.b
+}
+fn f3(h: ref G) {
+    let x: bool = h.b
+}
+fn f4(h: Handle[N]) {
+    print(u64(h))
+}
+fn main() {}
+=== s8_payload_of_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+union U {
+    A([c + 1]u64)
+}
+let d: U = U.A([1, true])
+fn main() {}
+=== s8_copy_in_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+union U {
+    A([c + 1]u64)
+}
+let d: U = U.A([1, copy(d)])
+fn main() {}
+=== s8_field_of_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+struct U {
+    a: [c + 1]u64
+}
+let d: U = U{a: [1, true]}
+fn main() {}
+=== s8_right_payload_of_a_circle
+let v: V = zork
+let c: i16 = copy(d)
+struct V {
+    r: U
+}
+union U {
+    A([c + 1]u64)
+}
+let d: U = U.A([1, 2])
+fn main() {}
+=== s8_circle_with_a_wrong_type
+let c2: V3 = zeroed()
+struct S1 {
+    x: [c1]i32
+}
+union V3 {
+    A(S1)
+}
+let c1: [c2]zork = [c4]
+let c4 = V3.A(1)
+fn main() {}
