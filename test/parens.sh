@@ -6,6 +6,12 @@
 # modules, and in those `main.chi`, with all files of the folder changed. With
 # arguments: these programs.
 #
+# The number of tokens in the source seems to decide how many large constants the C
+# initializes in place: with more statements anywhere in a file, more of them are, and
+# with a longer comment not. The parentheses are tokens too. So programs with another C
+# are compared once more with the same long function at the end of both: then all
+# constants are initialized in place.
+#
 # The C compiler is a script that fails: `chidoli build` has written the C before.
 set -u
 cd "$(dirname "$0")/.."
@@ -34,6 +40,17 @@ emit() {
     library=
     if grep -Eq '^export "[^"]*"[[:space:]]*(//.*)?$' "$1/$2"; then library=--library; fi
     (cd "$1" && CC=$PARENS_TEMP/no_cc "$chidoli" build $library --no-cache "$2" -o x.out --emit-c "$3") > "$3.message" 2>&1
+}
+
+# same_c <folder>: whether old.c and new.c in it are equal but for the columns.
+same_c() {
+    blank_columns "$1/old.c" > "$1/old.blank"
+    blank_columns "$1/new.c" > "$1/new.blank"
+    cmp -s "$1/old.blank" "$1/new.blank"
+}
+
+lengthen() {
+    awk 'BEGIN { print "\n\nfn long_for_the_constants() {"; for (i = 0; i < 1000; i++) print "    print(1)"; print "}" }' >> "$1"
 }
 
 if [ "${1:-}" = --part ]; then
@@ -74,9 +91,20 @@ if [ "${1:-}" = --part ]; then
             elif [ ! -s "$now/new.c" ]; then
                 problem="new file: $(head -n 1 "$now/new.c.message")"
             else
-                blank_columns "$now/old.c" > "$now/old.blank"
-                blank_columns "$now/new.c" > "$now/new.blank"
-                cmp -s "$now/old.blank" "$now/new.blank" || problem="C: $(diff "$now/old.blank" "$now/new.blank" | cut -c 1-300 | head -n 4 | tr '\n' ' ')"
+                again=
+                if ! same_c "$now"; then
+                    again=" (compared with a long function)"
+                    lengthen "$now/old/$name"
+                    lengthen "$now/new/$name"
+                    rm -f "$now/old.c" "$now/new.c"
+                    emit "$now/old" "$name" "$now/old.c"
+                    emit "$now/new" "$name" "$now/new.c"
+                    if [ ! -s "$now/old.c" ] || [ ! -s "$now/new.c" ]; then
+                        problem="no C with a long function"
+                    elif ! same_c "$now"; then
+                        problem="C: $(diff "$now/old.blank" "$now/new.blank" | cut -c 1-300 | head -n 4 | tr '\n' ' ')"
+                    fi
+                fi
             fi
         fi
         if [ -n "$problem" ]; then
@@ -84,7 +112,8 @@ if [ "${1:-}" = --part ]; then
         elif cmp -s "$now/old/$name" "$now/new/$name"; then
             echo "same C, but the file has no operation"
         else
-            echo "same C"
+            echo "same C$again"
+            [ -z "$again" ] || echo "$file" >> "$PARENS_TEMP/again"
         fi
         rm -rf "${now:?}"
     done
@@ -105,6 +134,7 @@ tr '\n' '\0' < "$PARENS_TEMP/files" | xargs -0 -n 40 -P 8 test/parens.sh --part 
 
 grep -E '^(DIFFERS|TOO DEEP)' "$PARENS_TEMP/results" | sort
 grep -v '^DIFFERS' "$PARENS_TEMP/results" | sed 's/^\(TOO DEEP[^:]*\):.*/\1/' | sort | uniq -c
+sed 's/^/compared with a long function: /' "$PARENS_TEMP/again" 2> /dev/null | sort
 # A program that does not build should be a test of an error.
 grep -vE '_e[0-9]{4}|/fmt' "$PARENS_TEMP/rejected" 2> /dev/null | sort
 files=$(wc -l < "$PARENS_TEMP/files")

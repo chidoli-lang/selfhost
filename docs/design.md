@@ -1,7 +1,8 @@
 # Design of the first goal: the formatter
 
 This goal is reached. It was done with v0.4.0; since 2026-12-31 the same programs are
-built with v0.5.0 and pass the same comparisons with its tests. The [second
+built with v0.5.0 and pass the same comparisons with its tests, 5,415 files. No line of
+`src/` had to change. The [second
 goal](compiler.md) is a compiler.
 
 The first goal is a formatter written in Chidoli whose output equals that of
