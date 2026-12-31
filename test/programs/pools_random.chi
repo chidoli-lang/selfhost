@@ -18,7 +18,7 @@ fn next(seed: mut u64) -> i64 {
 }
 
 fn mix(sum: mut u64, x: i64) {
-    sum = wrapping_add(wrapping_mul(sum, 31), u64(x))
+    sum = wrapping_add(wrapping_mul(sum, 31), u64(x & 1048575))
 }
 
 fn look(world: ref World, h: Handle[Body], sum: mut u64) {
