@@ -19,14 +19,16 @@ The [lexer](src/lexer.chi), the [parser](src/parser.chi) and the
 [layout](src/layout.chi) work. For all of the 5,022 test files of the official
 compiler, `out/format` gives the same bytes or the same error as `chidoli fmt`. The
 experiment was then [judged](log/4-judgement.md): AI agents can write a program of this
-size in Chidoli, two detours are proposed as changes of the language, and the next part,
-type checking for a small subset, waits.
+size in Chidoli, and two detours are proposed as changes of the language.
+
+The second goal has begun: a [compiler](docs/compiler.md) for the part of the language
+that `src/` itself uses, so that in the end it compiles itself.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for
 byte.
 
-The plan is in [docs/design.md](docs/design.md), the records are in
+Its plan is in [docs/design.md](docs/design.md), the records are in
 [log/](log/README.md).
 
 ## Building
@@ -43,11 +45,11 @@ compare them with the official compiler:
 | `test/parens.sh`, `test/parens_edge.sh` | The tree, by the C that a file gives with all its parentheses: in the test files, and in random mixtures of operators |
 | `test/format.sh`, `test/format_edge.sh` | The layout, byte for byte: of the test files, and of files with a random layout, at the limits, very long or very deep |
 
-They need, from commit `99c7feba` of
+They need, from commit `19c06c25` of
 [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli):
 
 - `.tools/chidoli`: the compiler
-- `.tools/tests/`: a copy of `tests/v0.4.0/`
+- `.tools/tests/`: a copy of `tests/v0.5.0/`
 
 ## License
 
