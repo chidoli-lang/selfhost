@@ -63,6 +63,10 @@ if [ "${1:-}" = --part ]; then
     case $file in
     */stops_* | */grid_run_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
     esac
+    # An error of an earlier phase would hide what these chains are for.
+    case $file in
+    */noalloc_chain_*) if [ "$codes" != "E5018 " ]; then problem="not only E5018: $codes"; fi ;;
+    esac
     case $file in
     test/programs/* | */small_* | */grid_*)
         # With only a missing `main`, only a statement in a wrong place, or errors
@@ -565,6 +569,7 @@ awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
 test/grids.sh "$edge" || exit 1
 test/grids_lost.sh "$edge" || exit 1
 test/grids_modules.sh "$edge" || exit 1
+test/grids_noalloc.sh "$edge" || exit 1
 # Where the imports of a file end, and errors around that place.
 test/heads.sh "$edge" || exit 1
 

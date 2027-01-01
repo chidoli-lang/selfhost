@@ -5,7 +5,7 @@
 # From a program with errors the declarations with an error are taken out until it has none, so that there is a header
 # and C for it too.
 #
-# The programs are all tests with an export, and the grids of test/grids_exports.sh. What a library does is compared by
+# The programs are all tests with an export, and the grids of test/grids_exports.sh and test/grids_noalloc.sh. What a library does is compared by
 # test/library.sh.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
@@ -65,7 +65,8 @@ if [ "${1:-}" = --part ]; then
                 awk '
                     FILENAME == ARGV[1] { if (NF == 4) wrong[$3] = 1; next }
                     { line[FNR] = $0; n = FNR }
-                    /^[a-z@]/ { first = FNR }
+                    # A mark belongs to the declaration after it.
+                    /^[a-z@]/ { if (!marked) first = FNR; marked = /^@/ }
                     { of[FNR] = first }
                     FNR in wrong { out[first] = 1 }
                     END { for (i = 1; i <= n; i++) if (!(of[i] in out)) print line[i] }
@@ -76,6 +77,11 @@ if [ "${1:-}" = --part ]; then
                 kind="errors, and the same right"
                 problem=$(right "$rest")
             fi
+        fi
+        # What is right at the end: the program itself, or the rest of it.
+        case $kind in right) rest=$main ;; "errors, and the same right") ;; *) rest=/dev/null ;; esac
+        if awk '/^@noalloc/ { marked = 1; next } marked && /^(pub )?export "/ { found = 1 } /^[a-z]/ { marked = 0 } END { exit !found }' "$rest"; then
+            kind="$kind, with a marked export"
         fi
         if [ -n "$problem" ]; then echo "DIFFERS $file: $problem"; else echo "same $kind"; fi
     done
@@ -97,6 +103,10 @@ export EXPORTS_CC EXPORTS_FLAGS EXPORTS_TEMP
 trap 'rm -rf "${EXPORTS_TEMP:?}"' EXIT
 mkdir "$EXPORTS_TEMP/made"
 test/grids_exports.sh "$EXPORTS_TEMP/made" || exit 1
+# Other programs than in test/compile_edge.sh: all have exports, most of them one with `@noalloc`.
+test/grids_noalloc.sh "$EXPORTS_TEMP/made" 100 1000 1 || exit 1
+# They have no exports, and taking out one function after the other would need 45,000 rounds.
+rm "$EXPORTS_TEMP"/made/noalloc_chain_*
 { while read -r file; do
       main=$file
       [ ! -d "$file" ] || main=$file/main.chi

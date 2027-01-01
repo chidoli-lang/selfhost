@@ -49,14 +49,8 @@ pub fn pool_bytes(length: i64) -> i64 {
     return program.declaration_capacity(length) * (32 + 12 + 4 + 12) + edge_capacity(length) * (16 + 12)
 }
 
-pub fn choose(
-    source: ref []u8,
-    parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: mut program.Facts,
-    calls: mut Calls,
-) {
+// Finds who calls whom, after the costs are known.
+pub fn begin(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) {
     for i in 0..i32(facts.declarations.rows.len) {
         let declared = facts.declarations.rows[i]
         var count: i32 = 0
@@ -67,6 +61,16 @@ pub fn choose(
         drop insert(mut calls.rows, row)
     }
     find_calls(tree, facts, mut calls)
+}
+
+pub fn choose(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    calls: mut Calls,
+) {
     for i in 0..i32(facts.declarations.rows.len) {
         if program.sort_of(tree, facts, i) == parser.node_fn and calls.rows.rows[i].waits == 0 {
             drop insert(mut calls.queue, i)

@@ -1,5 +1,5 @@
-// Initialization and flow: the errors of phase 6 (8.1, 8.2, 8.4 to 8.6, 7.7). Those of 8.7, 8.8
-// and 11.5 are of this phase too, so they are asked for here.
+// Initialization and flow: the errors of phase 6 (8.1, 8.2, 8.4 to 8.6, 7.7). Those of 8.7, 8.8,
+// 11.5 and 29.3 are of this phase too, so they are asked for here.
 //
 // Conditions are not evaluated, so the paths follow from the statements alone. A
 // variable declared without a value is followed: the others always have one. For each
@@ -10,6 +10,7 @@
 import borrows
 import costs
 import lexer
+import memory
 import parser
 import program
 import types
@@ -126,6 +127,11 @@ pub fn check_flow(
         follow_block(tokens, tree, facts, body, 0, mut sets, mut paths, mut s)
         if s.reached and s.fault.code == 0 and function.kind != types.type_none {
             report(mut s.fault, 5005, tree.nodes.rows[body].last)
+        }
+        // The body is followed up to its first error, so this one is looked at after all others.
+        let taken = memory.find_wrong(tree, facts, i32(i))
+        if taken != parser.nothing {
+            report(mut s.fault, 5018, taken)
         }
         if s.fault.code != 0 {
             drop insert(mut faults, s.fault)

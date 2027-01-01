@@ -55,5 +55,5 @@ extern never
 saves never
 bytes never
 attempt never
-noalloc never
+noalloc 9
 clock_ns never

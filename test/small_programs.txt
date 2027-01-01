@@ -7868,3 +7868,71 @@ drop get(p, handle_at(p, i))
 }
 }
 fn main() {}
+=== noalloc_other_phase
+@noalloc
+fn f() {
+    arena a(8) {}
+}
+fn g() {
+    print(true + 1)
+}
+fn main() {}
+=== noalloc_hidden_by_a_taken_name
+// An error of phase 4, so no E5018 is reported.
+@noalloc
+fn copy_string() {
+    arena a(8) {}
+}
+@noalloc
+fn f(a: mut Arena) {
+    drop copy_string(mut a, [1])
+}
+fn main() {}
+=== noalloc_names_like_sources
+// Only `wrong` has an E5018: names that are close to those of sources are none.
+struct Box {
+    copy_strings: i64
+}
+fn alloc_lists(a: mut Arena) -> i64 {
+    return 1
+}
+@noalloc
+fn right(a: mut Arena) -> i64 {
+    let b = Box{copy_strings: alloc_lists(mut a)}
+    let arenas = b.copy_strings
+    return arenas
+}
+@noalloc
+fn wrong(a: mut Arena) -> i64 {
+    drop copy_string(mut a, [1])
+    return alloc_lists(mut a)
+}
+fn main() {}
+=== noalloc_before_the_start_line
+@noalloc
+
+export "s_start"
+fn main() {}
+=== noalloc_opens
+struct World {
+    p: Pool[i64]
+}
+export "s_start"
+@noalloc
+export "s_open" fn open(a: mut Arena) -> World {
+    return World{p: alloc_pool(mut a, 4)}
+}
+// Not marked, so right, but what calls it is not.
+pub export "s_f" fn f(n: i64) -> i64 {
+    arena a(n) {}
+    return n
+}
+@noalloc
+pub export "s_g" fn g(n: i64) -> i64 {
+    return n + f(n)
+}
+@noalloc
+export "s_h" fn h(w: mut World, n: i64) -> i64 {
+    drop insert(mut w.p, n)
+    return n
+}

@@ -1,0 +1,118 @@
+// E5018 with other errors of its phase, and what is no E5018. Of two errors in a function the first place counts, at
+// the same place the lower code.
+@noalloc
+fn same_place() {
+    return
+    arena a(8) {}
+}
+
+@noalloc
+fn source_first(a: mut Arena) -> i64 {
+    drop copy_string(mut a, [1])
+    let x: i64
+    print(x)
+}
+
+@noalloc
+fn source_last(a: mut Arena) {
+    let x: i64
+    print(x)
+    drop copy_string(mut a, [1])
+}
+
+// In one statement, where the call ends after the variable.
+@noalloc
+fn in_one_statement(a: mut Arena) {
+    let x: i64
+    print(take(mut a, x))
+}
+
+@noalloc
+fn in_one_statement_later(a: mut Arena) {
+    let x: i64
+    print(x + take(mut a, 1))
+}
+
+fn take(a: mut Arena, n: i64) -> i64 {
+    let l: []i64 = alloc_zeroed(mut a, n)
+    return l.len
+}
+
+// The arguments come before the call in the tree, and after it in the text.
+@noalloc
+fn inner_and_outer(a: mut Arena) -> i64 {
+    return take(mut a, hidden(1))
+}
+
+@noalloc
+fn only_inner(a: mut Arena) -> i64 {
+    return right(mut a, hidden(1))
+}
+
+fn hidden(n: i64) -> i64 {
+    arena b(8) {}
+    return n
+}
+
+@noalloc
+fn right(a: mut Arena, n: i64) -> i64 {
+    return n
+}
+
+@noalloc
+fn capacity(a: mut Arena) {
+    arena b(take(mut a, 1)) {
+        drop hidden(1)
+    }
+}
+
+// A frame that is too large is an error at the name.
+@noalloc
+fn large(n: i64) {
+    let a: [2000000]i64 = zeroed()
+    let b = copy(a)
+    let c = copy(a)
+    let d = copy(a)
+    let e = copy(a)
+    arena s(8) {}
+}
+
+@noalloc
+fn held(p: mut Pool[i64], a: mut Arena) {
+    for i in 0..p.rows.len {
+        drop insert(mut p, 1)
+        drop hidden(1)
+    }
+}
+
+@noalloc
+fn itself(n: i64) {
+    itself(n - 1)
+    circle_one(n)
+}
+
+fn circle_one(n: i64) {
+    circle_two(n)
+}
+
+fn circle_two(n: i64) {
+    circle_one(n)
+    itself(n)
+    drop hidden(1)
+}
+
+// This one reaches memory only through a function with the mark, which has the error.
+@noalloc
+fn behind_the_mark() {
+    middle()
+}
+
+fn middle() {
+    itself(1)
+}
+
+@noalloc
+fn main() {
+    defer behind_the_mark()
+    drop hidden(1)
+}

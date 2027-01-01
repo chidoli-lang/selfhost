@@ -31,11 +31,12 @@ step that brings what they protect, not a step of their own.
 | 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, `ok_or`, the `checked_` functions. Payloads that are handles, and functions such as `get` that give an `Option`, come with step 8 (a slice as a payload is an error, E4020); `module.Union.Case` with step 9 |
 | 8 | Arenas, slices, lists, pools and handles; structs with a pool, their literals and `b.rows` (20); the functions of 10.5 to 10.7 and 10.10; `is_utf8`; views that must not leave their arena (9.6 and others), rows held by a loop (8.8). `get`, `remove` and `clear` have no form for maps, and `alloc_zeroed` and `alloc_filled` none for columns: both are not taken in |
 | After 8 | Section 37 of v0.6.0: `drop f(x)`, `Result[E]`, `Ok` alone, `?` without a value, `if e is Some(x) {`. Not with what is not taken in: attempts (37.6), type parameters (37.1), resources; with modules in step 9 |
-| 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. The sections "Several files", "What the program does" and "Functions that become parts of others" say what was decided at the start. `export` with `@noalloc` stays `unsupported`, as `@noalloc` is |
+| 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. The sections "Several files", "What the program does" and "Functions that become parts of others" say what was decided at the start. |
+| After 9 | The mark `@noalloc` (29), also before an exported function. Before an external function it stays `unsupported`, as that is |
 | 10 | A judgement |
 
 Not taken in: generic functions and types, maps, lanes, vectors and the functions of
-section 22, columns, resources, external functions, `clock_ns`, saves, bytes, attempts, `@noalloc`, recording and
+section 22, columns, resources, external functions, `clock_ns`, saves, bytes, attempts, recording and
 replaying, and leaving out proved checks (30). `src/` uses none of these. A step may
 move a feature to a later one, and says so here.
 
@@ -199,6 +200,7 @@ not changed. The details are below.
 | Constants in a circle | If there is an E7003, all fields and payloads get their types before the constants are checked | No order is right for a circle. Else a literal would be checked against a field without a type, and an error would be lost |
 | Arenas that are shared | In the literal of a struct with a pool, the arenas of all `alloc_pool` that are the whole value of a field may be the same one. A row of the tree of borrows counts those apart from the others | 20.2 allows it, and only there |
 | Arenas | The end of an arena is like a `defer` registered first in its block: the same variable `way` and the same `switch` go on from there | 7.9: it closes after the registered calls and on every way out. Nothing new is needed for `?`, `return`, `break` and `continue` |
+| `@noalloc` | The calls of all functions are a graph, made once before phase 6 and used for the inlining too. From each function with a source (29.2) in it, a list goes back along the calls to all that reach it; it does not go on from a function with the mark. So each marked function has at most one place to look for, in its own body, and it is compared with the other error of phase 6 in this function | 29.2 asks for the smallest set, and this finds it with circles and in linear time. The nodes of a body are not in the order of the text for these tokens, so the first place is the smallest token, not the first node |
 | Not taken in | One pass over all nodes before any name is checked, with a number for each feature. Their names and steps are in [`test/features.txt`](../test/features.txt) | `unsupported` comes before all errors of the later phases |
 
 **The C.** One C function for each function, without blocks inside: `if`, loops, `and` and

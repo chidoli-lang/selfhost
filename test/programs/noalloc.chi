@@ -1,0 +1,88 @@
+// All that a function with the mark may do (29.2), and calls in circles that reach no memory.
+struct World {
+    rows: Pool[i64]
+    steps: i64
+}
+
+@noalloc  // the line ends here
+fn work(l: mut List[i64], b: mut List[u8], p: mut Pool[i64], w: mut World, s: mut []i64, a: mut Arena) -> i64 {
+    append(mut l, 1)
+    append(mut l, even(6))
+    clear(mut b)
+    append(mut b, 'x')
+    let h = insert(mut p, 7)
+    let g = insert(mut w.rows, 8)
+    w.steps += 1
+    drop set(mut p, h, 9)
+    for i in 0..s.len {
+        s[i] = wrapping_mul(i, l[1])
+    }
+    defer print("the end")
+    defer pass_on(mut a, 3)
+    var sum = 0
+    if get(p, h) is Some(v) {
+        sum += v
+    }
+    drop remove(mut w.rows, g)
+    print(w.rows.rows.len)
+    print(is_utf8(b))
+    print("text")
+    var numbers: [4]i64 = filled(2)
+    let others = copy(numbers)
+    numbers[sum % 4] = total(others)
+    return total(numbers) + sum
+}
+
+// Only passed on.
+@noalloc
+// The mark belongs to the next declaration.
+fn pass_on(a: mut Arena, n: i64) {
+    if n > 0 {
+        print(n)
+        pass_back(mut a, n - 1)
+    }
+}
+
+fn pass_back(a: mut Arena, n: i64) {
+    pass_on(mut a, n)
+}
+
+fn even(n: i64) -> i64 {
+    if n == 0 {
+        return 1
+    }
+    return odd(n - 1)
+}
+
+@noalloc
+fn odd(n: i64) -> i64 {
+    if n == 0 {
+        return 0
+    }
+    return even(n - 1)
+}
+
+fn total(s: ref []i64) -> i64 {
+    var sum = 0
+    for i in 0..s.len {
+        sum += s[i]
+    }
+    return sum
+}
+
+// No mark: it takes memory and calls marked functions.
+fn main() {
+    let noalloc = 5
+    print(noalloc)
+    arena a(4096) {
+        var l: List[i64] = alloc_list(mut a, 2)
+        var b: List[u8] = alloc_list(mut a, 2)
+        var p: Pool[i64] = alloc_pool(mut a, 2)
+        var w = World{rows: alloc_pool(mut a, 2), steps: 0}
+        var s: []i64 = alloc_zeroed(mut a, 3)
+        print(work(mut l, mut b, mut p, mut w, mut s, mut a))
+        print(s[2])
+        // The list is full, so this stops in the function with the mark.
+        print(work(mut l, mut b, mut p, mut w, mut s, mut a))
+    }
+}

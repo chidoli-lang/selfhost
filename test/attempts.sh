@@ -36,6 +36,8 @@ mkdir "$temp/rule"
 awk -v module="$temp/rule/in_module.chi" '
     function repeat(text, count,    all) { while (count-- > 0) all = all text; return all }
     function make(name, body) { printf "fn %s(n: i64) -> i64 {\n%s\n}\n", name, body }
+    # The mark before a function is a token too.
+    function marked(name, body) { print "@noalloc"; make(name, body) }
     function array(size) { return "    var a: [" size "]i64 = filled(n)\n    return a[n]" }
     # These have 13 tokens, 14 and 16, and two more for each ` + 1`.
     function odd(k) { return "    return n" repeat(" + 1", k) }
@@ -46,6 +48,8 @@ awk -v module="$temp/rule/in_module.chi" '
         make("in_one_place", odd(100))
         make("in_two_places_100", even(43))
         make("out_two_places_101", odd(44))
+        marked("in_marked_100", odd(43))
+        marked("out_marked_101", even(43))
         make("out_three_places", odd(1))
         make("out_never_called", odd(1))
         make("in_leaf_34", even(10))
@@ -69,7 +73,7 @@ awk -v module="$temp/rule/in_module.chi" '
         make("out_group_module", "    var a: [100]i64 = filled(out_other_module(n))\n    a[1] = in_module.need(n)\n    return a[n]")
         printf "export \"exported_start\"\nexport \"exported_f\" fn out_exported(n: i64) -> i64 {\n%s\n}\n", odd(1)
         print "fn main() {\n    var a: [1000]i64 = zeroed()"
-        n = split("in_one_place in_two_places_100 in_two_places_100 out_two_places_101 out_two_places_101 out_three_places out_three_places out_three_places in_chain_100 in_chain_100 out_chain_101 out_chain_101 out_calls_itself out_calls_circle out_too_large out_group out_group out_group out_exported out_group_order out_group_order out_group_order out_group_module out_group_module out_group_module", name, " ")
+        n = split("in_one_place in_two_places_100 in_two_places_100 out_two_places_101 out_two_places_101 in_marked_100 in_marked_100 out_marked_101 out_marked_101 out_three_places out_three_places out_three_places in_chain_100 in_chain_100 out_chain_101 out_chain_101 out_calls_itself out_calls_circle out_too_large out_group out_group out_group out_exported out_group_order out_group_order out_group_order out_group_module out_group_module out_group_module", name, " ")
         for (i = 1; i <= n; i++) printf "    a[%d] = %s(%d)\n", i, name[i], i % 4
         print "    print(a[1])\n}"
     }' < /dev/null > "$temp/rule/main.chi"
@@ -81,7 +85,7 @@ for purpose in "" --library; do
     sed -n 's/^\(.*\)chdu_\([a-z0-9_]*\)(.*\/\* cost .*/\2 \1/p' "$temp/rule.c" | awk -v purpose="$purpose" '
         { inside = / CHD_INSIDE /; wanted = /^(in|1_)_/; n++ }
         inside != wanted { print "DIFFERS " purpose " " $1 (inside ? " is put into others" : " stays alone"); wrong = 1 }
-        END { print "functions " n; exit wrong || n != 25 }
+        END { print "functions " n; exit wrong || n != 27 }
     ' || failed=1
 done
 # expect <attempt or exit code 3> <name> <cost> [<line>]: the cost of this function is replaced, and for the second

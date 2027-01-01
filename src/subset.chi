@@ -30,9 +30,7 @@ let feature_bytes: Feature = 11
 
 let feature_attempt: Feature = 12
 
-let feature_noalloc: Feature = 13
-
-let feature_clock: Feature = 14
+let feature_clock: Feature = 13
 
 pub struct Missing {
     feature: Feature
@@ -45,9 +43,7 @@ pub fn first_missing(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts
     for i in 0..tree.nodes.rows.len {
         let node = tree.nodes.rows[i]
         var here = Missing{feature: of_node(node.kind), token: node.first}
-        if node.noalloc {
-            here.feature = feature_noalloc
-        } else if node.kind == parser.node_param {
+        if node.kind == parser.node_param {
             here.token = node.name + 2
             let moved = tokens.rows[here.token].kind == lexer.kind_move
             here.feature = select(moved, feature_resource, feature_none)
@@ -135,8 +131,6 @@ pub fn write_feature(feature: Feature, out: mut []u8, used: mut i64) {
         output.write_text("bytes", mut out, mut used)
     } else if feature == feature_attempt {
         output.write_text("attempt", mut out, mut used)
-    } else if feature == feature_noalloc {
-        output.write_text("noalloc", mut out, mut used)
     } else {
         output.write_text("clock_ns", mut out, mut used)
     }
