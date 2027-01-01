@@ -93,6 +93,7 @@ each one which others are needed:
    belongs to phase 4). Back to 2, until the list ends.
 5. It calls `compile_run` with the whole text and the list. Only this call reads whole files, each one once, in the order
    of the list, and it stops at the first one with an error of phases 1 to 3.
+   The text goes into a world that the host opened before, and the host takes it out of there a part at a time.
 
 Everything about the language stays in Chidoli: what a name may be, what was imported already, the order and the limits.
 The host knows only files. `src/modules.chi` holds the list.

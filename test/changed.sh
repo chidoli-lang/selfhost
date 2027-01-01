@@ -52,11 +52,6 @@ make_programs() {
         awk -v seed=$number -f test/change.awk "$part" > "$EDGE_TEMP/part" && mv "$EDGE_TEMP/part" "$part"
     done
 }
-# The official compiler v0.6.0 gives E4030 at the module name of `b.World{...}`, and E4008 at the second name. By 23.12
-# both stand at the second name, so these two tests cannot be split.
-not_known() {
-    grep -v '/pool_struct_lit_.*_e4030\.chi$'
-}
 without_errors() {
     while read -r file; do
         main=$file
@@ -66,8 +61,8 @@ without_errors() {
 }
 case "$modules $times" in
 "no "*) grep -E '/37/|[/_](try|result|option|match|ok|none|some|checked|union|handle|defer)_' test/compile.txt | grep '\.chi$' | without_errors ;;
-"yes 0") grep '\.chi$' test/compile.txt | not_known ;;
-*) not_known < test/compile.txt | without_errors ;;
+"yes 0") grep '\.chi$' test/compile.txt ;;
+*) without_errors < test/compile.txt ;;
 esac > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/tests" || exit 2
 number=$((seed + 100000 * ${share%/*}))
