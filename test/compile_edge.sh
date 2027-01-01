@@ -76,7 +76,7 @@ if [ "${1:-}" = --part ]; then
         cmp -s "$part/want" "$part/a.c" || problem="$(diff "$part/want" "$part/a.c" | head -n 4 | tr '\n' ' ')"
     elif [ $long = yes ] || [ -n "$purpose" ]; then
         :
-    elif ! $EDGE_CC $EDGE_FLAGS "$part/a.c" -o "$part/a" -lm 2> "$part/message"; then
+    elif ! CC=$EDGE_CC CC_FLAGS=$EDGE_FLAGS ./cc.sh "$part/a.c" -o "$part/a" 2> "$part/message"; then
         problem="C: $(head -n 1 "$part/message")"
     elif [ -s "$part/message" ]; then
         problem="a warning for the C: $(head -n 1 "$part/message")"

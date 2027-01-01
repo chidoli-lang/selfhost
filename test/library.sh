@@ -71,8 +71,7 @@ library() {
     fi
     cmp -s "$temp/theirs$2.h" "$temp/ours$2.h" ||
         fail "$main: the header: $(diff "$temp/theirs$2.h" "$temp/ours$2.h" | sed -n 2p)"
-    # shellcheck disable=SC2086
-    if ! "$cc" $flags -c -fPIC "$temp/ours$2.c" -o "$temp/ours$2.o" 2> "$temp/message" || [ -s "$temp/message" ]; then
+    if ! CC=$cc CC_FLAGS=$flags ./cc.sh --library "$temp/ours$2.c" -o "$temp/ours$2.o" 2> "$temp/message" || [ -s "$temp/message" ]; then
         fail "$main: C: $(head -n 1 "$temp/message")"
         return 1
     fi

@@ -7,6 +7,7 @@ import check
 import costs
 import emit
 import flow
+import inlining
 import header
 import lexer
 import modules
@@ -120,7 +121,7 @@ export "compile_work_bytes" fn work_bytes(length: i64) -> i64 {
 fn work_arena(length: i64) -> i64 {
     let names = length + modules.max_modules
     let faults = program.declaration_capacity(length) + 1
-    let passes = order.pool_bytes(length) + flow.pool_bytes(length) + borrows.pool_bytes(length)
+    let passes = order.pool_bytes(length) + inlining.pool_bytes(length) + flow.pool_bytes(length) + borrows.pool_bytes(length)
     let kept = symbols.pool_bytes(names) + program.pool_bytes(length) + types.capacity(length) + faults * (8 + 12)
     return reading_bytes(length) + kept + passes + 64
 }
@@ -254,6 +255,12 @@ fn compile(
         header.write_header(source, parts, tokens, tree, facts, mut done, mut out, mut used)
         return 0
     }
+    var calls = inlining.Calls{
+        rows: alloc_pool(mut work, program.declaration_capacity(length)),
+        edges: alloc_pool(mut work, inlining.edge_capacity(length)),
+        queue: alloc_pool(mut work, program.declaration_capacity(length)),
+    }
+    inlining.choose(tokens, tree, mut facts, mut calls)
     program.find_lines(source, parts, mut facts)
     emit.write_program(source, path, parts, tokens, tree, facts, around.sorted, mut out, mut used)
     return 0

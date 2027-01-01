@@ -77,8 +77,7 @@ stage() {
     for name in lex parse format compile; do
         "$2" --header "src/${name}_main.chi" > "$stage/$name.h" && "$2" --library "src/${name}_main.chi" > "$stage/$name.c" ||
             { echo "stage $1 of $name: $(head -n 1 "$stage/$name.c")"; exit 1; }
-        # shellcheck disable=SC2086
-        "$cc" $flags -c "$stage/$name.c" -o "$stage/${name}_main.o" &&
+        CC=$cc CC_FLAGS=$flags ./cc.sh --library "$stage/$name.c" -o "$stage/${name}_main.o" &&
             "$cc" -std=c11 -O2 -Wall -Wextra -Werror -I "$stage" "src/$name.c" "$stage/${name}_main.o" -o "$stage/$name" || exit 1
     done
 }

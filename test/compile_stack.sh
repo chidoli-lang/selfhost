@@ -40,54 +40,24 @@ if [ "${1:-}" = --part ]; then
             esac
             continue
         fi
-        rm -f "$part/a.su"
-        # shellcheck disable=SC2086
-        if ! $STACK_CC $STACK_FLAGS -c "$part/a.c" -o "$part/a.o" 2> "$part/message"; then
-            echo "DIFFERS $file: C: $(head -n 1 "$part/message")"
+        library=
+        [ -z "$purpose" ] || library=--library
+        if ! CC=$STACK_CC CC_FLAGS=$STACK_FLAGS ./cc.sh $library --attempt "$part/frames" "$part/a.c" -o "$part/a" \
+            2> "$part/message"; then
+            echo "DIFFERS $file: $(head -n 1 "$part/message")"
             continue
         fi
-        awk -v file="$file" '
-            # A function without a report is not in the program: nothing calls it, or it does nothing.
-            FILENAME == ARGV[1] {
-                # The cost of an exported function stands where its body is started.
-                if (/^static .* chd_body_/) inside = 1
-                if (inside && match($0, /chdu_[A-Za-z0-9_]+\(/)) { body = substr($0, RSTART, RLENGTH - 1); inside = 0 }
-                if (match($0, /chd_run\(chd_body_[0-9]+, &c, [0-9]+/)) {
-                    n = substr($0, RSTART, RLENGTH); sub(/^.* /, "", n); cost[body] = n
-                }
-                if ($1 == "#define" && $2 == "CHD_MAIN_COST") cost["chdu_main"] = $3
-                if (match($0, /chd_enter\([0-9]+/)) {
-                    n = substr($0, RSTART + 10, RLENGTH - 10)
-                    match($0, /chdu_[A-Za-z0-9_]+\(/)
-                    cost[substr($0, RSTART, RLENGTH - 1)] = n
-                }
-                next
-            }
-            {
-                n = split($0, field, "\t")
-                name = field[1]
-                sub(/^.*:/, "", name)
-                sub(/[ (].*$/, "", name)
-                # A copy or a piece that the C compiler made has more after a point.
-                sub(/\..*$/, "", name)
-                sub(/^_/, "", name)
-                if (field[3] !~ /^(static|dynamic,bounded)$/) print "DIFFERS " file ": " $0
-                if (name !~ /^chdu_/) { if (name !~ /^chd_|^main$/ && field[2] > 16384) print "DIFFERS " file ": " $0; next }
-                if (!(name in cost)) { print "DIFFERS " file ": no cost for " name; next }
-                sum[name] += field[2] + 16
-            }
-            END {
-                for (name in sum) {
-                    print "frame", sum[name], 4 * cost[name], name, file
-                    if (sum[name] > 4 * cost[name]) print "DIFFERS " file ": " name " uses " sum[name] " bytes, its cost is " cost[name]
-                }
-            }
-        ' "$part/a.c" "$part/a.su"
+        # The safe form of a build without a check must pass too.
+        # shellcheck disable=SC2086
+        $STACK_CC $STACK_FLAGS -c "$part/a.c" -o "$part/a.o" 2> "$part/message" || echo "DIFFERS $file: C"
+        awk -f frames.awk "$part/a.c" "$part/a.su" > "$part/safe"
+        sed -n "s|^fails|DIFFERS $file: alone|p; s|^wrong|DIFFERS $file:|p" "$part/safe"
+        sed -n "1s|^|attempt |p; s|^frame.*|& $file|p" "$part/frames"
+        sed -n "s|^frame.*|& $file|p" "$part/safe"
         case $file in
         "$STACK_TEMP"/*)
             # shellcheck disable=SC2086
             if [ "$STACK_RUN" = yes ]; then
-                $STACK_CC $STACK_FLAGS "$part/a.c" -o "$part/a" -lm 2> "$part/message"
                 "$part/a" > /dev/null 2> "$part/message"
                 got=$?
                 [ $got -eq 101 ] && grep -q '^stop\[R0401\]' "$part/message" ||
@@ -433,6 +403,7 @@ differ=$(grep -c '^DIFFERS' "$STACK_TEMP/results")
 awk '$1 == "frame" { n++; if ($2 / $3 > most) { most = $2 / $3; line = $4 " in " $5 } }
     END { printf "functions with a frame %d, the largest part of four times the cost: %.2f, %s\n", n, most, line }' \
     "$STACK_TEMP/results" | sed "s|$STACK_TEMP/||"
+grep '^attempt' "$STACK_TEMP/results" | sort | uniq -c
 echo "files $((files)), programs $done, with errors $none, differ $differ"
 frames=$(grep -c '^frame' "$STACK_TEMP/results")
 [ "$differ" -eq 0 ] && [ "$frames" -gt 0 ] && [ $((done + none)) -eq "$files" ]

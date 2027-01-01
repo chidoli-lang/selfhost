@@ -31,7 +31,7 @@ step that brings what they protect, not a step of their own.
 | 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, `ok_or`, the `checked_` functions. Payloads that are handles, and functions such as `get` that give an `Option`, come with step 8 (a slice as a payload is an error, E4020); `module.Union.Case` with step 9 |
 | 8 | Arenas, slices, lists, pools and handles; structs with a pool, their literals and `b.rows` (20); the functions of 10.5 to 10.7 and 10.10; `is_utf8`; views that must not leave their arena (9.6 and others), rows held by a loop (8.8). `get`, `remove` and `clear` have no form for maps, and `alloc_zeroed` and `alloc_filled` none for columns: both are not taken in |
 | After 8 | Section 37 of v0.6.0: `drop f(x)`, `Result[E]`, `Ok` alone, `?` without a value, `if e is Some(x) {`. Not with what is not taken in: attempts (37.6), type parameters (37.1), resources; with modules in step 9 |
-| 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. How it gets the imported files and tells a library from a program is decided at the start of this step |
+| 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. The sections "Several files", "What the program does" and "Functions that become parts of others" say what was decided at the start. `export` with `@noalloc` stays `unsupported`, as `@noalloc` is |
 | 10 | A judgement |
 
 Not taken in: generic functions and types, maps, lanes, vectors and the functions of
@@ -72,8 +72,7 @@ measure of what is missing. A list of all features by step says which of them ma
 be `unsupported`. One of a step that is done counts as different.
 
 The C follows the *behavior* of section 14, not its text: the same output, stops and exit
-codes. Its shape is free. These parts are not taken over: the check of real frames
-(11.8), `--sanitize`, `--emit-c`, `#line`, and the virtual clock.
+codes. Its shape is free. These parts are not taken over: `--sanitize`, `--emit-c`, `#line`, and the virtual clock.
 
 ### Several files
 
@@ -131,7 +130,7 @@ error count as much as those that run, and each step says how many of each there
 ## Shape
 
 ```text
-tokens, tree -> names -> types -> constants -> flow -> costs -> C
+tokens, tree -> names -> types -> constants -> flow -> costs -> inlining -> C
 ```
 
 The lexer and the parser stay as they are. Each arrow is a module or a few, and what one finds is
@@ -254,12 +253,25 @@ A long array literal is written through a pointer that is hidden from the C comp
 going into one variable. The same happens with tens of thousands of single assignments to one array
 in one function; those are left as they are.
 
-Every function is `noinline`. Its frame is then at most four times its cost, which
-`test/compile_stack.sh` checks with the reports of the C compiler (11.8). Without this, clang may put a function
-with a large frame into a small one that calls itself, and the stack ends before the budget does.
-The rule of 11.8 for functions that may be put into others asks for a second build when a frame is too
-large. `out/compile` does not see the frames, so this is left to step 9. It costs most in a small function with a loop of
-`append` to a list that is a parameter ([log](../log/8-arenas-and-pools.md#independent-checks-and-review)).
+**Functions that become parts of others (11.8).** The frame of a function may be at most four times its cost. If clang puts
+a function with a large frame into a small one that calls itself, the stack ends before the budget does. So the rule of 11.8
+says which functions may be put into others, and asks for another build if a frame is too large. That needs the reports of the C
+compiler, which `out/compile` never sees. The work is split:
+
+- `out/compile` decides which functions to inline ([`src/inlining.chi`](../src/inlining.chi)), and writes the C **once**. Each head
+  begins with `CHD_INSIDE` or `CHD_FUNCTION`, whose meaning depends on the macro `CHD_ATTEMPT`, and has the cost in a comment.
+- [`cc.sh`](../cc.sh) starts the C compiler, with the attempts of 11.8 one after the other, reads the frames with
+  [`frames.awk`](../frames.awk), and takes the first attempt in which every function passes.
+- Without `CHD_ATTEMPT` every function is `noinline`. So who builds the C alone, without a check, gets the slow and safe form.
+
+The host program could start the C compiler too. But then it would need the flags, a place for files and a way to find the
+compiler, and all tests that build the C differently would need another way in.
+
+Two things differ from 11.8. The functions that call no other one are looked at in the order of their declarations, not of their
+names in C. That changes at most which of them is chosen. And a function without a report passes: it is part of the others, or nothing calls it.
+
+An address, a slice, a string or a number that is a parameter is copied into a `const` local at the start of its function, as 14.7
+says. Else clang reads it from the struct again in each round of a loop, because it cannot know that nobody changes it.
 
 **Runtime.** It is text, one string literal for each line, so the compiler needs no file but its input. What programs
 and libraries share is in [`src/runtime.chi`](../src/runtime.chi). Only a program has what is in

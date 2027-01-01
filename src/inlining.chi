@@ -1,0 +1,151 @@
+// Which functions the C compiler is asked to put into those that call them (11.8). The frames of the result are checked
+// by who starts the C compiler (cc.sh), which takes the C without this if one is too large.
+
+import lexer
+import parser
+import program
+
+// The most tokens of a function that is called in two places.
+let small: i32 = 100
+
+// One for each declaration.
+pub struct Row {
+    // Its cost and that of each function put into it.
+    need: i64
+    // How many places call it, and how many functions it calls that are not put into it.
+    places: i32
+    waits: i32
+    // Its tokens, with those of the functions put into it at each place.
+    tokens: i32
+    // The first function that calls it, a row of `edges`, and the last one.
+    first: i32
+    last: i32
+}
+
+// A function and another one that it calls.
+pub struct Edge {
+    caller: i32
+    callee: i32
+    // In how many places.
+    places: i32
+    // The next function that calls the same one. They are in the order of their declarations.
+    next: i32
+}
+
+pub struct Calls {
+    rows: Pool[Row]
+    edges: Pool[Edge]
+    // The functions that are looked at, one after the other. Each comes at most once.
+    queue: Pool[i32]
+}
+
+// A call has three tokens or more.
+pub fn edge_capacity(length: i64) -> i64 {
+    return parser.node_capacity(length) / 3 + 1
+}
+
+pub fn pool_bytes(length: i64) -> i64 {
+    return program.declaration_capacity(length) * (32 + 12 + 4 + 12) + edge_capacity(length) * (16 + 12)
+}
+
+pub fn choose(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls) {
+    for i in 0..i32(facts.declarations.rows.len) {
+        let declared = facts.declarations.rows[i]
+        var count: i32 = 0
+        if program.sort_of(tree, facts, i) == parser.node_fn {
+            count = count_tokens(tokens, tree.nodes.rows[declared.node])
+        }
+        let row = Row{need: declared.cost, places: 0, waits: 0, tokens: count, first: parser.nothing, last: parser.nothing}
+        drop insert(mut calls.rows, row)
+    }
+    find_calls(tree, facts, mut calls)
+    for i in 0..i32(facts.declarations.rows.len) {
+        if program.sort_of(tree, facts, i) == parser.node_fn and calls.rows.rows[i].waits == 0 {
+            drop insert(mut calls.queue, i)
+        }
+    }
+    var at = 0
+    for at < calls.queue.rows.len {
+        let function = calls.queue.rows[at]
+        if program.can_be_inlined(tree, facts, function) and fits(facts, calls, function) {
+            facts.declarations.rows[function].inlined = true
+            put_into_callers(mut calls, function)
+        }
+        at += 1
+    }
+}
+
+// From the first token of a declaration to its last one, without the ends of lines.
+fn count_tokens(tokens: ref Pool[lexer.Token], node: parser.Node) -> i32 {
+    var count: i32 = 0
+    for token in node.first..node.last + 1 {
+        if tokens.rows[token].kind != lexer.kind_newline {
+            count += 1
+        }
+    }
+    return count
+}
+
+fn find_calls(tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) {
+    for caller in 0..i32(facts.declarations.rows.len) {
+        if program.sort_of(tree, facts, caller) == parser.node_fn {
+            let declared = facts.declarations.rows[caller]
+            for node in declared.first..declared.node {
+                if program.calls_function(tree, facts, node) {
+                    add_call(mut calls, caller, facts.nodes.rows[node].symbol)
+                }
+            }
+        }
+    }
+}
+
+fn add_call(calls: mut Calls, caller: i32, callee: i32) {
+    calls.rows.rows[callee].places += 1
+    let last = calls.rows.rows[callee].last
+    if last != parser.nothing and calls.edges.rows[last].caller == caller {
+        calls.edges.rows[last].places += 1
+        return
+    }
+    let row = i32(calls.edges.rows.len)
+    drop insert(mut calls.edges, Edge{caller: caller, callee: callee, places: 1, next: parser.nothing})
+    if last == parser.nothing {
+        calls.rows.rows[callee].first = row
+    } else {
+        calls.edges.rows[last].next = row
+    }
+    calls.rows.rows[callee].last = row
+    calls.rows.rows[caller].waits += 1
+}
+
+// Whether it is called seldom enough, and each function that calls it has room for what it needs.
+fn fits(facts: ref program.Facts, calls: ref Calls, function: i32) -> bool {
+    let here = calls.rows.rows[function]
+    if here.places != 1 and (here.places != 2 or here.tokens > small) {
+        return false
+    }
+    var edge = here.first
+    for edge != parser.nothing {
+        let caller = calls.edges.rows[edge].caller
+        if calls.rows.rows[caller].need + here.need > 2 * facts.declarations.rows[caller].cost {
+            return false
+        }
+        edge = calls.edges.rows[edge].next
+    }
+    return true
+}
+
+// A function whose calls are all put into it can be looked at. One on a circle of calls never gets there.
+fn put_into_callers(calls: mut Calls, function: i32) {
+    let here = calls.rows.rows[function]
+    var edge = here.first
+    for edge != parser.nothing {
+        let call = calls.edges.rows[edge]
+        calls.rows.rows[call.caller].need += here.need
+        calls.rows.rows[call.caller].tokens += call.places * here.tokens
+        calls.rows.rows[call.caller].waits -= 1
+        if calls.rows.rows[call.caller].waits == 0 {
+            drop insert(mut calls.queue, call.caller)
+        }
+        edge = call.next
+    }
+}

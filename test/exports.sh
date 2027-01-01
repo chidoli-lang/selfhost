@@ -24,7 +24,6 @@ if [ "${1:-}" = --part ]; then
     right() {
         .tools/chidoli check --c-header "$1" > "$part/want" 2>&1
         "$compile" --header "$1" > "$part/got" 2>&1
-        # shellcheck disable=SC2086
         if ! cmp -s "$part/want" "$part/got"; then
             echo "the header: $(diff "$part/want" "$part/got" | head -n 4 | tr '\n' ' ')"
         elif ! grep -q '^export' "$1"; then
@@ -32,7 +31,7 @@ if [ "${1:-}" = --part ]; then
             :
         elif ! "$compile" --library "$1" > "$part/a.c" 2>&1; then
             echo "no C: $(head -n 1 "$part/a.c")"
-        elif ! $EXPORTS_CC $EXPORTS_FLAGS -c -fPIC "$part/a.c" -o "$part/a.o" > "$part/message" 2>&1 ||
+        elif ! CC=$EXPORTS_CC CC_FLAGS=$EXPORTS_FLAGS ./cc.sh --library "$part/a.c" -o "$part/a.o" > "$part/message" 2>&1 ||
             [ -s "$part/message" ]; then
             echo "C: $(head -n 1 "$part/message")"
         fi

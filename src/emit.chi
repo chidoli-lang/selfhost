@@ -205,10 +205,14 @@ fn write_head(
     out: mut []u8,
     used: mut i64,
 ) {
-    // Each call has a frame of its own, which is at most four times its cost (11.8). If the C
-    // compiler put a large function into a small one that calls itself, each round would need
-    // the large frame, but only the cost of the small one would be counted.
-    output.write_text("static __attribute__((noinline)) ", mut out, mut used)
+    // The runtime knows the cost of those that it calls, so they stay alone.
+    if facts.declarations.rows[function].inlined {
+        output.write_text("CHD_INSIDE ", mut out, mut used)
+    } else if program.can_be_inlined(tree, facts, function) {
+        output.write_text("CHD_FUNCTION ", mut out, mut used)
+    } else {
+        output.write_text("static __attribute__((noinline)) ", mut out, mut used)
+    }
     let result = facts.declarations.rows[function].kind
     let opens = program.opens_world(tree, facts, function)
     texts.write_type(facts, select(opens, types.type_none, result), mut out, mut used)
@@ -228,6 +232,27 @@ fn write_head(
     }
 }
 
+// The locals of a function for its parameters (values.is_copied).
+fn write_copies(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    function: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    var child = tree.nodes.rows[facts.declarations.rows[function].node].child
+    for tree.nodes.rows[child].kind == parser.node_param {
+        if values.is_copied(tokens, tree, facts, child) {
+            // The type is that in the struct.
+            texts.write_label("  const __auto_type v", child, mut out, mut used)
+            texts.write_label(" = p->v", child, mut out, mut used)
+            output.write_text(";\n", mut out, mut used)
+        }
+        child = tree.nodes.rows[child].next
+    }
+}
+
 fn write_function(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
@@ -242,7 +267,11 @@ fn write_function(
     output.write_text("\n", mut out, mut used)
     data.write_literals(source, tokens, tree, facts, first, node, mut out, mut used)
     write_head(source, tokens, tree, facts, function, mut out, mut used)
-    output.write_text(" {\n", mut out, mut used)
+    // For the check of the frames.
+    output.write_text(" { /* cost ", mut out, mut used)
+    output.write_number(facts.declarations.rows[function].cost, mut out, mut used)
+    output.write_text(" */\n", mut out, mut used)
+    write_copies(tokens, tree, facts, function, mut out, mut used)
     let result = facts.declarations.rows[function].kind
     let opens = program.opens_world(tree, facts, function)
     let gives = result != types.type_none and not opens

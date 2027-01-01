@@ -127,6 +127,8 @@ pub struct Declaration {
     needed: bool
     // It has an error of phase 4, so its name is a doubtful one (17.2).
     doubtful: bool
+    // The C compiler is asked to put this function into those that call it (11.8).
+    inlined: bool
     // The module that it is in, and for an import the one that it names, or `nothing` if it is not looked for.
     file: i32
     target: i32
@@ -536,6 +538,7 @@ fn add_declaration(
         cycle: parser.nothing,
         needed: false,
         doubtful: false,
+        inlined: false,
         file: file,
         target: target,
     }
@@ -567,6 +570,17 @@ pub fn sort_of(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> par
 pub fn is_exported(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
     let declared = facts.declarations.rows[declaration]
     return declared.file == 0 and tree.nodes.rows[declared.node].kind == parser.node_export
+}
+
+// Whether only functions of the program call it, so that it can be put into them (11.8).
+pub fn can_be_inlined(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
+    return not is_exported(tree, facts, declaration) and declared_in(facts, 0, symbols.name_main) != declaration
+}
+
+// Whether this is a call of a function of the program, not of a built-in one or of a type.
+pub fn calls_function(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
+    let called = facts.nodes.rows[node].symbol
+    return tree.nodes.rows[node].kind == parser.node_call and called != parser.nothing and sort_of(tree, facts, called) == parser.node_fn
 }
 
 // Whether it makes a world for C (35.3). Nothing in the program can call it.

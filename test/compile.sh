@@ -20,13 +20,18 @@ cd "$(dirname "$0")/.." || exit 1
 LC_ALL=C
 export LC_ALL
 
-# Builds and runs $part/a.c with the flags given after the kind; sets `problem`.
+# Builds and runs $part/a.c: with cc.sh, or with the flags that are given after the kind; sets `problem`.
 run_program() {
     kind=$1
     shift
     problem=
-    # shellcheck disable=SC2086
-    if ! $COMPILE_CC $COMPILE_FLAGS "$@" "$part/a.c" -o "$part/a" -lm 2> "$part/message"; then
+    if [ $# -eq 0 ]; then
+        CC=$COMPILE_CC CC_FLAGS=$COMPILE_FLAGS ./cc.sh "$part/a.c" -o "$part/a" 2> "$part/message"
+    else
+        # shellcheck disable=SC2086
+        $COMPILE_CC $COMPILE_FLAGS "$@" "$part/a.c" -o "$part/a" -lm 2> "$part/message"
+    fi
+    if [ $? -ne 0 ]; then
         problem="C: $(head -n 1 "$part/message")"
         return
     fi

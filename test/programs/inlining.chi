@@ -1,0 +1,111 @@
+// Functions that 11.8 puts into those that call them, and some that stay alone: what they do must be the same.
+struct Point {
+    x: i64
+    y: i64
+}
+
+// In one place, in a loop, with a way out from the middle.
+fn find(list: ref []i64, value: i64) -> i64 {
+    for i in 0..list.len {
+        if list[i] == value {
+            return i
+        }
+    }
+    return -1
+}
+
+// In two places, and small.
+fn next(n: i64) -> i64 {
+    return wrapping_add(wrapping_mul(n, 1103515245), 12345) % 1000
+}
+
+fn fill(list: mut List[i64], count: i64) -> i64 {
+    defer print("filled")
+    var n = count
+    for i in 0..count {
+        n = next(n)
+        append(mut list, n)
+    }
+    return next(n)
+}
+
+// Both give a struct, and change one that is passed on.
+fn moved(p: mut Point, by: ref Point) -> Point {
+    let old = copy(p)
+    p.x += by.x
+    p.y -= by.y
+    return old
+}
+
+// It opens an arena and comes back out of it.
+fn inside(n: i64) -> i64 {
+    arena a(64) {
+        let s: []i64 = alloc_filled(mut a, 4, n)
+        if s[3] > 10 {
+            return s[0] + s[1]
+        }
+    }
+    return 0
+}
+
+// On a circle, so each of them stays alone.
+fn even(n: i64) -> bool {
+    if n == 0 {
+        return true
+    }
+    return odd(n - 1)
+}
+
+fn odd(n: i64) -> bool {
+    if n == 0 {
+        return false
+    }
+    return even(n - 1)
+}
+
+// Large, and in one place of a function that calls itself: its frame must not be there in each round.
+fn large(n: i64) -> i64 {
+    var a: [2000]i64 = filled(n)
+    for i in 1..2000 {
+        a[i] = a[i - 1] ^ (a[i] + i)
+    }
+    return a[1999]
+}
+
+fn rounds(n: i64) -> i64 {
+    if n == 0 {
+        return large(3)
+    }
+    return wrapping_add(rounds(n - 1), 1)
+}
+
+// The last of a chain, whose stop has its own place.
+fn third(n: i64) -> i64 {
+    return 100 / n
+}
+
+fn second(n: i64) -> i64 {
+    return third(n - 1) + 1
+}
+
+fn first(n: i64) -> i64 {
+    return second(n - 1) + 1
+}
+
+fn main() {
+    arena a(10000) {
+        var list: List[i64] = alloc_list(mut a, 100)
+        print(fill(mut list, 100))
+        print(find(list, list[40]))
+    }
+    var p = Point{x: 1, y: 2}
+    let q = Point{x: 10, y: 20}
+    let old = moved(mut p, q)
+    print(old.x + p.x * 100 + p.y)
+    print(inside(11))
+    print(even(1001))
+    print(rounds(100000))
+    for i in 0..5 {
+        print(first(7 - i))
+    }
+}
