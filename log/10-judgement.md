@@ -181,7 +181,7 @@ and forms around an `Option`.
 ## Is it fast enough?
 
 Measured on an idle Linux machine (x86-64), after the change at the end of this file: medians of 15 runs in random order,
-processor time and peak memory. The differences between the runs were small, mostly below 5 % (`chidoli check`: up to 15 %).
+processor time and peak memory. The fastest run was within 5 % of the median (`chidoli check`: within 11 %).
 
 | Input | `out/compile`, built by the official compiler | `out/compile`, built by itself | `out/compile --check` | `chidoli check` |
 | --- | --- | --- | --- | --- |
@@ -210,7 +210,7 @@ What the logs say:
 - **The official compiler was always there.** "Is it right?" was a question to a program. 39 of 53 bugs were found beyond the
   official tests, nearly all by comparing. Without it, the authors would have had the specification and no answer.
 - **Half of the language is missing**: generic functions, maps, lanes, columns, resources, external functions, attempts,
-  saves, `@noalloc`, the clock. 2,524 official tests stop there. Lanes are the most frequent reason (702 files, added up from
+  saves, `@noalloc` (added by the change at the end), the clock. 2,524 official tests stop there. Lanes are the most frequent reason (702 files, added up from
   the lists that the eight shares of `test/compile.sh` print), and lanes are what real-time programs are made fast with.
 - **The cost is known only in part.** No log gives tokens or money, and those of steps 5 and 6 give no time. Times of the
   others contain waiting.
@@ -241,7 +241,7 @@ or another source of memory, itself or through its calls, is an error. All other
 | Measure | Result |
 | --- | --- |
 | The change | 117 lines more and 24 less in `src/`, of these 81 in a new file, `memory.chi` |
-| Runs of the official compiler on `src/` until accepted | One build, nothing refused |
+| Runs of the official compiler on `src/` until accepted | 8, all of one build of the four programs; none refused |
 | Official tests | 2,960 the same, 2,447 unsupported, 0 different. Before: 2,883 and 2,524 |
 | Defects in `src/` | None known: a review, about 6,600 programs of an independent checker and all scripts on Linux found none |
 | Defects in the tests | 6, found by the author, and 4, found by the review. In one, functions with the names `f32` and `f64` gave an earlier error, and hid what was tested |
