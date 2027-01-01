@@ -95,7 +95,7 @@ pub struct State {
     // Whether this is the header of an `if`, `for` or `match`, outside of all
     // brackets: a `{` then opens the body (3.6).
     header: bool
-    // Bytes in the source.
+    // Where the file that is read ends in the source.
     size: i64
 }
 

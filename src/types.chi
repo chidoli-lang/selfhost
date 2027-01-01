@@ -89,7 +89,7 @@ pub let class_value: Class = 0
 // Strings, slices and lists: what they show is somewhere else.
 pub let class_view: Class = 1
 
-// A pool, or a struct with one.
+// A pool, or a struct with a pool, a list or a slice.
 pub let class_managed: Class = 2
 
 pub let class_arena: Class = 3
