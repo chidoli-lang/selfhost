@@ -78,6 +78,11 @@ if [ "${1:-}" = --part ]; then
                 problem=$(right "$rest")
             fi
         fi
+        # What is right at the end: the program itself, or the rest of it.
+        case $kind in right) rest=$main ;; "errors, and the same right") ;; *) rest=/dev/null ;; esac
+        if awk '/^@noalloc/ { marked = 1; next } marked && /^(pub )?export "/ { found = 1 } /^[a-z]/ { marked = 0 } END { exit !found }' "$rest"; then
+            kind="$kind, with a marked export"
+        fi
         if [ -n "$problem" ]; then echo "DIFFERS $file: $problem"; else echo "same $kind"; fi
     done
     exit 0
@@ -98,8 +103,10 @@ export EXPORTS_CC EXPORTS_FLAGS EXPORTS_TEMP
 trap 'rm -rf "${EXPORTS_TEMP:?}"' EXIT
 mkdir "$EXPORTS_TEMP/made"
 test/grids_exports.sh "$EXPORTS_TEMP/made" || exit 1
-# Other programs than in test/compile_edge.sh: every fourth has exports, some of them with `@noalloc`.
-test/grids_noalloc.sh "$EXPORTS_TEMP/made" 100 1000 || exit 1
+# Other programs than in test/compile_edge.sh: all have exports, most of them one with `@noalloc`.
+test/grids_noalloc.sh "$EXPORTS_TEMP/made" 100 1000 1 || exit 1
+# They have no exports, and taking out one function after the other would need 45,000 rounds.
+rm "$EXPORTS_TEMP"/made/noalloc_chain_*
 { while read -r file; do
       main=$file
       [ ! -d "$file" ] || main=$file/main.chi

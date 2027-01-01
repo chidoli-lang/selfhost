@@ -6,17 +6,18 @@
 #                         in each of the ways there are, some have other errors of phase 6 before or after that, and in some
 #                         programs there are errors of phase 5. More than 20 errors are wanted here
 #   grid_noalloc_*        each thing that takes memory, directly or behind one or two calls, in each kind of statement
-#   noalloc_chain_*       a chain and a circle of very many functions
+#   noalloc_chain_*       a chain and a circle of 50,000 functions
 #
-# The number of random programs and the first seed can be given too.
+# The number of random programs and the first seed can be given too, and that one of how many has exports, 4 if it is not given.
 set -eu
 LC_ALL=C
 export LC_ALL
 folder=$1
 count=${2:-150}
 seed=${3:-1}
+apart=${4:-4}
 
-awk -v folder="$folder" -v count="$count" -v seed="$seed" '
+awk -v folder="$folder" -v count="$count" -v seed="$seed" -v apart="$apart" '
 function one_of(n) { return int(rand() * n) }
 function chance(p) { return rand() < p }
 function line(text,   i, s) { for (i = 0; i < level; i++) s = s "    "; body = body s text "\n" }
@@ -135,6 +136,13 @@ function write_function(k,   head, mark, i) {
     else if (kind != "p" && (troubles == 0 || chance(0.95))) line("return t + " expression(1))
     text[module] = text[module] head body "}\n\n"
 }
+# An exported function without an error, mostly with the mark, and what it calls. So test/exports.sh, which takes out all that is
+# wrong, has one in the header and in the C.
+function right_export() {
+    return (chance(0.8) ? "@noalloc\n" : "") (chance(0.5) ? "pub " : "") "export \"s_one\" fn one_more(c: i64) -> i64 {\n    return half(c) + 1\n}\n\n" \
+        (chance(0.5) ? "@noalloc\n" : "") "fn half(c: i64) -> i64 {\n    if c < 2 {\n        return c\n    }\n    return " \
+        (chance(0.5) ? "one_more(c / 2)" : "c / 2") "\n}\n\n"
+}
 BEGIN {
     letter[1] = "one"; letter[2] = "two"
     for (program = seed; program < seed + count; program++) {
@@ -145,9 +153,9 @@ BEGIN {
         troubles = program % 2 == 0 ? 0.04 : 0
         marks = program % 4 == 0 ? 0.9 : 0.3
         wrong = program % 11 == 0
-        exported = program % 4 == 3
+        exported = program % apart == 3 % apart
         common = "struct Cell {\n    v: i64\n}\n\nstruct Box {\n    p: Pool[i64]\n}\n\nfn both(a: mut i64, b: i64, c: i64) {\n    a = b + c\n}\n\n"
-        text[0] = "import one\nimport two\n\n" common (exported ? "export \"s_start\"\n\nexport \"s_one\" fn one_more(a: i64) -> i64 {\n    return a\n}\n\n" : "")
+        text[0] = "import one\nimport two\n\n" common (exported ? "export \"s_start\"\n\n" right_export() : "")
         text[1] = "import two\n\n" common
         text[2] = common
         for (k = 0; k < functions; k++) { kinds[k] = substr("fgpqfg", 1 + one_of(6), 1); home[k] = int(one_of(5) * 2 / 4) }
@@ -187,18 +195,22 @@ BEGIN {
     }
 }' < /dev/null
 
-# A chain in which only the last function takes memory: in both orders, and as a circle.
+# A chain of calls in which only the last function, without the mark, takes memory: in both orders, and as a circle. Either only `main`
+# has the mark, so its E5018 is found over all calls, or every 5,000th function too, and then only the nearest one has it.
+# test/compile_edge.sh asks for an E5018 in each.
 for kind in up down circle; do
-    awk -v kind=$kind 'BEGIN {
-        n = 50000
-        for (k = 0; k < n; k++) {
-            i = kind == "down" ? n - 1 - k : k
-            if (i % 5000 == 4999) print "@noalloc"
-            printf "fn f%d() {\n", i
-            if (i < n - 1) printf "f%d()\n", i + 1
-            else { if (kind == "circle") print "f0()"; print "arena a(8) {}" }
-            print "}"
-        }
-        print "@noalloc\nfn main() {\nf0()\n}"
-    }' < /dev/null > "$folder/noalloc_chain_$kind.chi"
+    for marks in main many; do
+        awk -v kind=$kind -v marks=$marks 'BEGIN {
+            n = 50000
+            for (k = 0; k < n; k++) {
+                i = kind == "down" ? n - 1 - k : k
+                if (marks == "many" && i % 5000 == 0) print "@noalloc"
+                printf "fn link_%d() {\n", i
+                if (i < n - 1) printf "link_%d()\n", i + 1
+                else { if (kind == "circle") print "link_0()"; print "arena a(8) {}" }
+                print "}"
+            }
+            print "@noalloc\nfn main() {\nlink_0()\n}"
+        }' < /dev/null > "$folder/noalloc_chain_${kind}_$marks.chi"
+    done
 done

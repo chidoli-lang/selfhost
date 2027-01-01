@@ -695,8 +695,9 @@ pub fn g() {
 pub fn h() {
     arena a(8) {}
 }
-=== noalloc_names_after_a_module
+=== noalloc_hidden_by_wrong_module_names
 import a
+// Errors of phase 5, so the E5018 in `h` is not reported.
 @noalloc
 fn f(x: mut Arena) {
     a.alloc_list(mut x, 1)
