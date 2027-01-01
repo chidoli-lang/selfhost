@@ -206,14 +206,13 @@ pub fn line_capacity(length: i64) -> i64 {
 // Makes the rows of all nodes and declarations, numbers the names, and finds what they name. `path` is that of the
 // main module.
 pub fn begin(
-    source: ref []u8,
     path: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     names: mut symbols.Names,
     facts: mut Facts,
 ) {
-    modules.number(source, parts, parts.len, mut names)
+    modules.number(tree.source, parts, parts.len, mut names)
     for i in 0..tree.nodes.len {
         let node = tree.nodes[i]
         var fact = Fact{
@@ -239,20 +238,20 @@ pub fn begin(
             known: false,
         }
         if node.name != parser.nothing and tree.tokens[node.name].kind == lexer.kind_name {
-            fact.id = symbols.number_of(source, tree.tokens[node.name], mut names)
+            fact.id = symbols.number_of(tree.source, tree.tokens[node.name], mut names)
         }
         if node.kind == parser.node_value {
-            fact.case_id = symbols.number_of(source, tree.tokens[case_token(tree, node)], mut names)
+            fact.case_id = symbols.number_of(tree.source, tree.tokens[case_token(tree, node)], mut names)
         } else if node.kind == parser.node_pattern {
             let named = has_union(tree, node)
             fact.symbol = select(named or parser.has_module(tree, node), fact.id, parser.nothing)
             if named or fact.symbol == parser.nothing {
                 // After a module and a name alone there is no case.
-                fact.case_id = symbols.number_of(source, tree.tokens[case_token(tree, node)], mut names)
+                fact.case_id = symbols.number_of(tree.source, tree.tokens[case_token(tree, node)], mut names)
             }
             fact.id = parser.nothing
             if has_payload_name(tree, node) {
-                fact.id = symbols.number_of(source, tree.tokens[payload_token(node)], mut names)
+                fact.id = symbols.number_of(tree.source, tree.tokens[payload_token(node)], mut names)
             }
         }
         // The parser makes the operands of an expression before the expression.
@@ -272,13 +271,13 @@ pub fn begin(
         }
         append(mut facts.nodes, fact)
     }
-    find_declarations(source, path, parts, tree, names, mut facts)
+    find_declarations(path, parts, tree, names, mut facts)
     let count = facts.declarations.len
     for i in 0..count {
         let declaration = facts.declarations[i]
         for node in declaration.first..declaration.node {
             if names_declaration(tree.nodes[node].kind) {
-                find_declared(source, tree, declaration.file, node, mut names, mut facts)
+                find_declared(tree, declaration.file, node, mut names, mut facts)
             }
         }
     }
@@ -292,7 +291,6 @@ fn names_declaration(kind: parser.NodeKind) -> bool {
 
 // Finds which declaration a node names, visible or not.
 fn find_declared(
-    source: ref []u8,
     tree: ref parser.Tree,
     file: i32,
     node: i32,
@@ -304,7 +302,7 @@ fn find_declared(
     var place = file
     if parser.has_module(tree, here) {
         // The parser has seen that this is the name of an import, and imports come first.
-        let before = symbols.number_of(source, tree.tokens[here.first], mut names)
+        let before = symbols.number_of(tree.source, tree.tokens[here.first], mut names)
         let import_row = declared_in(facts, file, before)
         facts.nodes[node].prefix = import_row
         if id < symbols.name_clock_end and here.kind != parser.node_pattern {
@@ -485,7 +483,6 @@ pub fn file_of(facts: ref Facts, token: lexer.Token) -> i32 {
 
 // Lets each declaration be found by its module and its name, but only the first one of a name (4.2).
 fn find_declarations(
-    source: ref []u8,
     path: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
@@ -508,7 +505,7 @@ fn find_declarations(
             end = i64(parts[file + 1].nodes)
         }
         for node != parser.nothing and i64(node) < end {
-            add_declaration(source, path, tree, names, file, node, first, mut facts)
+            add_declaration(path, tree, names, file, node, first, mut facts)
             first = node + 1
             node = tree.nodes[node].next
         }
@@ -517,7 +514,6 @@ fn find_declarations(
 }
 
 fn add_declaration(
-    source: ref []u8,
     path: ref []u8,
     tree: ref parser.Tree,
     names: ref symbols.Names,
@@ -530,7 +526,7 @@ fn add_declaration(
     let id = facts.nodes[node].id
     var target = parser.nothing
     if here.kind == parser.node_import and modules.is_looked_for(names, id) {
-        target = select(modules.is_main(source, tree.tokens[here.name], path), 0, names.list[id].file)
+        target = select(modules.is_main(tree.source, tree.tokens[here.name], path), 0, names.list[id].file)
     }
     let made = Declaration{
         cost: 0,

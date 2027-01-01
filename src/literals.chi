@@ -32,7 +32,6 @@ pub fn takes_unary(operator: lexer.Kind, base: types.Type) -> bool {
 // Gives a whole literal expression its type and checks its parts. They are the nodes before
 // it, each operand before its operator, so no walk is needed.
 pub fn type_literal(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: mut program.Facts,
     root: i32,
@@ -56,7 +55,7 @@ pub fn type_literal(
         var bad = false
         if here.child == parser.nothing {
             let folded = program.is_folded(tree, node)
-            code = literal_fault(source, tree.tokens[token], base, folded)
+            code = literal_fault(tree.source, tree.tokens[token], base, folded)
             if folded {
                 token -= 1
             }

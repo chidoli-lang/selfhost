@@ -74,7 +74,6 @@ pub fn mark_bytes(length: i64) -> i64 {
 // Writes the layout of a source without errors and gives its length. `out` has
 // `lexer.max_source` bytes: a longer layout is an error (16.3).
 pub fn write(
-    source: ref []u8,
     tree: ref parser.Tree,
     work: mut Arena,
     out: mut []u8,
@@ -101,13 +100,13 @@ pub fn write(
     }
     for i in 0..tree.tokens.len {
         if tree.tokens[i].kind != lexer.kind_newline and not is_final_comma(tree, i) {
-            write_token(source, tree, marks, i32(i), mut out, mut s)
+            write_token(tree, marks, i32(i), mut out, mut s)
         }
         if s.full {
             break
         }
     }
-    write_comments(source, tree, source.len, 0, mut out, mut s)
+    write_comments(tree, tree.source.len, 0, mut out, mut s)
     if s.used > 0 {
         write_bytes("\n", mut out, mut s)
     }
@@ -211,7 +210,6 @@ fn is_final_comma(tree: ref parser.Tree, row: i64) -> bool {
 //
 // With the comments before it.
 fn write_token(
-    source: ref []u8,
     tree: ref parser.Tree,
     marks: ref []Mark,
     row: i32,
@@ -256,7 +254,7 @@ fn write_token(
     if breaks {
         let indent = s.indent
         let before = select(closes(token.kind), indent + step, indent)
-        write_comments(source, tree, start, before, mut out, mut s)
+        write_comments(tree, start, before, mut out, mut s)
         if closes(token.kind) {
             s.allowed = false
         }
@@ -264,7 +262,7 @@ fn write_token(
     } else if needs_space(tree, marks, s.previous, row) {
         write_bytes(" ", mut out, mut s)
     }
-    write_part(source, start, start + i64(token.length), mut out, mut s)
+    write_part(tree.source, start, start + i64(token.length), mut out, mut s)
     if opens(token.kind) {
         s.brackets[s.open] = Bracket{row: row, indent: s.indent, base: s.base}
         s.open += 1
@@ -351,7 +349,6 @@ fn needs_space(tree: ref parser.Tree, marks: ref []Mark, before: i32, after: i32
 // Writes those that begin before `end`. One on a line of its own is indented by
 // `indent`.
 fn write_comments(
-    source: ref []u8,
     tree: ref parser.Tree,
     end: i64,
     indent: i32,
@@ -372,7 +369,7 @@ fn write_comments(
                 s.allowed = true
             }
         }
-        write_comment(source, start, start + i64(comment.length), mut out, mut s)
+        write_comment(tree.source, start, start + i64(comment.length), mut out, mut s)
         s.line = comment.line
         s.comment += 1
     }

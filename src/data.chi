@@ -88,7 +88,6 @@ fn write_cases(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut
 // Constants.
 //
 pub fn write_constants(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     sorted: ref []i32,
@@ -98,7 +97,7 @@ pub fn write_constants(
     for i in 0..sorted.len {
         let node = facts.declarations[sorted[i]].node
         if tree.nodes[node].kind == parser.node_const {
-            write_constant(source, tree, facts, node, mut out, mut used)
+            write_constant(tree, facts, node, mut out, mut used)
         }
     }
     output.write_text("\nstatic __attribute__((noinline)) void chd_constants(void) {\n", mut out, mut used)
@@ -112,7 +111,7 @@ pub fn write_constants(
                 texts.write_label(" *d", value, mut out, mut used)
                 texts.write_label(" = &g", node, mut out, mut used)
                 output.write_text(";\n", mut out, mut used)
-                fill(source, tree, facts, value, mut out, mut used)
+                fill(tree, facts, value, mut out, mut used)
             }
         }
     }
@@ -142,7 +141,6 @@ fn is_zeroed(facts: ref program.Facts, value: i32) -> bool {
 }
 
 fn write_constant(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
@@ -160,16 +158,15 @@ fn write_constant(
     texts.write_label(" g", node, mut out, mut used)
     if flat and types.is_scalar(facts.types, facts.nodes[node].kind) {
         output.write_text(" = ", mut out, mut used)
-        write_number(source, tree, facts, value, mut out, mut used)
+        write_number(tree, facts, value, mut out, mut used)
     } else if flat {
-        write_parts(source, tree, facts, value, mut out, mut used)
+        write_parts(tree, facts, value, mut out, mut used)
     }
     output.write_text(";\n", mut out, mut used)
 }
 
 // The value of a part of a constant that is a number or a `bool`.
 fn write_number(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
@@ -180,7 +177,7 @@ fn write_number(
     let kind = types.base_of(facts.types, fact.kind)
     if fact.plain or not fact.constant {
         // As it is written. constants.chi leaves out some of these.
-        values.write_literal(source, tree, facts, program.inside(tree, node), mut out, mut used)
+        values.write_literal(tree, facts, program.inside(tree, node), mut out, mut used)
     } else if types.is_float(kind) {
         texts.write_float(fact.number, kind, mut out, mut used)
     } else {
@@ -191,7 +188,6 @@ fn write_number(
 // The initializer of an array or a struct: only its numbers, one after the other. C finds
 // their places without inner brackets, of which it may take 256 only.
 fn write_parts(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     value: i32,
@@ -207,7 +203,7 @@ fn write_parts(
         } else if here.kind != parser.node_init and types.is_scalar(facts.types, facts.nodes[node].kind) {
             let parent = tree.nodes[here.parent].kind
             if node != value and (parent == parser.node_array or parent == parser.node_init) {
-                write_number(source, tree, facts, node, mut out, mut used)
+                write_number(tree, facts, node, mut out, mut used)
                 output.write_text(", ", mut out, mut used)
             }
         }
@@ -218,7 +214,6 @@ fn write_parts(
 // Fills the constant with this value. Each array, struct and union in it is made where it belongs: `d<row>`
 // is its address. So nothing is copied, however deep they are, and the walk needs no call.
 fn fill(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     root: i32,
@@ -229,7 +224,7 @@ fn fill(
     var entering = true
     for {
         if entering {
-            let part = fill_numbers(source, tree, facts, node, mut out, mut used)
+            let part = fill_numbers(tree, facts, node, mut out, mut used)
             if part != parser.nothing {
                 write_address(tree, facts, node, part, parser.nothing, mut out, mut used)
                 node = value_of(tree, part)
@@ -281,7 +276,6 @@ fn next_with_parts(tree: ref parser.Tree, facts: ref program.Facts, first: i32) 
 
 // Writes what is done at once for this value, and gives the first part that is no number either.
 fn fill_numbers(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
@@ -300,7 +294,7 @@ fn fill_numbers(
             output.write_text("->", mut out, mut used)
             texts.write_payload(facts, fact.kind, number, mut out, mut used)
             output.write_text(" = ", mut out, mut used)
-            write_number(source, tree, facts, here.child, mut out, mut used)
+            write_number(tree, facts, here.child, mut out, mut used)
             output.write_text(";\n", mut out, mut used)
             return parser.nothing
         }
@@ -326,7 +320,7 @@ fn fill_numbers(
             return here.child
         }
         write_loop(facts, node, 0, mut out, mut used)
-        write_number(source, tree, facts, here.child, mut out, mut used)
+        write_number(tree, facts, here.child, mut out, mut used)
         output.write_text(";\n", mut out, mut used)
         return parser.nothing
     }
@@ -344,7 +338,7 @@ fn fill_numbers(
                 value = tree.nodes[part].child
             }
             output.write_text(" = ", mut out, mut used)
-            write_number(source, tree, facts, value, mut out, mut used)
+            write_number(tree, facts, value, mut out, mut used)
             output.write_text(";\n", mut out, mut used)
         }
         row += 1
@@ -409,7 +403,6 @@ fn write_address(
 // Strings, and the arrays and structs that are made only of literals. One inside another one belongs
 // to it.
 pub fn write_literals(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     first: i32,
@@ -420,12 +413,12 @@ pub fn write_literals(
     for node in first..end {
         let kind = tree.nodes[node].kind
         if kind == parser.node_string {
-            write_string(source, tree.tokens[tree.nodes[node].first], node, mut out, mut used)
+            write_string(tree.source, tree.tokens[tree.nodes[node].first], node, mut out, mut used)
         } else if values.is_aggregate(kind) and facts.nodes[node].plain and not is_inner(tree, facts, node) {
             output.write_text("static const ", mut out, mut used)
             texts.write_type(facts, facts.nodes[node].kind, mut out, mut used)
             texts.write_label(" c", node, mut out, mut used)
-            write_parts(source, tree, facts, node, mut out, mut used)
+            write_parts(tree, facts, node, mut out, mut used)
             output.write_text(";\n", mut out, mut used)
         }
     }

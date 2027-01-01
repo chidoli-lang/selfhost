@@ -72,7 +72,6 @@ pub fn begin(tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) 
 }
 
 pub fn choose(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: mut program.Facts,
@@ -83,7 +82,7 @@ pub fn choose(
             append(mut calls.queue, i)
         }
     }
-    sort(source, parts, tree, facts, mut calls.queue)
+    sort(parts, tree, facts, mut calls.queue)
     var at = 0
     for at < calls.queue.len {
         let function = calls.queue[at]
@@ -98,7 +97,6 @@ pub fn choose(
 // Puts the functions into the order of the bytes of their names in C. This is a heap: the last one of the part that is a heap
 // goes to its place at the end, until nothing is left of it.
 fn sort(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -120,10 +118,10 @@ fn sort(
         var at = start
         for 2 * at + 1 < end {
             var child = 2 * at + 1
-            if child + 1 < end and is_before(source, parts, tree, facts, queue[child], queue[child + 1]) {
+            if child + 1 < end and is_before(parts, tree, facts, queue[child], queue[child + 1]) {
                 child += 1
             }
-            if not is_before(source, parts, tree, facts, moved, queue[child]) {
+            if not is_before(parts, tree, facts, moved, queue[child]) {
                 break
             }
             queue[at] = queue[child]
@@ -135,7 +133,6 @@ fn sort(
 
 // Whether the name of one function in C comes before that of another one (14.2, 23.15). No two are the same.
 fn is_before(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -144,8 +141,8 @@ fn is_before(
 ) -> bool {
     var i = 0
     for {
-        let a = byte_of_name(source, parts, tree, facts, one, i)
-        let b = byte_of_name(source, parts, tree, facts, other, i)
+        let a = byte_of_name(parts, tree, facts, one, i)
+        let b = byte_of_name(parts, tree, facts, other, i)
         if a != b or a == 0 {
             return a < b
         }
@@ -156,7 +153,6 @@ fn is_before(
 // The byte at `at` of the name in C after `chdu_`, or 0 behind its end: `m__f` for the function `f` of the module `m`,
 // and `f` in the main one.
 fn byte_of_name(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -168,7 +164,7 @@ fn byte_of_name(
     if declared.file > 0 {
         let module_length = i64(parts[declared.file].name_length)
         if i < module_length {
-            return source[i64(parts[declared.file].name) + i]
+            return tree.source[i64(parts[declared.file].name) + i]
         }
         i -= module_length + 2
         if i < 0 {
@@ -179,7 +175,7 @@ fn byte_of_name(
     if i >= i64(name.length) {
         return 0
     }
-    return source[i64(name.start) + i]
+    return tree.source[i64(name.start) + i]
 }
 
 // From the first token of a declaration to its last one, without the ends of lines.

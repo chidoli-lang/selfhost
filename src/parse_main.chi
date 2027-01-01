@@ -12,7 +12,7 @@ export "parse_start"
 // lexer and the parser, and for the parentheses two numbers for each token. For
 // the longest source these are 168 MB.
 export "parse_work_bytes" fn work_bytes(length: i64) -> i64 {
-    return lexer.table_bytes(length) + parser.table_bytes(length) + lexer.token_capacity(length) * 8 + 16
+    return length + 8 + lexer.table_bytes(length) + parser.table_bytes(length) + lexer.token_capacity(length) * 8 + 16
 }
 
 // The longest text for a source of `length` bytes. The line of a node has at most
@@ -29,6 +29,7 @@ export "parse_run" fn run(source: ref []u8, parens: bool, out: mut []u8, failed:
     failed = 0
     arena work(work_bytes(source.len)) {
         var tree = parser.Tree{
+            source: alloc_zeroed(mut work, source.len),
             tokens: alloc_list(mut work, lexer.token_capacity(source.len)),
             comments: alloc_list(mut work, lexer.comment_capacity(source.len)),
             nodes: alloc_list(mut work, parser.node_capacity(source.len)),
@@ -39,9 +40,9 @@ export "parse_run" fn run(source: ref []u8, parens: bool, out: mut []u8, failed:
         match read(source, mut tree, mut work) {
             Ok {
                 if parens {
-                    write_parens(source, tree, mut work, mut out, mut used)
+                    write_parens(tree, mut work, mut out, mut used)
                 } else {
-                    write_tree(source, tree, mut out, mut used)
+                    write_tree(tree, mut out, mut used)
                 }
             }
             Err(fault) {
@@ -58,13 +59,15 @@ fn read(
     tree: mut parser.Tree,
     work: mut Arena,
 ) -> Result[lexer.Fault] {
+    for i in 0..source.len {
+        tree.source[i] = source[i]
+    }
     drop lexer.scan(source, lexer.one_file, mut tree.tokens, mut tree.comments)?
-    return parser.parse(source, mut tree, mut work)
+    return parser.parse(mut tree, mut work)
 }
 
 // The source with a `(` before and a `)` after each unary and binary operation.
 fn write_parens(
-    source: ref []u8,
     tree: ref parser.Tree,
     work: mut Arena,
     out: mut []u8,
@@ -84,23 +87,22 @@ fn write_parens(
     for i in 0..tree.tokens.len {
         let start = i64(tree.tokens[i].start)
         let end = start + i64(tree.tokens[i].length)
-        output.write_source(source, at, start, mut out, mut used)
+        output.write_source(tree.source, at, start, mut out, mut used)
         for k in 0..before[i] {
             output.write_text("(", mut out, mut used)
         }
-        output.write_source(source, start, end, mut out, mut used)
+        output.write_source(tree.source, start, end, mut out, mut used)
         for k in 0..after[i] {
             output.write_text(")", mut out, mut used)
         }
         at = end
     }
-    output.write_source(source, at, source.len, mut out, mut used)
+    output.write_source(tree.source, at, tree.source.len, mut out, mut used)
 }
 
 // Goes through the tree without a call for each level: it can be as deep as the
 // file has tokens.
 fn write_tree(
-    source: ref []u8,
     tree: ref parser.Tree,
     out: mut []u8,
     used: mut i64,
@@ -109,7 +111,7 @@ fn write_tree(
     var row = tree.first
     for row != parser.nothing {
         let node = tree.nodes[row]
-        write_node(source, tree, node, depth, mut out, mut used)
+        write_node(tree, node, depth, mut out, mut used)
         if node.child != parser.nothing {
             row = node.child
             depth += 1
@@ -126,7 +128,6 @@ fn write_tree(
 }
 
 fn write_node(
-    source: ref []u8,
     tree: ref parser.Tree,
     node: parser.Node,
     depth: i64,
@@ -148,7 +149,7 @@ fn write_node(
         write_expression_kind(node.kind, mut out, mut used)
     }
     if node.name != parser.nothing {
-        write_name(source, tree, node, mut out, mut used)
+        write_name(tree, node, mut out, mut used)
     }
     if node.noalloc {
         output.write_text(" noalloc", mut out, mut used)
@@ -161,7 +162,6 @@ fn write_node(
 
 // The text of a node, without its marks.
 fn write_name(
-    source: ref []u8,
     tree: ref parser.Tree,
     node: parser.Node,
     out: mut []u8,
@@ -175,23 +175,23 @@ fn write_name(
     }
     output.write_text(" ", mut out, mut used)
     if node.kind == parser.node_extern or node.kind == parser.node_export {
-        write_token(source, tree.tokens[parser.symbol_token(node)], mut out, mut used)
+        write_token(tree.source, tree.tokens[parser.symbol_token(node)], mut out, mut used)
         output.write_text(" ", mut out, mut used)
     }
     for i in select(parser.has_module(tree, node), node.first, node.name)..end + 1 {
-        write_token(source, tree.tokens[i], mut out, mut used)
+        write_token(tree.source, tree.tokens[i], mut out, mut used)
     }
     if node.kind == parser.node_param {
         let mode = tree.tokens[node.name + 2]
         if mode.kind == lexer.kind_ref or mode.kind == lexer.kind_mut or mode.kind == lexer.kind_move {
             output.write_text(" ", mut out, mut used)
-            write_token(source, mode, mut out, mut used)
+            write_token(tree.source, mode, mut out, mut used)
         }
     } else if node.kind == parser.node_value and end < node.last {
         output.write_text(" ()", mut out, mut used)
     } else if node.kind == parser.node_pattern and end < node.last {
         output.write_text(" ", mut out, mut used)
-        write_token(source, tree.tokens[node.last - 1], mut out, mut used)
+        write_token(tree.source, tree.tokens[node.last - 1], mut out, mut used)
     }
 }
 

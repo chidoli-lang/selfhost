@@ -43,13 +43,13 @@ export "compile_next_bytes" fn next_bytes(length: i64) -> i64 {
 }
 
 fn next_arena(length: i64) -> i64 {
-    return reading_bytes(length) + length + symbols.table_bytes(length + modules.max_modules)
+    return reading_bytes(length) + symbols.table_bytes(length + modules.max_modules)
 }
 
 // The tokens and the tree of files that have `length` bytes together.
 fn reading_bytes(length: i64) -> i64 {
     let most = length + modules.max_modules
-    return lexer.table_bytes(most) + parser.table_bytes(length) + 64
+    return length + lexer.table_bytes(most) + parser.table_bytes(length) + 72
 }
 
 // Adds the modules that the file of module `row`, the last one in `text`, is the first one to import to the `count`
@@ -64,6 +64,7 @@ export "compile_next" fn next(
 ) {
     arena work(next_arena(length)) {
         var tree = parser.Tree{
+            source: alloc_zeroed(mut work, length),
             tokens: alloc_list(mut work, lexer.token_capacity(length)),
             comments: alloc_list(mut work, lexer.comment_capacity(length)),
             nodes: alloc_list(mut work, parser.node_capacity(length)),
@@ -140,6 +141,7 @@ export "compile_run" fn run(
     let length = text.len
     arena work(work_arena(length)) {
         var tree = parser.Tree{
+            source: alloc_zeroed(mut work, length),
             tokens: alloc_list(mut work, lexer.token_capacity(length + parts.len)),
             comments: alloc_list(mut work, lexer.comment_capacity(length)),
             nodes: alloc_list(mut work, parser.node_capacity(length)),
@@ -163,13 +165,12 @@ export "compile_run" fn run(
         if purpose == i32(program.for_reading) {
             return used
         }
-        status = compile(text, path, parts, program.Purpose(purpose), tree, mut work, mut out, mut used)
+        status = compile(path, parts, program.Purpose(purpose), tree, mut work, mut out, mut used)
     }
     return used
 }
 
 fn compile(
-    source: ref []u8,
     path: ref []u8,
     parts: ref []modules.Module,
     purpose: program.Purpose,
@@ -178,7 +179,7 @@ fn compile(
     out: mut []u8,
     used: mut i64,
 ) -> i32 {
-    let length = source.len
+    let length = tree.source.len
     let name_length = length + modules.max_modules
     var names = symbols.Names{
         list: alloc_list(mut work, symbols.list_capacity(name_length)),
@@ -203,16 +204,16 @@ fn compile(
     }
     symbols.begin(mut names)
     types.begin(mut facts.types, mut facts.found, length)
-    program.begin(source, path, parts, tree, mut names, mut facts)
+    program.begin(path, parts, tree, mut names, mut facts)
     let missing = subset.first_missing(tree, facts)
     if missing.feature != subset.feature_none {
         let token = tree.tokens[missing.token]
         let file = program.file_of(facts, token)
         output.write_text("unsupported ", mut out, mut used)
-        output.write_place(lexer.place_of(source, parts[file].start, i64(token.start)), mut out, mut used)
+        output.write_place(lexer.place_of(tree.source, parts[file].start, i64(token.start)), mut out, mut used)
         output.write_text(" ", mut out, mut used)
         subset.write_feature(missing.feature, mut out, mut used)
-        end_line(source, parts, file, mut out, mut used)
+        end_line(tree.source, parts, file, mut out, mut used)
         return status_unsupported
     }
 
@@ -222,7 +223,7 @@ fn compile(
         marks: alloc_filled(mut work, order.mark_count(facts), order.no_mark()),
         sorted: alloc_list(mut work, program.declaration_capacity(length)),
     }
-    check.check(source, tree, mut names, mut facts, mut around, mut faults)
+    check.check(tree, mut names, mut facts, mut around, mut faults)
     var calls = inlining.Calls{
         rows: alloc_list(mut work, program.declaration_capacity(length)),
         edges: alloc_list(mut work, inlining.edge_capacity(length)),
@@ -246,7 +247,7 @@ fn compile(
         flow.check_flow(tree, mut facts, mut sets, mut paths, mut faults)
     }
     if faults.len > 0 {
-        write_faults(source, parts, tree, facts, faults, mut out, mut used)
+        write_faults(parts, tree, facts, faults, mut out, mut used)
         return status_errors
     }
     if purpose == program.for_check {
@@ -255,17 +256,16 @@ fn compile(
     // For each type, whether its struct for C is written.
     var done: []bool = alloc_zeroed(mut work, types.capacity(length))
     if purpose == program.for_header {
-        header.write_header(source, parts, tree, facts, mut done, mut out, mut used)
+        header.write_header(parts, tree, facts, mut done, mut out, mut used)
         return 0
     }
-    inlining.choose(source, parts, tree, mut facts, mut calls)
-    program.find_lines(source, parts, mut facts)
-    emit.write_program(source, path, parts, tree, facts, around.sorted, mut done, mut out, mut used)
+    inlining.choose(parts, tree, mut facts, mut calls)
+    program.find_lines(tree.source, parts, mut facts)
+    emit.write_program(path, parts, tree, facts, around.sorted, mut done, mut out, mut used)
     return 0
 }
 
 fn write_faults(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -288,7 +288,7 @@ fn write_faults(
             file = program.file_of(facts, tree.tokens[fault.token])
             at = tree.tokens[fault.token].start
         }
-        output.write_error(fault.code, lexer.place_of(source, parts[file].start, i64(at)), mut out, mut used)
-        end_line(source, parts, file, mut out, mut used)
+        output.write_error(fault.code, lexer.place_of(tree.source, parts[file].start, i64(at)), mut out, mut used)
+        end_line(tree.source, parts, file, mut out, mut used)
     }
 }

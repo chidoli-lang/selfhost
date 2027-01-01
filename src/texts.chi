@@ -66,7 +66,6 @@ pub fn write_declaration(
 
 // The name of a function in C. The number of a module is shorter than its name, and as different.
 pub fn write_function_name(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -80,7 +79,7 @@ pub fn write_function_name(
         output.write_number(i64(file), mut out, mut used)
         output.write_text("__", mut out, mut used)
     }
-    output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
+    output.write_source(tree.source, i64(name.start), i64(name.start + name.length), mut out, mut used)
 }
 
 // The member of a union for the payload of this case. One that is a struct in C is an array with one

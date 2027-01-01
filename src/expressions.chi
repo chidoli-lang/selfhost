@@ -53,7 +53,6 @@ pub fn default(kind: types.Type) -> Wish {
 }
 
 pub fn check_expression(
-    source: ref []u8,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -74,7 +73,7 @@ pub fn check_expression(
                 continue
             }
         }
-        leave(source, tree, names, mut facts, node, mut s)
+        leave(tree, names, mut facts, node, mut s)
         if node == root {
             return
         }
@@ -981,7 +980,6 @@ pub fn has_type(facts: ref program.Facts, node: i32) -> bool {
 
 // Finds the type of an expression whose operands have theirs.
 fn leave(
-    source: ref []u8,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -1019,7 +1017,7 @@ fn leave(
     // Whether the operands have met the expected type for the whole (6.2).
     var passed = false
     if facts.nodes[node].literal {
-        literals.type_literal(source, tree, mut facts, node, mut s)
+        literals.type_literal(tree, mut facts, node, mut s)
         kind = facts.nodes[node].kind
     } else if here.kind == parser.node_unary {
         kind = unary_type(tree, facts, here, mut s)

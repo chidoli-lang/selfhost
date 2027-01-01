@@ -35,7 +35,6 @@ pub fn write_budget(out: mut []u8, used: mut i64) {
 }
 
 pub fn write_tail(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -166,14 +165,14 @@ pub fn write_tail(
         if program.is_exported(tree, facts, i) {
             let cost = facts.declarations[i].cost
             largest = select(cost > largest, cost, largest)
-            write_export(source, parts, tree, facts, i, mut out, mut used)
+            write_export(parts, tree, facts, i, mut out, mut used)
         }
     }
     output.write_text("\n/* What the C of this library and the C library need besides the frames of 11.8. */\n", mut out, mut used)
     output.write_text("#define CHD_RESERVE 65536\n#define CHD_LARGEST_COST ", mut out, mut used)
     output.write_number(largest, mut out, mut used)
     output.write_text("\n\nint32_t chd_start(void *memory, int64_t length, int64_t stack)", mut out, mut used)
-    write_symbol(source, tree, facts, facts.first_start, mut out, mut used)
+    write_symbol(tree, facts, facts.first_start, mut out, mut used)
     runtime.line("static __attribute__((noinline)) i32 chd_start_with(void *memory, i64 length, i64 stack) {", mut out, mut used)
     runtime.line("  uintptr_t at = (uintptr_t)memory;", mut out, mut used)
     runtime.line("  if (length < 0 || length > CHD_MOST || at > UINTPTR_MAX - (uintptr_t)length) return -4;", mut out, mut used)
@@ -195,7 +194,6 @@ pub fn write_tail(
 }
 
 fn write_symbol(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     declaration: i32,
@@ -203,7 +201,7 @@ fn write_symbol(
     used: mut i64,
 ) {
     output.write_text(" CHD_SYMBOL(\"", mut out, mut used)
-    exports.write_name(source, tree, facts, declaration, mut out, mut used)
+    exports.write_name(tree, facts, declaration, mut out, mut used)
     output.write_text("\");\n", mut out, mut used)
 }
 
@@ -252,7 +250,6 @@ fn passed_as(tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) ->
 }
 
 fn write_export(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -261,12 +258,12 @@ fn write_export(
     used: mut i64,
 ) {
     write_context(tree, facts, function, mut out, mut used)
-    write_body(source, tree, facts, function, mut out, mut used)
+    write_body(tree, facts, function, mut out, mut used)
     texts.write_label("int32_t chd_export_", function, mut out, mut used)
-    header.write_parameters(source, parts, tree, facts, function, false, mut out, mut used)
-    write_symbol(source, tree, facts, function, mut out, mut used)
+    header.write_parameters(parts, tree, facts, function, false, mut out, mut used)
+    write_symbol(tree, facts, function, mut out, mut used)
     texts.write_label("int32_t chd_export_", function, mut out, mut used)
-    header.write_parameters(source, parts, tree, facts, function, false, mut out, mut used)
+    header.write_parameters(parts, tree, facts, function, false, mut out, mut used)
     output.write_text(" {\n  if (chd_begin()) return -1;\n", mut out, mut used)
     texts.write_label("  struct c", function, mut out, mut used)
     output.write_text(" c;\n  chd_memory m[", mut out, mut used)
@@ -321,7 +318,6 @@ fn write_context(tree: ref parser.Tree, facts: ref program.Facts, function: i32,
 }
 
 fn write_body(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -335,7 +331,7 @@ fn write_body(
     if facts.declarations[function].kind != types.type_none and not opens {
         output.write_text("c->result = ", mut out, mut used)
     }
-    texts.write_function_name(source, tree, facts, function, mut out, mut used)
+    texts.write_function_name(tree, facts, function, mut out, mut used)
     output.write_text("(", mut out, mut used)
     if facts.declarations[function].parameters > 0 {
         output.write_text("&c->p", mut out, mut used)

@@ -12,7 +12,7 @@ export "format_start"
 // lexer and the parser, and the marks of the layout. For the longest source these
 // are 162 MB.
 export "format_work_bytes" fn work_bytes(length: i64) -> i64 {
-    return lexer.table_bytes(length) + parser.table_bytes(length) + layout.mark_bytes(length)
+    return length + 8 + lexer.table_bytes(length) + parser.table_bytes(length) + layout.mark_bytes(length)
 }
 
 // The size of the text: a layout over the limit of a source is an error, so no text
@@ -41,6 +41,7 @@ export "format_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> 
 
 fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer.Fault] {
     var tree = parser.Tree{
+        source: alloc_zeroed(mut work, source.len),
         tokens: alloc_list(mut work, lexer.token_capacity(source.len)),
         comments: alloc_list(mut work, lexer.comment_capacity(source.len)),
         nodes: alloc_list(mut work, parser.node_capacity(source.len)),
@@ -48,7 +49,10 @@ fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer
         last: parser.nothing,
         state: parser.start(0, source.len),
     }
+    for i in 0..source.len {
+        tree.source[i] = source[i]
+    }
     drop lexer.scan(source, lexer.one_file, mut tree.tokens, mut tree.comments)?
-    parser.parse(source, mut tree, mut work)?
-    return layout.write(source, tree, mut work, mut out)
+    parser.parse(mut tree, mut work)?
+    return layout.write(tree, mut work, mut out)
 }

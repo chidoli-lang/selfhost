@@ -59,21 +59,15 @@ pub fn read(
     if file.length < 0 {
         return Ok
     }
-    var result: Result[lexer.Fault] = Ok
     arena alone(file_bytes(file.length)) {
         // A slice of a slice cannot be written, and the lexer needs to see the end of the file.
         var source: []u8 = alloc_zeroed(mut alone, file.length)
         for i in 0..file.length {
             source[i] = text[file.start + i]
+            tree.source[file.start + i] = source[i]
         }
         let count = lexer.scan(source, most, mut tree.tokens, mut tree.comments)?
         modules[row].tokens = i32(count)
-        tree.state = parser.start(i32(first_token), file.length)
-        result = parser.parse(source, mut tree, mut work)
-    }
-    // The parser stops at its error, so this import stands before it.
-    if file.excess > 0 {
-        return Err(lexer.Fault{code: 9001, at: file.excess})
     }
     // From now on the places are those among all files.
     let lines = modules[row].lines
@@ -81,7 +75,20 @@ pub fn read(
         tree.tokens[i].start += i32(file.start)
         tree.tokens[i].line += lines
     }
-    return result
+    tree.state = parser.start(i32(first_token), file.start + file.length)
+    let result = parser.parse(mut tree, mut work)
+    // The parser stops at its error, so this import stands before it.
+    if file.excess > 0 {
+        return Err(lexer.Fault{code: 9001, at: file.excess})
+    }
+    match result {
+        Ok {
+            return Ok
+        }
+        Err(fault) {
+            return Err(lexer.Fault{code: fault.code, at: fault.at - file.start})
+        }
+    }
 }
 
 // How long the head of the file is that begins at `start` and ends with the text: all lines before the first one
@@ -118,12 +125,11 @@ pub fn read_head(
     tree: mut parser.Tree,
     work: mut Arena,
 ) -> Result[lexer.Fault] {
-    var source: []u8 = alloc_zeroed(mut work, length)
     for i in 0..length {
-        source[i] = text[start + i]
+        tree.source[i] = text[start + i]
     }
-    drop lexer.scan(source, lexer.one_file, mut tree.tokens, mut tree.comments)?
-    let result = parser.parse(source, mut tree, mut work)
+    drop lexer.scan(tree.source, lexer.one_file, mut tree.tokens, mut tree.comments)?
+    let result = parser.parse(mut tree, mut work)
     for i in 0..tree.tokens.len {
         tree.tokens[i].start += i32(start)
     }

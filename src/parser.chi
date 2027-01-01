@@ -101,6 +101,9 @@ pub struct State {
 
 // Of one file or of all files of a program, one after the other.
 pub struct Tree {
+    // All files of the program, one after the other. A struct cannot have the slice that C gives (38.1), so this
+    // is a copy.
+    source: []u8
     // What the lexer finds.
     tokens: List[lexer.Token]
     comments: List[lexer.Comment]
@@ -168,9 +171,9 @@ pub fn node_capacity(length: i64) -> i64 {
 }
 
 // The bytes that the list of nodes and the table of modules take in an arena.
-// A node has 28 bytes. An import has two tokens, so
-// there are at most `n / 2` for `n` tokens. The table has 4 bytes for each of
-// them and 4 for each of at most `n` places, but at least one.
+// A node has 28 bytes. An import has two tokens, so there are at most `n / 2` for
+// `n` tokens. The table has 4 bytes for each of them and 4 for each of at most `n`
+// places, but at least one.
 pub fn table_bytes(length: i64) -> i64 {
     let n = node_capacity(length)
     return n * 28 + n / 2 * 4 + n * 4 + 32
@@ -182,22 +185,21 @@ pub fn start(first_token: i32, length: i64) -> State {
 }
 
 // Adds the nodes of a file to `tree`, which has the capacity above. Its tokens are those from
-// `tree.state.at` on, and `source` is the file alone. `work` has room for the table of modules.
+// `tree.state.at` on. `work` has room for the table of modules.
 pub fn parse(
-    source: ref []u8,
     tree: mut Tree,
     work: mut Arena,
 ) -> Result[lexer.Fault] {
     let first_token = tree.state.at
     let first_node = tree.nodes.len
-    set_classes(source, mut tree.tokens, first_token)
+    set_classes(mut tree, first_token)
     var list = Children{first: tree.first, last: tree.last}
     for kind_at(tree, tree.state.at) == lexer.kind_import {
         let made = parse_import(mut tree)?
         link(mut tree, mut list, made)
     }
     if tree.nodes.len > first_node {
-        find_modules(source, mut tree, first_token, first_node, mut work)
+        find_modules(mut tree, first_token, first_node, mut work)
     }
     for kind_at(tree, tree.state.at) != kind_end {
         let made = parse_declaration(mut tree)?
@@ -211,11 +213,11 @@ pub fn parse(
 // Names.
 //
 // Gives each name its class, but not that of a module.
-fn set_classes(source: ref []u8, tokens: mut []lexer.Token, first_token: i32) {
-    for i in i64(first_token)..tokens.len {
-        let token = tokens[i]
+fn set_classes(tree: mut Tree, first_token: i32) {
+    for i in i64(first_token)..tree.tokens.len {
+        let token = tree.tokens[i]
         if token.kind == lexer.kind_name {
-            tokens[i].class = class_of(source, i64(token.start), i64(token.length))
+            tree.tokens[i].class = class_of(tree.source, i64(token.start), i64(token.length))
         }
     }
 }
@@ -254,7 +256,6 @@ fn class_of(source: ref []u8, at: i64, length: i64) -> lexer.Class {
 // hash: `heads` has the last import with it, `links` for each import the one
 // before with the same.
 fn find_modules(
-    source: ref []u8,
     tree: mut Tree,
     first_token: i32,
     first_node: i64,
@@ -277,7 +278,7 @@ fn find_modules(
         if token.kind == lexer.kind_name and tree.tokens[i + 1].kind == lexer.kind_dot and
             tree.tokens[i - 1].kind != lexer.kind_dot {
             var row = heads[i64(token.hash) % size]
-            for row != nothing and not same_text(source, token, tree.tokens[tree.nodes[first_node + i64(row)].name]) {
+            for row != nothing and not same_text(tree.source, token, tree.tokens[tree.nodes[first_node + i64(row)].name]) {
                 row = links[row]
             }
             if row != nothing {

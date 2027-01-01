@@ -17,7 +17,6 @@ pub fn capacity(length: i64) -> i64 {
 
 // `done` has an entry for each type: whether its struct is written.
 pub fn write_header(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -26,21 +25,21 @@ pub fn write_header(
     used: mut i64,
 ) {
     output.write_text("#ifndef CHIDOLI_HEADER", mut out, mut used)
-    write_guard(source, tree, facts, mut out, mut used)
+    write_guard(tree, facts, mut out, mut used)
     output.write_text("#define CHIDOLI_HEADER", mut out, mut used)
-    write_guard(source, tree, facts, mut out, mut used)
+    write_guard(tree, facts, mut out, mut used)
     output.write_text("#include <stdbool.h>\n#include <stdint.h>\n", mut out, mut used)
-    write_structs(source, parts, tree, facts, mut done, mut out, mut used)
+    write_structs(parts, tree, facts, mut done, mut out, mut used)
     for i in 0..facts.files[0].end {
         let kind = tree.nodes[facts.declarations[i].node].kind
         if kind == parser.node_start {
             output.write_text("int32_t ", mut out, mut used)
-            exports.write_name(source, tree, facts, i, mut out, mut used)
+            exports.write_name(tree, facts, i, mut out, mut used)
             output.write_text("(void *memory, int64_t memory_len_, int64_t stack);\n", mut out, mut used)
         } else if kind == parser.node_export {
             output.write_text("int32_t ", mut out, mut used)
-            exports.write_name(source, tree, facts, i, mut out, mut used)
-            write_parameters(source, parts, tree, facts, i, true, mut out, mut used)
+            exports.write_name(tree, facts, i, mut out, mut used)
+            write_parameters(parts, tree, facts, i, true, mut out, mut used)
             output.write_text(";\n", mut out, mut used)
         }
     }
@@ -49,7 +48,6 @@ pub fn write_header(
 
 // All structs that C and the library know both.
 pub fn write_structs(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -61,18 +59,17 @@ pub fn write_structs(
         if program.is_exported(tree, facts, i) {
             var child = tree.nodes[facts.declarations[i].node].child
             for tree.nodes[child].kind == parser.node_param {
-                write_struct(source, parts, tree, facts, facts.nodes[child].kind, mut done, mut out, mut used)
+                write_struct(parts, tree, facts, facts.nodes[child].kind, mut done, mut out, mut used)
                 child = tree.nodes[child].next
             }
             let result = facts.declarations[i].kind
-            write_struct(source, parts, tree, facts, result, mut done, mut out, mut used)
+            write_struct(parts, tree, facts, result, mut done, mut out, mut used)
         }
     }
 }
 
 // Two libraries have different guards. Without exports there is one name for all.
 fn write_guard(
-    source: ref []u8,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     out: mut []u8,
@@ -80,7 +77,7 @@ fn write_guard(
 ) {
     if facts.first_start != parser.nothing {
         output.write_text("_", mut out, mut used)
-        exports.write_name(source, tree, facts, facts.first_start, mut out, mut used)
+        exports.write_name(tree, facts, facts.first_start, mut out, mut used)
     }
     output.write_text("\n", mut out, mut used)
 }
@@ -88,7 +85,6 @@ fn write_guard(
 // The struct that a type is or leads to, if it has one, after those in its fields. Of a world C sees only that
 // there is such a struct.
 fn write_struct(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -104,21 +100,21 @@ fn write_struct(
     done[i32(kind)] = true
     let row = facts.types[i32(kind)]
     if row.managed {
-        write_tag(source, parts, tree, facts, kind, mut out, mut used)
+        write_tag(parts, tree, facts, kind, mut out, mut used)
         output.write_text(";\n", mut out, mut used)
         return
     }
     for i in row.first..row.first + row.length {
-        write_struct(source, parts, tree, facts, facts.fields[i].kind, mut done, mut out, mut used)
+        write_struct(parts, tree, facts, facts.fields[i].kind, mut done, mut out, mut used)
     }
-    write_tag(source, parts, tree, facts, kind, mut out, mut used)
+    write_tag(parts, tree, facts, kind, mut out, mut used)
     output.write_text(" {\n", mut out, mut used)
     for i in row.first..row.first + row.length {
         let field = facts.fields[i]
         output.write_text("    ", mut out, mut used)
-        write_base(source, parts, tree, facts, field.kind, mut out, mut used)
+        write_base(parts, tree, facts, field.kind, mut out, mut used)
         output.write_text(" ", mut out, mut used)
-        write_word(source, tree.tokens[tree.nodes[field.node].name], mut out, mut used)
+        write_word(tree.source, tree.tokens[tree.nodes[field.node].name], mut out, mut used)
         write_lengths(facts, field.kind, mut out, mut used)
         output.write_text(";\n", mut out, mut used)
     }
@@ -135,7 +131,6 @@ fn innermost(facts: ref program.Facts, t: types.Type) -> types.Type {
 }
 
 fn write_tag(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -149,12 +144,12 @@ fn write_tag(
     output.write_text("struct ", mut out, mut used)
     if file > 0 {
         let start = i64(parts[file].name)
-        output.write_source(source, start, start + i64(parts[file].name_length), mut out, mut used)
+        output.write_source(tree.source, start, start + i64(parts[file].name_length), mut out, mut used)
         output.write_text("_", mut out, mut used)
-    } else if is_macro(source, name) {
+    } else if is_macro(tree.source, name) {
         output.write_text("struct_", mut out, mut used)
     }
-    output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
+    output.write_source(tree.source, i64(name.start), i64(name.start + name.length), mut out, mut used)
 }
 
 // Whether C11 has or can have a macro with this name. Names of types begin with an upper-case letter.
@@ -211,7 +206,6 @@ fn is_word_of_c(text: ref []u8, length: i64) -> bool {
 
 // What stands before the name of a value of this type: the type of the innermost element of an array.
 fn write_base(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -221,7 +215,7 @@ fn write_base(
 ) {
     let kind = innermost(facts, t)
     if types.is_struct(facts.types, kind) {
-        write_tag(source, parts, tree, facts, kind, mut out, mut used)
+        write_tag(parts, tree, facts, kind, mut out, mut used)
     } else if kind == types.type_bool {
         output.write_text("bool", mut out, mut used)
     } else if kind == types.type_f32 {
@@ -252,7 +246,6 @@ fn write_lengths(facts: ref program.Facts, t: types.Type, out: mut []u8, used: m
 // The parameters of an exported function in C. In the C of the library they have other names, `v<row>` and `n<row>`, which are
 // no names of its own. The types are the same: C asks for that (C11 6.5.2.2).
 pub fn write_parameters(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -269,7 +262,7 @@ pub fn write_parameters(
             output.write_text(", ", mut out, mut used)
         }
         count += 1
-        write_parameter(source, parts, tree, facts, child, is_header, mut out, mut used)
+        write_parameter(parts, tree, facts, child, is_header, mut out, mut used)
         child = tree.nodes[child].next
     }
     let result = facts.declarations[function].kind
@@ -277,7 +270,7 @@ pub fn write_parameters(
         if count > 0 {
             output.write_text(", ", mut out, mut used)
         }
-        write_base(source, parts, tree, facts, result, mut out, mut used)
+        write_base(parts, tree, facts, result, mut out, mut used)
         if types.class_of(facts.types, result) == types.class_managed {
             output.write_text(" *", mut out, mut used)
         } else {
@@ -291,7 +284,6 @@ pub fn write_parameters(
 }
 
 fn write_parameter(
-    source: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -302,9 +294,9 @@ fn write_parameter(
 ) {
     let kind = facts.nodes[parameter].kind
     if not program.has_mode(tree, parameter) {
-        write_base(source, parts, tree, facts, kind, mut out, mut used)
+        write_base(parts, tree, facts, kind, mut out, mut used)
         output.write_text(" ", mut out, mut used)
-        write_name(source, tree, parameter, is_header, mut out, mut used)
+        write_name(tree, parameter, is_header, mut out, mut used)
         return
     }
     if program.mode_of(tree, parameter) == lexer.kind_ref {
@@ -323,29 +315,28 @@ fn write_parameter(
             several = true
             target = facts.types[i32(kind)].element
         }
-        write_base(source, parts, tree, facts, kind, mut out, mut used)
+        write_base(parts, tree, facts, kind, mut out, mut used)
     }
     if types.is_array(facts.types, types.base_of(facts.types, target)) {
         output.write_text(" (*", mut out, mut used)
-        write_name(source, tree, parameter, is_header, mut out, mut used)
+        write_name(tree, parameter, is_header, mut out, mut used)
         output.write_text(")", mut out, mut used)
         write_lengths(facts, target, mut out, mut used)
     } else {
         output.write_text(" *", mut out, mut used)
-        write_name(source, tree, parameter, is_header, mut out, mut used)
+        write_name(tree, parameter, is_header, mut out, mut used)
     }
     if several and not is_header {
         texts.write_label(", int64_t n", parameter, mut out, mut used)
     } else if several {
         let name = tree.tokens[tree.nodes[parameter].name]
         output.write_text(", int64_t ", mut out, mut used)
-        output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
+        output.write_source(tree.source, i64(name.start), i64(name.start + name.length), mut out, mut used)
         output.write_text("_len_", mut out, mut used)
     }
 }
 
 fn write_name(
-    source: ref []u8,
     tree: ref parser.Tree,
     parameter: i32,
     is_header: bool,
@@ -353,7 +344,7 @@ fn write_name(
     used: mut i64,
 ) {
     if is_header {
-        write_word(source, tree.tokens[tree.nodes[parameter].name], mut out, mut used)
+        write_word(tree.source, tree.tokens[tree.nodes[parameter].name], mut out, mut used)
     } else {
         texts.write_label("v", parameter, mut out, mut used)
     }
