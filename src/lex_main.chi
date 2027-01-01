@@ -26,8 +26,8 @@ export "lex_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64
             tokens: alloc_pool(mut work, lexer.token_capacity(source.len)),
             comments: alloc_pool(mut work, lexer.comment_capacity(source.len)),
         }
-        match lexer.scan(source, mut found) {
-            Ok {
+        match lexer.scan(source, lexer.one_file, mut found) {
+            Ok(count) {
                 write_items(found, mut out, mut used)
             }
             Err(fault) {

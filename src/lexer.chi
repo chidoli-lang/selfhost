@@ -158,11 +158,21 @@ pub struct Place {
     column: i64
 }
 
+// What a file may have at most (12.6). It is less if other files of its program stand before it.
+pub struct Most {
+    bytes: i64
+    // Without the inserted terminators.
+    tokens: i64
+}
+
+pub let one_file = Most{bytes: max_source, tokens: max_tokens}
+
 struct State {
     at: i64
     line: i32
     // Tokens so far, without the inserted terminators.
     count: i64
+    most: i64
     open: i64
     // Of the last word.
     hash: u32
@@ -199,12 +209,24 @@ pub fn pool_bytes(length: i64) -> i64 {
     return token_capacity(length) * (20 + 12) + comment_capacity(length) * (12 + 12) + 32
 }
 
-// Fills `out`, which is empty and has the capacities above.
-pub fn scan(source: ref []u8, out: mut Tokens) -> Result[Fault] {
-    if source.len > max_source {
-        return Err(Fault{code: 9001, at: max_source})
+// Adds the tokens of a file to `out`, which has the capacities above, and gives their number without the
+// inserted terminators. `source` is the file alone.
+pub fn scan(source: ref []u8, most: Most, out: mut Tokens) -> Result[i64, Fault] {
+    if source.len > most.bytes {
+        return Err(Fault{code: 9001, at: most.bytes})
     }
-    var s = State{at: 0, line: 1, count: 0, open: 0, hash: hash_start, previous: kind_newline, end: 0, fault: None, stopped: false}
+    var s = State{
+        at: 0,
+        line: 1,
+        count: 0,
+        most: most.tokens,
+        open: 0,
+        hash: hash_start,
+        previous: kind_newline,
+        end: 0,
+        fault: None,
+        stopped: false,
+    }
     for s.at < source.len and not s.stopped {
         let b = source[s.at]
         let next = peek(source, s.at + 1)
@@ -238,14 +260,14 @@ pub fn scan(source: ref []u8, out: mut Tokens) -> Result[Fault] {
         return Err(fault)
     }
     end_line(mut out, mut s)
-    return Ok
+    return Ok(s.count)
 }
 
-// Line and column of an offset (13.1).
-pub fn place_of(source: ref []u8, at: i64) -> Place {
+// Line and column of an offset in a file that begins at `first` (13.1).
+pub fn place_of(source: ref []u8, first: i64, at: i64) -> Place {
     var line = 1
-    var start = 0
-    for i in 0..at {
+    var start = first
+    for i in first..at {
         if source[i] == '\n' {
             line += 1
             start = i + 1
@@ -270,7 +292,7 @@ fn exceed(s: mut State) {
 
 // Ends the token that starts at `s.at` before `end`.
 fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
-    if s.count == max_tokens {
+    if s.count == s.most {
         exceed(mut s)
         return
     }

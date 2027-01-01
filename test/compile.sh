@@ -9,6 +9,8 @@
 #                addresses and undefined behavior
 #   --update     writes the tests that are the same to test/compile.txt
 #
+# COMPILE is another compiler to test than out/compile.
+#
 # A test is a file, or a directory with several modules. Its header says what is
 # expected (15.2): errors by code, line, column, order and number, programs by standard
 # output, exit code and the place of the stop. A test in test/compile.txt was the same
@@ -42,13 +44,7 @@ run_program() {
     elif ! cmp -s "$part/text" "$part/stdout"; then
         problem="other output: $(diff "$part/text" "$part/stdout" | sed -n 2p)"
     else
-        # `stop[R0101] file:3:4: text` as `stop[R0101] 3 4`.
-        FILE=$file awk '{
-            rest = substr($0, 14 + length(ENVIRON["FILE"]))
-            split(rest, place, ":")
-            if (index($0, ENVIRON["FILE"] ":") == 13) print substr($0, 1, 11), place[1], place[2]
-            else print
-        }' "$part/stderr" > "$part/place"
+        MAIN=$main awk -f test/places.awk "$part/stderr" > "$part/place"
         cmp -s "$part/want" "$part/place" ||
             problem="expected $(cat "$part/want"), got $(head -n 1 "$part/place")"
     fi
@@ -59,18 +55,17 @@ if [ "${1:-}" = --part ]; then
     shift
     part=$(mktemp -d "$COMPILE_TEMP/part.XXXXXX") || exit 1
     for file; do
-        if [ -d "$file" ]; then
-            echo "unsupported module $file"
-            continue
-        fi
-        out/compile "$file" > "$part/a.c" 2> "$part/message"
+        main=$file
+        [ ! -d "$file" ] || main=$file/main.chi
+        "${COMPILE:-out/compile}" "$main" > "$part/a.c" 2> "$part/message"
         got=$?
         if [ $got -eq 3 ]; then
-            read -r word line column feature rest < "$part/a.c"
+            read -r word line column feature module rest < "$part/a.c"
             case "$word $line$column" in
             "unsupported "*[!0-9]* | "unsupported ") word= ;;
             esac
-            if [ "$word" = unsupported ] && [ -n "$feature" ] && [ -z "$rest" ]; then
+            if [ "$word" = unsupported ] && [ -n "$feature" ] && [ -z "$rest" ] &&
+                { [ -z "$module" ] || [ -e "${main%/*}/$module" ]; }; then
                 echo "unsupported $feature $file"
             else
                 echo "DIFFERS $file: exit code 3, but $(head -n 1 "$part/a.c")"
@@ -79,7 +74,7 @@ if [ "${1:-}" = --part ]; then
         fi
         : > "$part/want"
         : > "$part/text"
-        kind=$(awk -v want="$part/want" -v text="$part/text" -f test/header.awk "$file")
+        kind=$(awk -v want="$part/want" -v text="$part/text" -f test/header.awk "$main")
         problem=
         case "$kind $got" in
         "error 1")

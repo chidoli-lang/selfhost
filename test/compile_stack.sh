@@ -3,6 +3,8 @@
 # the sandbox, after build.sh.
 #
 #   --cc <cc>   another C compiler, or one with options, such as "clang -arch x86_64"
+# COMPILE is another compiler to test than out/compile.
+#
 #   -s <k>/<n>  only one of n shares (test/share.sh)
 #   --no-run    only the reports, for a C compiler that builds for another machine
 #
@@ -24,7 +26,7 @@ if [ "${1:-}" = --part ]; then
     shift
     part=$(mktemp -d "$STACK_TEMP/part.XXXXXX") || exit 1
     for file; do
-        if ! out/compile "$file" > "$part/a.c" 2> "$part/message"; then
+        if ! "${COMPILE:-out/compile}" "$file" > "$part/a.c" 2> "$part/message"; then
             # A test with errors. What is made here has none.
             case $file in
             "$STACK_TEMP"/*) echo "DIFFERS $file: $(head -n 1 "$part/a.c")" ;;

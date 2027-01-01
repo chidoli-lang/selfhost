@@ -123,6 +123,8 @@ pub struct Row {
     twin: bool
     // A struct with a pool in it (20.2).
     managed: bool
+    // A type of a declaration without `pub`, or one with such a type in its elements or brackets (23.6).
+    hidden: bool
     // Of a type with elements the type of these, of a distinct type its base type, of an `Option` or a
     // `Result` that of its value, which is none for a `Result[E]`.
     element: Type
@@ -190,6 +192,7 @@ pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
             vague: false,
             twin: false,
             managed: false,
+            hidden: false,
             element: type_none,
             failure: type_none,
             length: 0,
@@ -218,6 +221,11 @@ fn primitive_size(kind: Type) -> i32 {
     }
     let first = select(is_signed(kind), type_i8, type_u8)
     return 1 << u32(i32(kind - first))
+}
+
+// Whether a type that another module sees may not have this one in it (23.6).
+pub fn is_hidden(table: ref Pool[Row], t: Type) -> bool {
+    return table.rows[i32(t)].hidden
 }
 
 pub fn is_known(t: Type) -> bool {
@@ -430,6 +438,7 @@ pub fn array_of(
         vague: length == unknown or inner.vague,
         twin: inner.twin,
         managed: false,
+        hidden: inner.hidden,
         element: element,
         failure: type_none,
         length: length,
@@ -483,6 +492,7 @@ pub fn with_elements(table: mut Pool[Row], found: mut Pool[pairs.Pair], form: Fo
         vague: inner.vague,
         twin: inner.twin,
         managed: false,
+        hidden: inner.hidden,
         element: element,
         failure: type_none,
         length: 0,
@@ -546,6 +556,7 @@ fn with_brackets(
         pairs.add(mut found, i32(element), key, i32(t))
         table.rows[i32(t)].element = element
         table.rows[i32(t)].failure = failure
+        table.rows[i32(t)].hidden = table.rows[i32(element)].hidden or table.rows[i32(failure)].hidden
     }
     return Made{kind: t, fits: finish_union(mut table, mut finished, fields, t)}
 }
@@ -585,6 +596,7 @@ pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
         vague: false,
         twin: false,
         managed: false,
+        hidden: false,
         element: type_unknown,
         failure: type_none,
         length: 0,

@@ -35,12 +35,20 @@ pub fn write_number(n: i64, out: mut []u8, used: mut i64) {
 
 // The line of docs/tokens.md and docs/tree.md for a file with an error.
 pub fn write_fault(source: ref []u8, fault: lexer.Fault, out: mut []u8, used: mut i64) {
-    let place = lexer.place_of(source, fault.at)
+    write_error(fault.code, lexer.place_of(source, 0, fault.at), mut out, mut used)
+    write_text("\n", mut out, mut used)
+}
+
+// The same without the end of the line.
+pub fn write_error(code: i32, place: lexer.Place, out: mut []u8, used: mut i64) {
     write_text("error E", mut out, mut used)
-    write_number(i64(fault.code), mut out, mut used)
+    write_number(i64(code), mut out, mut used)
     write_text(" ", mut out, mut used)
+    write_place(place, mut out, mut used)
+}
+
+pub fn write_place(place: lexer.Place, out: mut []u8, used: mut i64) {
     write_number(place.line, mut out, mut used)
     write_text(" ", mut out, mut used)
     write_number(place.column, mut out, mut used)
-    write_text("\n", mut out, mut used)
 }

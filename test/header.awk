@@ -7,10 +7,16 @@
     kind = "error"
     print "error", $4, $6, $8 > want
 }
+# In another file than the main module.
+/^\/\/ expect: compile-error / && NF == 9 {
+    kind = "error"
+    print "error", $4, $7, $9, $5 > want
+}
 /^\/\/ more-errors: / { print "more", $3 > want }
 /^\/\/ expect: stop / {
     kind = "stop"
-    print "stop[" $4 "] " $6 " " $8 > want
+    if (NF == 9) print "stop", $4, $7, $9, $5 > want
+    else print "stop", $4, $6, $8 > want
 }
 /^\/\/ expect: run$/ { kind = "run" }
 /^\/\/ stdout:$/ { inside = 1; next }

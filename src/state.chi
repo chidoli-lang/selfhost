@@ -10,6 +10,8 @@ import types
 pub struct State {
     // A row of `declarations`.
     declaration: i32
+    // The one that it is in.
+    file: i32
     // Of the function.
     result: types.Type
     // Whether the names of 17.2 count as doubtful.
@@ -30,6 +32,7 @@ pub struct State {
 pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
     return State{
         declaration: declaration,
+        file: facts.declarations.rows[declaration].file,
         result: types.type_none,
         doubt: doubt,
         constant: false,
@@ -74,41 +77,86 @@ pub let means_distinct: Meaning = 8
 
 pub let means_union: Meaning = 9
 
-pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, id: i32, s: ref State) -> Meaning {
-    let name = names.list.rows[id]
-    if name.local != parser.nothing {
-        return means_local
-    }
-    if s.doubt and name.doubtful and name.declaration != s.declaration {
+// A module without a name after it.
+pub let means_module: Meaning = 10
+
+// A declaration of another module that is not visible here (23.5).
+pub let means_private: Meaning = 11
+
+// What the name of a node means: one alone, or one with a module before it.
+pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, node: i32, s: ref State) -> Meaning {
+    let fact = facts.nodes.rows[node]
+    if fact.prefix == parser.nothing {
+        let id = fact.id
+        if names.list.rows[id].local != parser.nothing {
+            return means_local
+        }
+        if id < symbols.name_clock_end {
+            if s.doubt and is_taken(facts, id, s) {
+                return means_doubtful
+            }
+            let unions = id == symbols.name_option or id == symbols.name_result
+            let pools = id == symbols.name_pool or id == symbols.name_handle
+            let named = id <= symbols.name_bool or id == symbols.name_str or id == symbols.name_arena
+            let is_type = named or unions or pools or id == symbols.name_list
+            return select(is_type, means_built_in_type, means_built_in)
+        }
+        if s.doubt and id == symbols.name_main and s.file == 0 and facts.main_missing {
+            return means_doubtful
+        }
+    } else if s.doubt and facts.declarations.rows[fact.prefix].doubtful {
         return means_doubtful
     }
-    if id < symbols.name_clock_end {
-        let unions = id == symbols.name_option or id == symbols.name_result
-        let pools = id == symbols.name_pool or id == symbols.name_handle
-        let named = id <= symbols.name_bool or id == symbols.name_str or id == symbols.name_arena
-        let is_type = named or unions or pools or id == symbols.name_list
-        return select(is_type, means_built_in_type, means_built_in)
-    }
-    if name.declaration == parser.nothing {
+    if fact.declared == parser.nothing {
         return means_nothing
     }
-    let sort = program.sort_of(tree, facts, name.declaration)
-    if sort == parser.node_const {
+    return meaning_of_declaration(tree, facts, fact, s)
+}
+
+// Whether a declaration of this module tries to take a predeclared name. Then it is a doubtful one here (23.11).
+pub fn is_taken(facts: ref program.Facts, id: i32, s: ref State) -> bool {
+    if not facts.files.rows[s.file].takes_known {
+        return false
+    }
+    let row = program.declared_in(facts, s.file, id)
+    return row != parser.nothing and row != s.declaration
+}
+
+fn meaning_of_declaration(tree: ref parser.Tree, facts: ref program.Facts, fact: program.Fact, s: ref State) -> Meaning {
+    let declared = facts.declarations.rows[fact.declared]
+    let outside = fact.prefix != parser.nothing
+    let here = tree.nodes.rows[declared.node]
+    // What another module imports cannot be reached (23.4).
+    if outside and here.kind == parser.node_import {
+        return means_nothing
+    }
+    if s.doubt and declared.doubtful and fact.declared != s.declaration {
+        return means_doubtful
+    }
+    if outside and not here.public {
+        return means_private
+    }
+    if here.kind == parser.node_const {
         return means_constant
     }
-    if sort == parser.node_struct {
+    if here.kind == parser.node_struct {
         return means_struct
     }
-    if sort == parser.node_union {
+    if here.kind == parser.node_union {
         return means_union
     }
-    return select(sort == parser.node_distinct, means_distinct, means_function)
+    if here.kind == parser.node_import {
+        return means_module
+    }
+    return select(here.kind == parser.node_distinct, means_distinct, means_function)
 }
 
 // The error of a name that means something else than it should, or nothing.
 pub fn report_role(meaning: Meaning, token: i32, s: mut State) {
-    if meaning != means_doubtful {
-        report(mut s, select(meaning == means_nothing, 3001, 3005), token)
+    if meaning == means_nothing {
+        report(mut s, 3001, token)
+    } else if meaning != means_doubtful {
+        report(mut s, select(meaning == means_private, 3010, 3005), token)
     }
 }
 
@@ -124,7 +172,7 @@ pub fn bind(
     let here = tree.nodes.rows[node]
     let token = select(here.kind == parser.node_pattern, program.payload_token(here), here.name)
     let name = names.list.rows[id]
-    if id < symbols.name_clock_end or name.local != parser.nothing or name.declaration != parser.nothing {
+    if id < symbols.name_clock_end or name.local != parser.nothing or program.declared_in(facts, s.file, id) != parser.nothing {
         report(mut s, 3002, token)
         return
     }

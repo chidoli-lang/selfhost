@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compares out/compile with the official compiler itself, on programs that the tests do not
-# have: the small ones in test/programs, and long and deep ones that are made here, up to
+# have: the small ones in test/programs, those in test/small_programs.txt and test/small_modules.txt, and long and deep ones that are made here, up to
 # the limits of 12.6. Run it in the sandbox, after build.sh.
 #
 # Where both report errors, all of them must be the same, so each function in these
@@ -9,6 +9,8 @@
 # build. A program written by hand that gives only E3006, only E2006 or more than 20 errors is a
 # difference too: a part of it would not be tested. The programs in test/programs, those of test/stops.txt
 # and grid_run_* run a second time with sanitizers.
+#
+# COMPILE is another compiler to test than out/compile.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
@@ -21,21 +23,21 @@ if [ "${1:-}" = --part ]; then
     # One program: one line of result.
     file=$2
     part=$(mktemp -d "$EDGE_TEMP/part.XXXXXX") || exit 1
-    # Leaves the errors, or the place of the stop, without the texts and the help.
     places() {
-        sed -n -e 's/^\([a-z]*\)\[\([ER][0-9]*\)\] [^ ]*:\([0-9]*\):\([0-9]*\): .*/\1 \2 \3 \4/p' \
-            -e 's/^more errors: /more /p' "$1"
+        MAIN=$main awk -f test/places.awk "$1"
     }
+    main=$file
+    [ ! -d "$file" ] || main=$file/main.chi
     long=no
     case $(basename "$file") in long_*) long=yes ;; esac
     if [ $long = yes ]; then
-        "$chidoli" check "$file" > /dev/null 2> "$part/message"
+        "$chidoli" check "$main" > /dev/null 2> "$part/message"
     else
-        "$chidoli" build "$file" -o "$part/official" > /dev/null 2> "$part/message"
+        "$chidoli" build "$main" -o "$part/official" > /dev/null 2> "$part/message"
     fi
     want=$?
     places "$part/message" > "$part/want"
-    out/compile "$file" > "$part/a.c" 2> "$part/message"
+    "${COMPILE:-out/compile}" "$main" > "$part/a.c" 2> "$part/message"
     got=$?
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
@@ -351,11 +353,12 @@ done
 { repeat 'union U# {\nA\nB(u8)\n}\n' 70000; echo 'fn main() {}'; } | new long_unions
 { repeat 'fn g#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } | new long_option_types
 
-# The small programs, one after the other in one file.
-awk -v edge="$edge" "$fresh"'
-    /^=== / { if (file != "") close(file); file = edge "/small_" $2 ".chi"; fresh(file, edge); next }
+# The small programs, one after the other in one file, and those of several modules.
+awk -v folder="$edge" -v first=small_ "$fresh"'
+    /^=== / { if (file != "") close(file); file = folder "/" first $2 ".chi"; fresh(file, folder); next }
     file != "" { print > file }' \
     test/small_programs.txt
+test/split_modules.sh "$edge" small_ < test/small_modules.txt || exit 1
 # The bytes of the frames of arms, payloads and deferred calls.
 while IFS='|' read -r name text; do
     for n in 0 1 5; do
@@ -542,12 +545,13 @@ awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
 
 test/grids.sh "$edge" || exit 1
 test/grids_lost.sh "$edge" || exit 1
+test/grids_modules.sh "$edge" || exit 1
 if [ -e "$edge/twice" ]; then
     echo "compile_edge.sh: two programs have the same name:" >&2
     cat "$edge/twice" >&2
     exit 1
 fi
-{ find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
+find test/programs "$edge" -mindepth 1 -maxdepth 1 \( -name '*.chi' -o -type d \) | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
 tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 4 test/compile_edge.sh --part > "$EDGE_TEMP/results"
 grep '^DIFFERS' "$EDGE_TEMP/results" | sort

@@ -51,7 +51,8 @@ move a feature to a later one, and says so here.
 | 3 | One line `unsupported <line> <column> <feature>`: the first place that uses something not taken in yet, and its name, such as `struct` |
 | 4 | Nothing; the compiler itself stopped or got no memory. This always counts as different |
 
-An error in an imported file will need the name of that file too, from step 9.
+An error in an imported file has the name of that file after the column, as the headers of the tests write it (15.2):
+`error E3001 4 9 table.chi`. So has `unsupported`. Nothing stands there for the main module.
 
 **Errors of phases 1 to 3 come first**, as always. Then a file with anything
 unsupported in it gives only `unsupported`, whatever else is wrong. So "not done yet"
@@ -63,12 +64,41 @@ The C follows the *behavior* of section 14, not its text: the same output, stops
 codes. Its shape is free. These parts are not taken over: the check of real frames
 (11.8), `--sanitize`, `--emit-c`, `#line`, and the virtual clock.
 
+### Several files
+
+The part in Chidoli gets only memory. It cannot open a file, and a library has no way to ask C for something in the
+middle of a call. So the host program (`src/compile.c`) has the loop over the files of 23.3, and Chidoli says after
+each one which others are needed:
+
+1. The host reads the main module into one buffer.
+2. It calls `compile_next`, which checks the file that was added last (phases 1 to 3). The result is the line of an
+   error, which ends everything, or nothing. Then the modules that this file imports, and that no file before it
+   imports, are at the end of a list: each with the place of its name in the text.
+3. For the next one in the list the host looks for the entry `name.chi` in the directory of the main module, and adds
+   the file to the buffer. The entries are compared byte for byte, because a file system that does not see letter case would
+   open `A.chi` for `import a`. If there is none, the length of this row becomes -1, which is no error yet (E3008
+   belongs to phase 4). Back to 2, until the list ends.
+4. It calls `compile_run` with the whole text and the list.
+
+Everything about the language stays in Chidoli: what a name may be, what was imported already, the order and the limits.
+The host knows only files. `src/modules.chi` holds the list.
+
+**One text.** All files stand in one buffer, one after the other in this order, and their tokens, nodes and
+declarations in one pool each. A token keeps its place in the whole text and its line counted from the first file.
+Only what writes a place turns the line into a file and a line in it. So "the order of the files" is the order of the
+rows everywhere, and no later pass has a loop over files.
+
+**Each file is read twice**, once alone in step 2 and once in step 4. A call gets its memory from the work block,
+and nothing in it lives on to the next call. A struct with pools that C keeps (35.5) would save the second time. But
+its pools need their size when the first file is known, for files that may follow. What it costs is in the
+[log](../log/9-compiles-itself.md#speed-and-memory).
+
 ## Comparison with the official compiler
 
 1. **Every test file** of the official conformance suite, by its header (15.2): the errors
    with code and place, or the output and the stop of the program that was built. The words
    of messages and the help lines (13.5) are not compared.
-   Files with modules are compared from step 9. Three numbers are recorded: the same,
+   Three numbers are recorded: the same,
    unsupported (by feature), different.
 2. **Random programs**, right and wrong, compared with the official compiler itself.
    They are made by a program that its author, another agent, wrote from the specification
@@ -101,6 +131,8 @@ not changed. The details are below.
 
 | What | Choice | Reason |
 | --- | --- | --- |
+| Names of modules | A declaration is looked up by its module and its name, in the table of pairs that also finds fields and array types. A name without a module before it is asked for in the module where it stands. What `m` is in `m.x` is the import with this name, whose row knows its module | One table, and one question for both forms. A pool of names for each module would be a list of pools, which does not exist |
+| Types that are not visible | Each type has a bit for "has a struct, a union or a distinct type in it that is not `pub`", taken over from its parts when its row is made | E3011 is then one question at each visible place, however deep the type is |
 | Names | Each name gets a number when it is first seen. A pool of names, in chains by their hash. The heads of the chains are a second pool, of at most 65,536 rows. The lexer computes the hash while it reads the name. The names of the language have fixed numbers | A string cannot be stored in a struct or be a key of a map. Two numbers are compared at once, and a constant such as `name_print` can be used in a condition |
 | Visible locals | Each name has one field: the declaration that is visible now, or none. The end of a block takes its names away | No two visible locals can have the same name (4.4), so no stack of blocks is needed |
 | Types | A distinct `i32`, the row of a table. The primitive types and `str` have the first rows, in the order of their names; each struct, distinct type and different array type has one more. A row has the form, the element or base type, the length, size, alignment, depth, and whether the type needs `copy` | Two types are the same if their numbers are. An array type is looked up by element and length before it gets a row. A size, a length or the need for `copy` can be unknown (13.3), so "surely different" is a question to the table |

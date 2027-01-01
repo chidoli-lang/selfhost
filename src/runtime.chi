@@ -1,5 +1,5 @@
 // The part of the C that is the same for every program: the operations that can stop, arenas and
-// what is in them, `print`, and the start on a stack of its own. The C before `write_head` has `chd_path`,
+// what is in them, `print`, and the start on a stack of its own. The C before `write_operations` has `chd_files`,
 // the one before `write_tail` the functions, `chd_constants` and
 // `CHD_MAIN_COST`.
 
@@ -63,8 +63,14 @@ pub fn write_head(out: mut []u8, used: mut i64) {
     line("#define CHD_BUDGET 67108864", mut out, mut used)
     line("static i64 chd_used;", mut out, mut used)
     line("", mut out, mut used)
+}
+
+pub fn write_operations(out: mut []u8, used: mut i64) {
     line("static _Noreturn __attribute__((cold, noinline)) void chd_stop(const char *code, i32 line, i32 column, const char *message) {", mut out, mut used)
-    line("  dprintf(2, \"stop[%s] %s:%d:%d: %s\\n\", code, chd_path, (int)line, (int)column, message);", mut out, mut used)
+    line("  int file = (int)(sizeof chd_files / sizeof chd_files[0]) - 1;", mut out, mut used)
+    line("  while (line <= chd_files[file].lines) file--;", mut out, mut used)
+    line("  line -= chd_files[file].lines;", mut out, mut used)
+    line("  dprintf(2, \"stop[%s] %s:%d:%d: %s\\n\", code, chd_files[file].path, (int)line, (int)column, message);", mut out, mut used)
     line("  _Exit(101);", mut out, mut used)
     line("}", mut out, mut used)
     line("", mut out, mut used)

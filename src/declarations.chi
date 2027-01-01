@@ -48,19 +48,19 @@ fn takes(position: Position, form: types.Form, class: types.Class) -> bool {
 
 // What is done once.
 //
-// Lets each declaration be found by its name, but only the first one of a name (4.2).
 // Each struct, union and distinct type gets its type.
-pub fn declare(tree: ref parser.Tree, names: mut symbols.Names, facts: mut program.Facts) {
+pub fn declare(tree: ref parser.Tree, facts: mut program.Facts) {
+    facts.main_missing = true
     let count = facts.declarations.rows.len
     for i in 0..count {
         let node = facts.declarations.rows[i].node
         let id = facts.nodes.rows[node].id
-        if id >= symbols.name_clock_end and names.list.rows[id].declaration == parser.nothing {
-            names.list.rows[id].declaration = i32(i)
-        }
         let kind = tree.nodes.rows[node].kind
-        if id == symbols.name_main and facts.wrong_main == parser.nothing and not is_main(tree, node) {
-            facts.wrong_main = i32(i)
+        if id == symbols.name_main and facts.declarations.rows[i].file == 0 and kind != parser.node_import {
+            facts.main_missing = false
+            if facts.wrong_main == parser.nothing and not is_main(tree, node) {
+                facts.wrong_main = i32(i)
+            }
         }
         let has_parts = program.has_parts(kind)
         if has_parts or kind == parser.node_distinct {
@@ -69,7 +69,9 @@ pub fn declare(tree: ref parser.Tree, names: mut symbols.Names, facts: mut progr
                 form = select(kind == parser.node_struct, types.form_struct, types.form_union)
             }
             let first = facts.fields.rows.len
-            facts.declarations.rows[i].kind = types.declare(mut facts.types, form, first)
+            let declared = types.declare(mut facts.types, form, first)
+            facts.types.rows[i32(declared)].hidden = not tree.nodes.rows[node].public
+            facts.declarations.rows[i].kind = declared
         }
         if has_parts {
             declare_parts(tree, mut facts, i32(i))
@@ -117,6 +119,7 @@ pub fn check_all(
     }
     for row in 0..count {
         facts.declarations.rows[row].fault = program.no_fault
+        var s = state.begin(facts, row, doubt)
         let node = facts.declarations.rows[row].node
         if tree.nodes.rows[node].kind == parser.node_const {
             facts.nodes.rows[node].kind = types.type_unknown
@@ -126,10 +129,9 @@ pub fn check_all(
             // In a cycle with constants it is used before its fields are known.
             types.forget_copied(mut facts.types, facts.declarations.rows[row].kind)
             // A name is enough to see a pool, so this is known before the types of the fields are.
-            let managed = has_pool(tree, names, facts, node, doubt)
+            let managed = has_pool(tree, facts, node, s)
             types.set_managed(mut facts.types, facts.declarations.rows[row].kind, managed)
         }
-        var s = state.begin(facts, row, doubt)
         check_name(tree, names, facts, mut s)
         if tree.nodes.rows[node].kind == parser.node_distinct {
             check_distinct(source, tokens, tree, names, mut facts, mut s)
@@ -232,8 +234,8 @@ fn find_parts(
 }
 
 // Whether a field of this struct is written as a `Pool`.
-fn has_pool(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, node: i32, doubt: bool) -> bool {
-    if tree.nodes.rows[node].kind != parser.node_struct or doubt and names.list.rows[symbols.name_pool].doubtful {
+fn has_pool(tree: ref parser.Tree, facts: ref program.Facts, node: i32, s: ref state.State) -> bool {
+    if tree.nodes.rows[node].kind != parser.node_struct or s.doubt and state.is_taken(facts, symbols.name_pool, s) {
         return false
     }
     var child = tree.nodes.rows[node].child
@@ -303,6 +305,13 @@ fn settle_copied(tree: ref parser.Tree, facts: mut program.Facts, sorted: ref Po
     }
 }
 
+// A visible declaration has only visible types in what others see of it (23.6).
+fn check_visible(facts: ref program.Facts, declared: parser.Node, kind: types.Type, token: i32, s: mut state.State) {
+    if declared.public and types.is_hidden(facts.types, kind) {
+        state.report(mut s, 3011, token)
+    }
+}
+
 // The name of a declaration (4.1, 4.2, 4.7).
 fn check_name(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, s: mut state.State) {
     let node = facts.declarations.rows[s.declaration].node
@@ -310,15 +319,28 @@ fn check_name(tree: ref parser.Tree, names: ref symbols.Names, facts: ref progra
     let id = facts.nodes.rows[node].id
     let name = names.list.rows[id]
     let type_name = program.has_parts(here.kind) or here.kind == parser.node_distinct
-    if s.declaration == facts.wrong_main {
+    let outside = s.file != 0 and id == symbols.name_main and here.kind != parser.node_import
+    if s.declaration == facts.wrong_main or outside {
         // It can be a second `main` too, but then this is what 4.7 asks for.
         state.report(mut s, 3006, here.name)
-    } else if id < symbols.name_clock_end or name.declaration != s.declaration {
+    } else if id < symbols.name_clock_end or program.declared_in(facts, s.file, id) != s.declaration {
         state.report(mut s, 3002, here.name)
     } else if type_name and not name.pascal {
         state.report(mut s, 3004, here.name)
     } else if not type_name and not name.snake {
         state.report(mut s, 3003, here.name)
+    } else if here.kind == parser.node_import {
+        check_import(facts, here.name, mut s)
+    }
+}
+
+// 23.2, 23.7. It is looked for, so it has a target.
+fn check_import(facts: ref program.Facts, token: i32, s: mut state.State) {
+    let declared = facts.declarations.rows[s.declaration]
+    if not facts.files.rows[declared.target].exists {
+        state.report(mut s, 3008, token)
+    } else if declared.cycle == s.declaration {
+        state.report(mut s, 3009, token)
     }
 }
 
@@ -338,13 +360,13 @@ fn check_distinct(
         let before = s.errors
         let id = facts.nodes.rows[child].id
         let whole = tree.nodes.rows[child].child != parser.nothing
-        if whole and state.meaning_of(tree, names, facts, id, s) == state.means_built_in_type {
+        if whole and state.meaning_of(tree, names, facts, child, s) == state.means_built_in_type {
             state.report(mut s, 4020, tree.nodes.rows[child].first)
         }
         // The types in brackets have errors of their own, also after a doubtful `Option`.
         base = check_type(source, tokens, tree, names, mut facts, child, at_local, mut s)
         // What a declaration gives is no primitive type, whatever is wrong with it (17.2).
-        let given = names.list.rows[id].declaration != parser.nothing
+        let given = facts.nodes.rows[child].declared != parser.nothing
         if s.errors > before {
             base = types.type_unknown
         } else if not whole and (given or base == types.type_str) {
@@ -390,6 +412,7 @@ fn check_parts(
             s.outside = true
             let position = select(is_union, at_value, at_field)
             kind = check_type(source, tokens, tree, names, mut facts, field.child, position, mut s)
+            check_visible(facts, here, kind, tree.nodes.rows[field.child].first, mut s)
         }
         if row != parser.nothing {
             facts.fields.rows[row].kind = kind
@@ -445,6 +468,11 @@ fn check_constant(
             let circular = declared.cycle != parser.nothing
             kind = select(circular, types.type_unknown, facts.nodes.rows[value].kind)
         }
+    }
+    if here.child == value {
+        check_visible(facts, here, kind, here.name, mut s)
+    } else {
+        check_visible(facts, here, kind, tree.nodes.rows[here.child].first, mut s)
     }
     if declared.cycle == s.declaration {
         state.report(mut s, 7003, here.name)
@@ -514,10 +542,12 @@ fn check_head(
             let position = select(mode == lexer.kind_ref, at_local, select(mode == lexer.kind_mut, at_mut, at_passed))
             let written = tree.nodes.rows[child].child
             let kind = check_type(source, tokens, tree, names, mut facts, written, position, mut s)
+            check_visible(facts, tree.nodes.rows[node], kind, tree.nodes.rows[written].first, mut s)
             facts.nodes.rows[child].kind = kind
             count += 1
         } else {
             result = check_type(source, tokens, tree, names, mut facts, child, at_passed, mut s)
+            check_visible(facts, tree.nodes.rows[node], result, tree.nodes.rows[child].first, mut s)
         }
         child = tree.nodes.rows[child].next
     }
@@ -560,7 +590,7 @@ fn named_type(
     s: mut state.State,
 ) -> types.Type {
     let id = facts.nodes.rows[node].id
-    let meaning = state.meaning_of(tree, names, facts, id, s)
+    let meaning = state.meaning_of(tree, names, facts, node, s)
     if meaning == state.means_built_in_type {
         if id == symbols.name_str {
             return types.type_str
@@ -571,7 +601,7 @@ fn named_type(
         return types.type_i8 + types.Type(id)
     }
     if meaning == state.means_struct or meaning == state.means_union or meaning == state.means_distinct {
-        let kind = facts.declarations.rows[names.list.rows[id].declaration].kind
+        let kind = facts.declarations.rows[facts.nodes.rows[node].declared].kind
         // A distinct type without its base type is no type (13.3).
         let whole = types.is_known(types.base_of(facts.types, kind))
         return select(whole, kind, types.type_unknown)
@@ -704,7 +734,7 @@ fn written_form(tree: ref parser.Tree, names: ref symbols.Names, facts: ref prog
     }
     let id = facts.nodes.rows[node].id
     let whole = here.kind == parser.node_type and here.child != parser.nothing
-    if not whole or state.meaning_of(tree, names, facts, id, s) != state.means_built_in_type {
+    if not whole or state.meaning_of(tree, names, facts, node, s) != state.means_built_in_type {
         return types.form_primitive
     }
     if id == symbols.name_list {
@@ -726,7 +756,7 @@ fn bracket_type(
 ) -> types.Type {
     let here = tree.nodes.rows[node]
     let id = facts.nodes.rows[node].id
-    let meaning = state.meaning_of(tree, names, facts, id, s)
+    let meaning = state.meaning_of(tree, names, facts, node, s)
     if meaning != state.means_built_in_type {
         state.report_role(meaning, here.name, mut s)
         return types.type_unknown

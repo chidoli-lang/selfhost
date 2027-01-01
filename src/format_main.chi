@@ -47,9 +47,10 @@ fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer
     var tree = parser.Tree{
         nodes: alloc_pool(mut work, parser.node_capacity(source.len)),
         first: parser.nothing,
-        state: parser.start(source.len),
+        last: parser.nothing,
+        state: parser.start(0, source.len),
     }
-    lexer.scan(source, mut found)?
+    drop lexer.scan(source, lexer.one_file, mut found)?
     parser.parse(source, mut found.tokens, mut tree, mut work)?
     return layout.write(source, found, tree, mut work, mut out)
 }

@@ -124,8 +124,11 @@ pub let name_len: i32 = 91
 // All elements of a pool.
 pub let name_rows: i32 = 92
 
+// No name in a source is this one. It stands for a predeclared name after a module, which is none there.
+pub let name_outside: i32 = 93
+
 // The names that only the program has begin here.
-let name_first_own: i32 = 93
+let name_first_own: i32 = 94
 
 // The bytes of all predeclared names, and a bit more.
 let max_words = 1024
@@ -136,9 +139,8 @@ pub struct Name {
     length: i32
     // The next name in the same chain of `heads`, or `nothing`.
     next: i32
-    // The first declaration of this name, a row of `declarations`, or `nothing`. No row
-    // for a predeclared name: a declaration cannot take it (4.2).
-    declaration: i32
+    // The module with this name, a row of the modules, or `nothing`.
+    file: i32
     // The declaration that is visible here: a node, or `nothing`. There is never
     // more than one, because no local may have the name of another one that is
     // visible (4.4).
@@ -146,8 +148,6 @@ pub struct Name {
     // Whether it is snake_case, or PascalCase (4.1).
     snake: bool
     pascal: bool
-    // 17.2.
-    doubtful: bool
 }
 
 pub struct Names {
@@ -207,7 +207,7 @@ pub fn begin(names: mut Names, length: i64) {
     add_words(mut names, "Saves alloc_saves save restore append_bytes read_bytes Stop attempt ")
     add_words(mut names, "Vec2 Vec3 Vec4 dot cross sqrt ")
     add_words(mut names, "f32x4 f32x8 i32x4 i32x8 u32x4 u32x8 f64x4 f64x8 boolx4 boolx8 ")
-    add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main len rows ")
+    add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main len rows - ")
     assert(names.list.rows.len == i64(name_first_own))
 }
 
@@ -243,11 +243,10 @@ fn add_name(names: mut Names, head: i64, start: i32, length: i32, snake: bool, p
         start: start,
         length: length,
         next: names.heads.rows[head],
-        declaration: parser.nothing,
+        file: parser.nothing,
         local: parser.nothing,
         snake: snake,
         pascal: pascal,
-        doubtful: false,
     }
     drop insert(mut names.list, name)
     names.heads.rows[head] = row

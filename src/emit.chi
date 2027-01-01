@@ -27,6 +27,7 @@
 import check
 import data
 import lexer
+import modules
 import output
 import parser
 import program
@@ -69,25 +70,27 @@ struct Around {
 let long_literal: i32 = 1000
 
 // Enough for the C of a source and a path of these lengths. A name of a function is written in
-// its two heads and at its calls, and a byte of a string or the path as four characters at
-// most.
-pub fn capacity(length: i64, path_length: i64) -> i64 {
-    return parser.node_capacity(length) * bytes_for_node + 4 * (length + path_length) + runtime.max_bytes + 4096
+// its two heads and at its calls, and a byte of a string or of a path as four characters at
+// most. The path of each module has the directory of the first one in it.
+pub fn capacity(length: i64, path_length: i64, count: i64) -> i64 {
+    let paths = count * (4 * path_length + 32)
+    return parser.node_capacity(length) * bytes_for_node + 4 * length + paths + runtime.max_bytes + 4096
 }
 
 pub fn write_program(
     source: ref []u8,
     path: ref []u8,
+    parts: ref []modules.Module,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
-    names: ref symbols.Names,
     facts: ref program.Facts,
     sorted: ref Pool[i32],
     out: mut []u8,
     used: mut i64,
 ) {
-    write_path(path, mut out, mut used)
     runtime.write_head(mut out, mut used)
+    write_paths(source, path, parts, mut out, mut used)
+    runtime.write_operations(mut out, mut used)
     data.write_types(facts, mut out, mut used)
     data.write_constants(source, tokens, tree, facts, sorted, mut out, mut used)
     // A function may be called before its declaration.
@@ -104,21 +107,37 @@ pub fn write_program(
         }
     }
     output.write_text("\n#define CHD_MAIN_COST ", mut out, mut used)
-    let main_row = names.list.rows[symbols.name_main].declaration
+    let main_row = program.declared_in(facts, 0, symbols.name_main)
     output.write_number(facts.declarations.rows[main_row].cost, mut out, mut used)
     output.write_text("\n\n", mut out, mut used)
     runtime.write_tail(mut out, mut used)
 }
 
-fn write_path(path: ref []u8, out: mut []u8, used: mut i64) {
-    output.write_text("static const char chd_path[] = \"", mut out, mut used)
-    for i in 0..path.len {
-        texts.write_byte(path[i], mut out, mut used)
+// The paths of all modules, for the stops. A line in the C is counted over all files, so it says in
+// which one it is.
+fn write_paths(source: ref []u8, path: ref []u8, parts: ref []modules.Module, out: mut []u8, used: mut i64) {
+    var directory = path.len
+    for directory > 0 and path[directory - 1] != '/' {
+        directory -= 1
     }
-    output.write_text("\";\n\n", mut out, mut used)
+    output.write_text("static const struct { i32 lines; const char *path; } chd_files[] = {\n", mut out, mut used)
+    for i in 0..parts.len {
+        let part = parts[i]
+        output.write_text("  {", mut out, mut used)
+        output.write_number(i64(part.lines), mut out, mut used)
+        output.write_text(", \"", mut out, mut used)
+        for k in 0..select(i == 0, path.len, directory) {
+            texts.write_byte(path[k], mut out, mut used)
+        }
+        if i > 0 {
+            modules.write_file(source, part, mut out, mut used)
+        }
+        output.write_text("\"},\n", mut out, mut used)
+    }
+    output.write_text("};\n\n", mut out, mut used)
 }
 
-// The name of a function in C.
+// The name of a function in C. The number of a module is shorter than its name, and as different.
 fn write_function_name(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
@@ -129,7 +148,12 @@ fn write_function_name(
     used: mut i64,
 ) {
     let name = tokens.rows[tree.nodes.rows[facts.declarations.rows[function].node].name]
+    let file = facts.declarations.rows[function].file
     output.write_text("chdu_", mut out, mut used)
+    if file > 0 {
+        output.write_number(i64(file), mut out, mut used)
+        output.write_text("__", mut out, mut used)
+    }
     output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
 }
 

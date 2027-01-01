@@ -1,0 +1,89 @@
+// A program of several modules (23): every kind of declaration used from another module, modules that are used but
+// not imported here, the same name in two of them, and constants that need each other over their borders.
+import world
+import shapes
+import table
+
+let size = table.width * 2
+let corners: [table.width]shapes.Corner = [shapes.origin, shapes.far, shapes.Corner{x: 3, y: 7}]
+
+// The same name as in `shapes` and `world`.
+struct Corner {
+    x: i64
+}
+
+// The same name as in `world`, with another result.
+fn step() -> bool {
+    return true
+}
+
+fn describe(shape: ref shapes.Shape) {
+    match shape {
+        shapes.Shape.Dot {
+            print("dot")
+        }
+        shapes.Shape.Line(length) {
+            print("line")
+            print(f64(length))
+        }
+        shapes.Shape.Box(corner) {
+            print("box")
+            print(corner.x)
+            print(corner.y)
+        }
+    }
+}
+
+fn halve(n: i64) -> Result[shapes.Length, table.Problem] {
+    let half = table.half(n)?
+    return Ok(shapes.Length(f64(half)))
+}
+
+fn main() {
+    print(size)
+    print(table.total)
+    print(table.scale)
+    for i in 0..corners.len {
+        describe(shapes.Shape.Box(corners[i]))
+    }
+    describe(shapes.Shape.Dot)
+    describe(shapes.line(shapes.Length(2.5)))
+    print(step())
+    print(Corner{x: 4}.x)
+    if table.part(6) is Some(part) {
+        describe(shapes.line(shapes.Length(part)))
+    }
+    match halve(7) {
+        Ok(length) {
+            describe(shapes.line(length))
+        }
+        Err(problem) {
+            match problem {
+                table.Problem.Odd(n) {
+                    print("odd")
+                    print(n)
+                }
+                table.Problem.Empty {
+                    print("empty")
+                }
+            }
+        }
+    }
+    defer world.report("the end")
+    arena a(4096) {
+        var w = world.World{bodies: alloc_pool(mut a, 4), steps: 0}
+        let first = world.add(mut w, shapes.origin)
+        let second = world.add(mut w, shapes.far)
+        drop remove(mut w.bodies, first)
+        world.step(mut w)
+        world.step(mut w)
+        if get(w.bodies, second) is Some(body) {
+            print("body")
+            print(body.at.x)
+            print(body.at.y)
+            print(w.steps)
+        }
+        world.move_all(mut w.bodies.rows, 10)
+        print(w.bodies.rows[0].at.x)
+    }
+}
