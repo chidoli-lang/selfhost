@@ -211,6 +211,24 @@ Defects of the tests themselves:
   work block takes part in the check for overlaps, also for a function that opens no arena.
 - No error of the official compiler was found in libraries.
 
+## Independent checks
+
+Written by the session that checks the steps, not by the author.
+
+| What | Number | Different |
+| --- | --- | --- |
+| Random programs of several modules and random libraries with their C callers, on three commits (`f1f2958`, `7454480`, `f0811d1`) | about 14,800 | 2 on the first commit, both repaired; after that only the place of E4030 in "Findings" |
+| All scripts of the README on Linux x86-64, natively, with Clang 21 and GCC 15.2 and with sanitizers | 57 runs | 0; `test/writes.sh` first had to be repaired for Linux |
+| `test/self.sh` there: stage 3 and stage 2 | 5,744 files | 0 |
+| On macOS, the longer checks that the author did not repeat on the final state | all files | 0 |
+
+About half of the random libraries use something that is `unsupported`, such as `math`, so they test less than their number says.
+With GCC and the address sanitizer two programs print one more warning, about their big stack; what they do is the same.
+
+Two other agents reviewed the code. No C was wrong, no wrong program was accepted and no right one refused; what they did find is listed under "Bugs".
+
+**A break of the rules, without effect.** The author once ran the formatter and one build with the official compiler outside the sandbox, and reported it itself.
+
 ## Hard to read in the older code
 
 - `Fact.symbol` and `Fact.bad` have another meaning for each kind of node. Only the comments at the use say which one.
