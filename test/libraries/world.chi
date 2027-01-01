@@ -1,0 +1,103 @@
+// The example of 35.3, and more worlds.
+struct Vec {
+    x: f32
+    y: f32
+}
+
+struct Shot {
+    at: Vec
+    speed: Vec
+}
+
+struct World {
+    shots: Pool[Shot]
+    frame: i64
+}
+
+struct Other {
+    cells: [3]u8
+    shots: Pool[Shot]
+    bytes: Pool[u8]
+    frame: i64
+}
+
+export "game_start"
+
+export "game_open" fn open(storage: mut Arena, shots: i64) -> World {
+    return World{shots: alloc_pool(mut storage, shots), frame: 0}
+}
+
+export "game_step" fn step(world: mut World, fire: bool) -> i64 {
+    world.frame += 1
+    if fire {
+        let h = insert(mut world.shots, Shot{at: Vec{x: 0.0, y: 0.0}, speed: Vec{x: 1.0, y: 0.5}})
+    }
+    for i in 0..world.shots.rows.len {
+        world.shots.rows[i].at.x += world.shots.rows[i].speed.x
+        world.shots.rows[i].at.y += world.shots.rows[i].speed.y
+    }
+    return world.shots.rows.len
+}
+
+export "game_frame" fn frame(world: ref World) -> i64 {
+    return world.frame
+}
+
+export "game_sum" fn sum(a: ref World, b: ref World, scale: f32) -> f32 {
+    assert(scale > 0.0)
+    var all: f32 = 0.0
+    for i in 0..a.shots.rows.len {
+        all += a.shots.rows[i].at.x * scale
+    }
+    for i in 0..b.shots.rows.len {
+        all += b.shots.rows[i].at.y * scale
+    }
+    return all
+}
+
+// One stop closes both.
+export "game_both" fn both(a: mut World, b: mut World, at: i64) -> i64 {
+    a.frame += 100
+    b.frame += 1000
+    a.shots.rows[at].at.x = 9.0
+    return a.frame + b.frame
+}
+
+export "game_first" fn first(world: ref World, second: ref World, shot: i64) -> bool {
+    if get(second.shots, handle_at(world.shots, shot)) is Some(s) {
+        print(s.at.x)
+        return true
+    }
+    return false
+}
+
+// Has an arena of its own beside the one of C, and returns from inside of it.
+export "game_open_other" fn open_other(number: i64, storage: mut Arena, text: ref str, shots: i64) -> Other {
+    arena extra(64) {
+        var list: List[i64] = alloc_list(mut extra, 8)
+        for i in 0..text.len {
+            append(mut list, i)
+        }
+        if number == 7 {
+            return Other{
+                cells: [1, 2, 3],
+                shots: alloc_pool(mut storage, shots),
+                bytes: (alloc_pool(mut storage, shots)),
+                frame: list.len,
+            }
+        }
+    }
+    return (Other{
+        cells: [4, 5, 6],
+        shots: alloc_pool(mut storage, 2 * shots),
+        bytes: alloc_pool(mut storage, 1),
+        frame: number,
+    })
+}
+
+export "game_other" fn step_other(world: mut Other, byte: u8) -> i64 {
+    let h = insert(mut world.bytes, byte)
+    print(world.cells[0])
+    print(world.bytes.rows.len)
+    return world.frame
+}

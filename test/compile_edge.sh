@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compares out/compile with the official compiler itself, on programs that the tests do not
-# have: the small ones in test/programs, and long and deep ones that are made here, up to
+# have: the small ones in test/programs, those in test/small_programs.txt and test/small_modules.txt, and long and deep ones that are made here, up to
 # the limits of 12.6. Run it in the sandbox, after build.sh.
 #
 # Where both report errors, all of them must be the same, so each function in these
@@ -9,6 +9,11 @@
 # build. A program written by hand that gives only E3006, only E2006 or more than 20 errors is a
 # difference too: a part of it would not be tested. The programs in test/programs, those of test/stops.txt
 # and grid_run_* run a second time with sanitizers.
+#
+# For each program out/compile may take a minute of processor time. It needs less than a second, unless its time grows with the
+# square of something.
+#
+# COMPILE is another compiler to test than out/compile.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
@@ -21,24 +26,40 @@ if [ "${1:-}" = --part ]; then
     # One program: one line of result.
     file=$2
     part=$(mktemp -d "$EDGE_TEMP/part.XXXXXX") || exit 1
-    # Leaves the errors, or the place of the stop, without the texts and the help.
     places() {
-        sed -n -e 's/^\([a-z]*\)\[\([ER][0-9]*\)\] [^ ]*:\([0-9]*\):\([0-9]*\): .*/\1 \2 \3 \4/p' \
-            -e 's/^more errors: /more /p' "$1"
+        MAIN=$main awk -f test/places.awk "$1"
     }
+    main=$file
+    [ ! -d "$file" ] || main=$file/main.chi
     long=no
     case $(basename "$file") in long_*) long=yes ;; esac
     if [ $long = yes ]; then
-        "$chidoli" check "$file" > /dev/null 2> "$part/message"
+        "$chidoli" check "$main" > /dev/null 2> "$part/message"
     else
-        "$chidoli" build "$file" -o "$part/official" > /dev/null 2> "$part/message"
+        "$chidoli" build "$main" -o "$part/official" > /dev/null 2> "$part/message"
     fi
     want=$?
+    # `build` makes a program, which needs a `main`. A file with exports needs none in a check (35.4).
+    purpose=
+    if [ $want -ne 0 ] && grep -q '^export "' "$main"; then
+        purpose=--check
+        "$chidoli" check "$main" > /dev/null 2> "$part/message"
+        want=$?
+    fi
     places "$part/message" > "$part/want"
-    out/compile "$file" > "$part/a.c" 2> "$part/message"
+    # shellcheck disable=SC2086
+    (ulimit -t 60; exec "${COMPILE:-out/compile}" $purpose "$main") > "$part/a.c" 2> "$part/message"
     got=$?
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
+    # The name of a program that has errors says it. All others are there to run.
+    case $file in
+    test/programs/*wrong* | test/programs/*doubtful* | test/programs/*unknown* | test/programs/cycles_* | \
+        test/programs/*_twice* | test/programs/distinct_brackets* | test/programs/limit_after* | \
+        test/programs/misplaced_* | test/programs/values_missing* | test/programs/written_outside*)
+        if [ $want -eq 0 ]; then problem="has no errors"; fi ;;
+    test/programs/*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
+    esac
     case $file in
     */stops_* | */grid_run_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
     esac
@@ -64,9 +85,9 @@ if [ "${1:-}" = --part ]; then
         problem="exit code $got, official $want: $(head -c 300 "$part/want") $(cat "$part/a.c" "$part/message" | head -n 1 | head -c 300)"
     elif [ $got -ne 0 ]; then
         cmp -s "$part/want" "$part/a.c" || problem="$(diff "$part/want" "$part/a.c" | head -n 4 | tr '\n' ' ')"
-    elif [ $long = yes ]; then
+    elif [ $long = yes ] || [ -n "$purpose" ]; then
         :
-    elif ! $EDGE_CC $EDGE_FLAGS "$part/a.c" -o "$part/a" -lm 2> "$part/message"; then
+    elif ! CC=$EDGE_CC CC_FLAGS=$EDGE_FLAGS ./cc.sh "$part/a.c" -o "$part/a" 2> "$part/message"; then
         problem="C: $(head -n 1 "$part/message")"
     elif [ -s "$part/message" ]; then
         problem="a warning for the C: $(head -n 1 "$part/message")"
@@ -351,11 +372,12 @@ done
 { repeat 'union U# {\nA\nB(u8)\n}\n' 70000; echo 'fn main() {}'; } | new long_unions
 { repeat 'fn g#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } | new long_option_types
 
-# The small programs, one after the other in one file.
-awk -v edge="$edge" "$fresh"'
-    /^=== / { if (file != "") close(file); file = edge "/small_" $2 ".chi"; fresh(file, edge); next }
+# The small programs, one after the other in one file, and those of several modules.
+awk -v folder="$edge" -v first=small_ "$fresh"'
+    /^=== / { if (file != "") close(file); file = folder "/" first $2 ".chi"; fresh(file, folder); next }
     file != "" { print > file }' \
     test/small_programs.txt
+test/split_modules.sh "$edge" small_ < test/small_modules.txt || exit 1
 # The bytes of the frames of arms, payloads and deferred calls.
 while IFS='|' read -r name text; do
     for n in 0 1 5; do
@@ -542,12 +564,69 @@ awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
 
 test/grids.sh "$edge" || exit 1
 test/grids_lost.sh "$edge" || exit 1
+test/grids_modules.sh "$edge" || exit 1
+
+# 1,024 modules with the main one, and one more (12.6, 17.2). Each is the first to import the next one, so the list grows
+# while the files are read. The last one is asked for something, so it was really read.
+for most in 1023 1024; do
+    name=long_modules
+    [ $most -eq 1023 ] || name=modules_too_many
+    mkdir "$edge/$name"
+    awk -v folder="$edge/$name" -v most=$most 'BEGIN {
+        printf "import m1\nfn main() {\n    print(m1.f())\n}\n" > (folder "/main.chi")
+        for (i = 1; i <= most; i++) {
+            file = folder "/m" i ".chi"
+            if (i < most) printf "import m%d\npub fn f() -> i64 {\n    return m%d.f()\n}\n", i + 1, i + 1 > file
+            else printf "pub fn f() -> i64 {\n    return 7\n}\n" > file
+            close(file)
+        }
+    }' < /dev/null
+done
+# The same module again and again, in two files. The errors after the 20th are only counted.
+mkdir "$edge/imports_repeated"
+{ repeat 'import a\n' 160000; printf 'fn main() {\n}\n'; } > "$edge/imports_repeated/main.chi"
+repeat 'import b\n' 160000 > "$edge/imports_repeated/a.chi"
+printf 'pub fn f() {\n}\n' > "$edge/imports_repeated/b.chi"
+# The bytes and the tokens of all files together: at the limit, and one over it. Each file alone is far from it.
+for limit in bytes_0 bytes_1 tokens_0 tokens_1; do
+    name=long_$limit
+    case $limit in *_1) name=too_many_$limit ;; esac
+    mkdir "$edge/$name"
+    awk -v folder="$edge/$name" -v kind="${limit%_*}" -v more="${limit#*_}" '
+        function write(file, text) {
+            printf "%s", text > file
+            size += length(text)
+        }
+        function comments(file, bytes) {
+            for (; bytes >= 200; bytes -= 100) write(file, sprintf("//%97s\n", ""))
+            write(file, sprintf("//%" (bytes - 3) "s\n", ""))
+        }
+        function sum(file, count) {
+            for (; count > 0; count--) write(file, " + 1")
+            write(file, "\n}\n")
+        }
+        BEGIN {
+            main = folder "/main.chi"
+            other = folder "/a.chi"
+            if (kind == "bytes") {
+                write(main, "import a\nfn main() {\n}\n")
+                comments(main, 2000000)
+                comments(other, 4194304 + more - size)
+            } else {
+                # 13 tokens, 11 tokens, and two for each ` + 1`.
+                write(main, "import a\nfn main() {\n    let b = -" (more == 1 ? " -" : "") " 1")
+                sum(main, 250000)
+                write(other, "pub fn f() -> i64 {\n    return 1")
+                sum(other, 249988)
+            }
+        }' < /dev/null
+done
 if [ -e "$edge/twice" ]; then
     echo "compile_edge.sh: two programs have the same name:" >&2
     cat "$edge/twice" >&2
     exit 1
 fi
-{ find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
+find test/programs "$edge" -mindepth 1 -maxdepth 1 \( -name '*.chi' -o -type d \) | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
 tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 4 test/compile_edge.sh --part > "$EDGE_TEMP/results"
 grep '^DIFFERS' "$EDGE_TEMP/results" | sort

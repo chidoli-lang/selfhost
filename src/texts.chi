@@ -1,6 +1,8 @@
 // Small pieces of the C: types, names with a number, and numbers.
 
+import lexer
 import output
+import parser
 import program
 import types
 
@@ -61,6 +63,26 @@ pub fn write_declaration(
     output.write_text(" ", mut out, mut used)
     write_label(letter, row, mut out, mut used)
     output.write_text(";\n", mut out, mut used)
+}
+
+// The name of a function in C. The number of a module is shorter than its name, and as different.
+pub fn write_function_name(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    function: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let name = tokens.rows[tree.nodes.rows[facts.declarations.rows[function].node].name]
+    let file = facts.declarations.rows[function].file
+    output.write_text("chdu_", mut out, mut used)
+    if file > 0 {
+        output.write_number(i64(file), mut out, mut used)
+        output.write_text("__", mut out, mut used)
+    }
+    output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
 }
 
 // The member of a union for the payload of this case. One that is a struct in C is an array with one

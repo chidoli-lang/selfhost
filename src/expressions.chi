@@ -6,6 +6,7 @@
 // type.
 
 import lexer
+import exports
 import library
 import literals
 import parser
@@ -96,7 +97,7 @@ fn is_misplaced(tree: ref parser.Tree, names: ref symbols.Names, facts: ref prog
     let kind = tree.nodes.rows[node].kind
     if kind == parser.node_struct_lit or kind == parser.node_value {
         let expected = select(kind == parser.node_value, state.means_union, state.means_struct)
-        return state.meaning_of(tree, names, facts, fact.id, s) == expected
+        return state.meaning_of(tree, names, facts, node, s) == expected
     }
     return kind == parser.node_array and fact.wanted != types.type_unknown
 }
@@ -313,10 +314,11 @@ pub fn gives_value(
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: ref program.Facts,
-    id: i32,
+    node: i32,
     s: ref state.State,
 ) -> bool {
-    let meaning = state.meaning_of(tree, names, facts, id, s)
+    let id = facts.nodes.rows[node].id
+    let meaning = state.meaning_of(tree, names, facts, node, s)
     if meaning == state.means_built_in {
         return not is_only_statement(id) and id != symbols.name_none
     }
@@ -324,7 +326,10 @@ pub fn gives_value(
         return id <= symbols.name_bool
     }
     if meaning == state.means_function {
-        return facts.declarations.rows[names.list.rows[id].declaration].kind != types.type_none
+        // That of a world has an error of its own (35.3).
+        let declaration = facts.nodes.rows[node].declared
+        let opens = program.opens_world(tree, facts, declaration)
+        return facts.declarations.rows[declaration].kind != types.type_none and not opens
     }
     return meaning == state.means_distinct
 }
@@ -354,15 +359,17 @@ fn enter_call(
 ) -> i32 {
     let here = tree.nodes.rows[node]
     let id = facts.nodes.rows[node].id
-    let declaration = names.list.rows[id].declaration
-    var meaning = state.meaning_of(tree, names, facts, id, s)
+    let declaration = facts.nodes.rows[node].declared
+    var meaning = state.meaning_of(tree, names, facts, node, s)
     facts.nodes.rows[node].symbol = parser.nothing
     // Until the shape is known to be right, no argument is checked against anything (13.3).
     facts.nodes.rows[node].bad = true
     if s.constant and not is_constant_call(meaning, id) {
-        // What the name of a type gives is known to be a type, also with an error in it.
+        // What the name of a type gives is known to be a type, also with an error in it. After a module in
+        // doubt nothing is known (23.4).
         let distinct_type = declaration != parser.nothing and program.sort_of(tree, facts, declaration) == parser.node_distinct
-        if meaning != state.means_doubtful or not distinct_type {
+        let unknown = meaning == state.means_doubtful and facts.nodes.rows[node].prefix != parser.nothing
+        if not distinct_type and not unknown {
             state.report(mut s, 7002, here.name)
             return parser.nothing
         }
@@ -384,6 +391,9 @@ fn enter_call(
     }
     if id >= symbols.name_clock_end {
         facts.nodes.rows[node].symbol = declaration
+    }
+    if meaning == state.means_function and program.opens_world(tree, facts, declaration) {
+        state.report(mut s, 4038, here.name)
     }
     if count != parameters {
         state.report(mut s, 4007, here.name)
@@ -709,9 +719,8 @@ fn enter_case(
     s: mut state.State,
 ) -> i32 {
     let here = tree.nodes.rows[node]
-    let id = facts.nodes.rows[node].id
-    let declaration = names.list.rows[id].declaration
-    let meaning = state.meaning_of(tree, names, facts, id, s)
+    let declaration = facts.nodes.rows[node].declared
+    let meaning = state.meaning_of(tree, names, facts, node, s)
     facts.nodes.rows[node].symbol = declaration
     facts.nodes.rows[node].bad = true
     let count = expect_nothing(tree, mut facts, here.child)
@@ -747,9 +756,8 @@ fn enter_struct(
     s: mut state.State,
 ) -> i32 {
     let here = tree.nodes.rows[node]
-    let id = facts.nodes.rows[node].id
-    let declaration = names.list.rows[id].declaration
-    let meaning = state.meaning_of(tree, names, facts, id, s)
+    let declaration = facts.nodes.rows[node].declared
+    let meaning = state.meaning_of(tree, names, facts, node, s)
     facts.nodes.rows[node].symbol = declaration
     facts.nodes.rows[node].bad = true
     let count = expect_nothing(tree, mut facts, here.child)
@@ -767,7 +775,7 @@ fn enter_struct(
         field += 1
         part = tree.nodes.rows[part].next
     }
-    if types.is_no_value(facts.types, kind) and not starts_local(tree, node) {
+    if types.is_no_value(facts.types, kind) and not starts_local(tree, facts, node, s) {
         // Its fields are checked as in the right place (20.2).
         state.report(mut s, 4030, here.name)
     }
@@ -788,17 +796,18 @@ fn enter_struct(
     return here.child
 }
 
-// Whether this is the whole value that a `let` or a `var` of a function starts with.
-fn starts_local(tree: ref parser.Tree, node: i32) -> bool {
-    var around = tree.nodes.rows[node].parent
-    for around != parser.nothing and tree.nodes.rows[around].kind == parser.node_paren {
-        around = tree.nodes.rows[around].parent
-    }
+// Whether this is the whole value that a `let` or a `var` of a function starts with, or that of the `return` of
+// a function that opens a world (35.3).
+fn starts_local(tree: ref parser.Tree, facts: ref program.Facts, node: i32, s: ref state.State) -> bool {
+    let around = exports.whole_of(tree, node)
     if around == parser.nothing {
         return false
     }
     let kind = tree.nodes.rows[around].kind
-    return kind == parser.node_let or kind == parser.node_var
+    // With a doubtful result it can be one (17.2).
+    let doubtful = s.result == types.type_unknown and program.is_exported(tree, facts, s.declaration)
+    let opens = doubtful or program.opens_world(tree, facts, s.declaration)
+    return kind == parser.node_let or kind == parser.node_var or kind == parser.node_return and opens
 }
 
 fn enter_array(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut state.State) -> i32 {
@@ -1175,7 +1184,7 @@ fn has_failed(
     }
     // A name in doubt has an error where it stands (17.2), also that of a built-in. Only a struct
     // literal is then of a type that is just unknown.
-    if here.kind == parser.node_call and state.meaning_of(tree, names, facts, fact.id, s) == state.means_doubtful {
+    if here.kind == parser.node_call and state.meaning_of(tree, names, facts, node, s) == state.means_doubtful {
         return true
     }
     if here.kind == parser.node_call and fact.id == symbols.name_copy and has_type(facts, here.child) {
@@ -1300,7 +1309,7 @@ fn names_case(tree: ref parser.Tree, names: ref symbols.Names, facts: ref progra
     if tree.nodes.rows[node].kind != parser.node_name or id != symbols.name_none and id != symbols.name_ok {
         return false
     }
-    return state.meaning_of(tree, names, facts, id, s) == state.means_built_in
+    return state.meaning_of(tree, names, facts, node, s) == state.means_built_in
 }
 
 fn name_type(
@@ -1312,7 +1321,7 @@ fn name_type(
     s: mut state.State,
 ) -> types.Type {
     let id = facts.nodes.rows[node].id
-    let meaning = state.meaning_of(tree, names, facts, id, s)
+    let meaning = state.meaning_of(tree, names, facts, node, s)
     facts.nodes.rows[node].symbol = parser.nothing
     if names_case(tree, names, facts, node, s) {
         return empty_case_type(facts, node, token, mut s)
@@ -1323,7 +1332,7 @@ fn name_type(
         return types.type_unknown
     }
     if meaning == state.means_constant {
-        declaration = facts.declarations.rows[names.list.rows[id].declaration].node
+        declaration = facts.declarations.rows[facts.nodes.rows[node].declared].node
     } else if meaning != state.means_local {
         state.report_role(meaning, token, mut s)
         return types.type_unknown
@@ -1622,7 +1631,8 @@ fn call_type(
         if distinct_type and not (whole and has_type(facts, here.child)) {
             return types.type_unknown
         }
-        let lost = kind == types.type_none and not is_statement(tree, here)
+        let opens = program.opens_world(tree, facts, fact.symbol)
+        let lost = kind == types.type_none and not is_statement(tree, here) or opens
         return select(lost, types.type_unknown, kind)
     }
     if fact.id == symbols.name_print or fact.id == symbols.name_assert {
@@ -1673,6 +1683,7 @@ fn library_type(
     let fact = facts.nodes.rows[node]
     let second = tree.nodes.rows[here.child].next
     if library.allocates(fact.id) {
+        exports.check_arena(tree, facts, node, mut s)
         if fact.wanted != types.type_none {
             return fact.wanted
         }

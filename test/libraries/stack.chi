@@ -1,0 +1,9 @@
+// The example of 35.6 alone: the largest cost is 345, so the numbers of 35.6 and 35.12 are those of this library.
+export "stack_start"
+
+export "stack_down" fn down(n: i64) -> i64 {
+    if n == 0 {
+        return 0
+    }
+    return down(n - 1) + 1
+}

@@ -2,6 +2,7 @@
 // functions. Blocks are at most 256 deep, so they are done with calls.
 
 import declarations
+import exports
 import expressions
 import lexer
 import literals
@@ -91,7 +92,7 @@ fn check_call(
     node: i32,
     s: mut state.State,
 ) {
-    if expressions.gives_value(tree, names, facts, facts.nodes.rows[node].id, s) {
+    if expressions.gives_value(tree, names, facts, node, s) {
         // Not checked further (7.4).
         state.report(mut s, 4017, tree.nodes.rows[node].name)
     } else {
@@ -244,19 +245,21 @@ fn check_is(
     expressions.check_expression(source, tokens, tree, names, mut facts, value, alone, mut s)
     let pattern = tree.nodes.rows[value].next
     forget_payload(mut facts, pattern)
-    if expressions.has_type(facts, value) {
-        let kind = facts.nodes.rows[value].kind
-        if types.has_form(facts.types, kind, types.form_option) {
-            expressions.use_value(tokens, tree, mut facts, value, mut s)
-            let number = check_case(tokens, tree, names, facts, kind, pattern, mut s)
-            if number == types.case_none and types.is_kept(facts.types, kind) {
-                state.report(mut s, 4039, tree.nodes.rows[pattern].first)
-            }
-            if number != parser.nothing {
-                take_payload(tokens, tree, mut facts, kind, pattern, number, mut s)
-            }
-        } else {
-            state.report(mut s, 4040, state.anchor(tokens, tree, value))
+    let kind = facts.nodes.rows[value].kind
+    let is_known = expressions.has_type(facts, value)
+    let is_option = is_known and types.has_form(facts.types, kind, types.form_option)
+    if is_known and not is_option {
+        state.report(mut s, 4040, state.anchor(tokens, tree, value))
+    }
+    check_pair(tree, names, facts, pattern, mut s)
+    if is_option {
+        expressions.use_value(tokens, tree, mut facts, value, mut s)
+        let number = check_case(tokens, tree, names, facts, kind, pattern, mut s)
+        if number == types.case_none and types.is_kept(facts.types, kind) {
+            state.report(mut s, 4039, tree.nodes.rows[pattern].first)
+        }
+        if number != parser.nothing {
+            take_payload(tokens, tree, mut facts, kind, pattern, number, mut s)
         }
     }
     check_case_block(source, tokens, tree, mut names, mut facts, pattern, mut s)
@@ -292,19 +295,25 @@ fn check_match(
     let value = tree.nodes.rows[node].child
     let alone = expressions.no_type(program.role_operand)
     expressions.check_expression(source, tokens, tree, names, mut facts, value, alone, mut s)
+    let is_known = expressions.has_type(facts, value)
+    let has_cases = is_known and types.case_count(facts.types, facts.nodes.rows[value].kind) > 0
+    if is_known and not has_cases {
+        state.report(mut s, 4023, state.anchor(tokens, tree, value))
+    }
     let first = tree.nodes.rows[value].next
     var arm = first
     for arm != parser.nothing {
-        forget_payload(mut facts, tree.nodes.rows[arm].child)
+        let pattern = tree.nodes.rows[arm].child
+        forget_payload(mut facts, pattern)
+        // With a known type, the arms are checked one after the other below.
+        if not has_cases {
+            check_pair(tree, names, facts, pattern, mut s)
+        }
         arm = tree.nodes.rows[arm].next
     }
-    if expressions.has_type(facts, value) {
-        if types.case_count(facts.types, facts.nodes.rows[value].kind) == 0 {
-            state.report(mut s, 4023, state.anchor(tokens, tree, value))
-        } else {
-            expressions.use_value(tokens, tree, mut facts, value, mut s)
-            check_patterns(tokens, tree, names, mut facts, node, mut s)
-        }
+    if has_cases {
+        expressions.use_value(tokens, tree, mut facts, value, mut s)
+        check_patterns(tokens, tree, names, mut facts, node, mut s)
     }
     arm = first
     for arm != parser.nothing {
@@ -317,6 +326,16 @@ fn check_match(
 fn forget_payload(facts: mut program.Facts, pattern: i32) {
     let has_name = facts.nodes.rows[pattern].id != parser.nothing
     facts.nodes.rows[pattern].kind = select(has_name, types.type_unknown, types.type_none)
+}
+
+// What stands in a pattern after a module is looked at first, whatever the value is (23.4).
+fn check_pair(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, pattern: i32, s: mut state.State) {
+    if facts.nodes.rows[pattern].prefix != parser.nothing {
+        let meaning = state.meaning_of(tree, names, facts, pattern, s)
+        if meaning != state.means_union {
+            state.report_role(meaning, tree.nodes.rows[pattern].name, mut s)
+        }
+    }
 }
 
 // The block after a pattern, with the name for the payload.
@@ -351,9 +370,10 @@ fn check_case(
     s: mut state.State,
 ) -> i32 {
     let here = tree.nodes.rows[pattern]
-    let number = case_in(tree, names, facts, kind, pattern)
-    if number == parser.nothing {
-        let known_union = is_name_of(tree, names, facts, kind, facts.nodes.rows[pattern].symbol)
+    let number = case_in(tree, names, facts, kind, pattern, s)
+    if number == parser.nothing and is_known_pair(tree, names, facts, pattern, s) {
+        // A module and a union alone name no case.
+        let known_union = facts.nodes.rows[pattern].case_id != parser.nothing and is_name_of(tree, facts, kind, pattern)
         let code: i32 = select(known_union, 4005, 4024)
         state.report(mut s, code, select(known_union, program.case_token(tokens, here), here.first))
     }
@@ -398,7 +418,7 @@ fn check_patterns(
     // checked before (17.2).
     var arm = tree.nodes.rows[value].next
     for is_union and arm != parser.nothing {
-        let number = case_in(tree, names, facts, kind, tree.nodes.rows[arm].child)
+        let number = case_in(tree, names, facts, kind, tree.nodes.rows[arm].child, s)
         if number != parser.nothing {
             facts.fields.rows[row.first + number].seen = parser.nothing
         }
@@ -410,6 +430,7 @@ fn check_patterns(
     arm = tree.nodes.rows[value].next
     for arm != parser.nothing {
         let pattern = tree.nodes.rows[arm].child
+        check_pair(tree, names, facts, pattern, mut s)
         let number = check_case(tokens, tree, names, facts, kind, pattern, mut s)
         arm = tree.nodes.rows[arm].next
         if number == parser.nothing {
@@ -443,31 +464,38 @@ fn case_in(
     facts: ref program.Facts,
     kind: types.Type,
     pattern: i32,
+    s: ref state.State,
 ) -> i32 {
     let fact = facts.nodes.rows[pattern]
     let is_union = types.is_union(facts.types, kind)
-    if is_union != (fact.symbol != parser.nothing) or is_union and not is_name_of(tree, names, facts, kind, fact.symbol) {
+    if is_union != (fact.symbol != parser.nothing) or is_union and not is_name_of(tree, facts, kind, pattern) {
+        return parser.nothing
+    }
+    if not is_known_pair(tree, names, facts, pattern, s) {
         return parser.nothing
     }
     return types.case_of(facts.types, facts.found, kind, fact.case_id)
 }
 
-// Whether this name is that of a union type.
-fn is_name_of(
-    tree: ref parser.Tree,
-    names: ref symbols.Names,
-    facts: ref program.Facts,
-    kind: types.Type,
-    id: i32,
-) -> bool {
-    if id == parser.nothing {
-        return false
-    }
-    let declaration = names.list.rows[id].declaration
+// Whether a pattern names a union, visible or not, that is this type.
+fn is_name_of(tree: ref parser.Tree, facts: ref program.Facts, kind: types.Type, pattern: i32) -> bool {
+    let declaration = facts.nodes.rows[pattern].declared
     if declaration == parser.nothing or program.sort_of(tree, facts, declaration) != parser.node_union {
         return false
     }
     return facts.declarations.rows[declaration].kind == kind
+}
+
+// Whether a pattern has no module, or no error and no doubt in what stands after it.
+fn is_known_pair(
+    tree: ref parser.Tree,
+    names: ref symbols.Names,
+    facts: ref program.Facts,
+    pattern: i32,
+    s: ref state.State,
+) -> bool {
+    let alone = facts.nodes.rows[pattern].prefix == parser.nothing
+    return alone or state.meaning_of(tree, names, facts, pattern, s) == state.means_union
 }
 
 fn check_condition(
@@ -562,7 +590,7 @@ fn check_expression(
 // Programs.
 //
 // Adds the errors of phases 4 and 5 to `faults`, in the order of the file: one for each
-// declaration, and a missing `main` before them, at the token -1.
+// declaration, and before them what the main module has not, at the token -1.
 //
 // Declarations are checked first without doubt, to find which names are doubtful (17.2). If any
 // is, they are checked again with these names: what they give is unknown now.
@@ -575,21 +603,21 @@ pub fn check(
     around: mut order.Order,
     faults: mut Pool[program.Fault],
 ) {
-    declarations.declare(tree, mut names, mut facts)
-    order.find(tree, names, mut facts, mut around)
+    declarations.declare(tree, mut facts)
+    order.find(tree, mut facts, mut around)
     declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, false)
     if facts.too_large != parser.nothing {
         // What only a constant with an error needs has no value, and so no error from it.
-        order.find_needed(tree, names, mut facts, around)
+        order.find_needed(tree, mut facts, around)
         declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, false)
     }
-    let any = find_doubtful(mut names, facts)
+    let any = find_doubtful(mut facts)
     if not any {
         check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)
         return
     }
-    if is_main_missing(facts) {
-        drop insert(mut faults, program.Fault{code: 3006, token: parser.nothing})
+    if facts.missing != 0 {
+        drop insert(mut faults, program.Fault{code: facts.missing, token: parser.nothing})
     }
     declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, true)
     check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)
@@ -602,29 +630,20 @@ pub fn check(
 }
 
 // Marks the names of 17.2 and gives whether there are any.
-fn find_doubtful(names: mut symbols.Names, facts: ref program.Facts) -> bool {
-    var any = false
+fn find_doubtful(facts: mut program.Facts) -> bool {
+    var any = facts.missing != 0
     for i in 0..facts.declarations.rows.len {
         let declared = facts.declarations.rows[i]
         if declared.fault.code != 0 or declared.cycle != parser.nothing {
-            names.list.rows[facts.nodes.rows[declared.node].id].doubtful = true
+            // The doubt is about the name, so it is kept with the declaration that is found by it.
+            let row = program.declared_in(facts, declared.file, facts.nodes.rows[declared.node].id)
+            if row != parser.nothing {
+                facts.declarations.rows[row].doubtful = true
+            }
             any = true
         }
     }
-    if is_main_missing(facts) {
-        names.list.rows[symbols.name_main].doubtful = true
-        any = true
-    }
     return any
-}
-
-fn is_main_missing(facts: ref program.Facts) -> bool {
-    for i in 0..facts.declarations.rows.len {
-        if facts.nodes.rows[facts.declarations.rows[i].node].id == symbols.name_main {
-            return false
-        }
-    }
-    return true
 }
 
 // Checks the bodies of the functions whose head is right, and collects the errors of all

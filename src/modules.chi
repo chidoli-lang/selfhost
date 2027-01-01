@@ -1,0 +1,181 @@
+// The files of a program (23): in which order they are read, and how one file is read into the same pools
+// as all others.
+//
+// C has the files, and this part only gets their bytes. So C asks with `find_wanted` after each file which
+// modules come next (docs/compiler.md).
+
+import lexer
+import output
+import parser
+import symbols
+
+// 12.6.
+pub let max_modules = 1024
+
+// One module, in the order of 23.3; the first one is the main module. C makes the first row and fills in where
+// the text of each one is.
+pub struct Module {
+    // Among the texts of all files, one after the other. The length is -1 if there is no such file.
+    start: i64
+    length: i64
+    // Where its name stands in this text: in the first import of it. The main module has none.
+    name: i32
+    name_length: i32
+    hash: u32
+    // Its tokens, without the inserted terminators.
+    tokens: i32
+    // The number of lines in all files before it, and its first row in the pool of the nodes.
+    lines: i32
+    nodes: i32
+}
+
+// What reading a file needs in an arena beside the pools.
+pub fn file_bytes(length: i64) -> i64 {
+    return length + 8
+}
+
+// Reads one file: phases 1 to 3 of 13.3. `modules` has the rows of all files before it. An error has its place in
+// the file.
+pub fn read(
+    text: ref []u8,
+    modules: mut []Module,
+    row: i64,
+    found: mut lexer.Tokens,
+    tree: mut parser.Tree,
+    work: mut Arena,
+) -> Result[lexer.Fault] {
+    let file = modules[row]
+    let first_token = found.tokens.rows.len
+    var most = lexer.Most{bytes: lexer.max_source - file.start, tokens: lexer.max_tokens}
+    for i in 0..row {
+        most.tokens -= i64(modules[i].tokens)
+    }
+    modules[row].lines = 0
+    if row > 0 {
+        modules[row].lines = modules[row - 1].lines + count_lines(text, modules[row - 1])
+    }
+    modules[row].nodes = i32(tree.nodes.rows.len)
+    if file.length < 0 {
+        return Ok
+    }
+    var result: Result[lexer.Fault] = Ok
+    arena alone(file_bytes(file.length)) {
+        // A slice of a slice cannot be written, and the lexer needs to see the end of the file.
+        var source: []u8 = alloc_zeroed(mut alone, file.length)
+        for i in 0..file.length {
+            source[i] = text[file.start + i]
+        }
+        let count = lexer.scan(source, most, mut found)?
+        modules[row].tokens = i32(count)
+        tree.state = parser.start(i32(first_token), file.length)
+        result = parser.parse(source, mut found.tokens, mut tree, mut work)
+    }
+    // From now on the places are those among all files.
+    let lines = modules[row].lines
+    for i in first_token..found.tokens.rows.len {
+        found.tokens.rows[i].start += i32(file.start)
+        found.tokens.rows[i].line += lines
+    }
+    return result
+}
+
+// The last line counts too, also if it is empty.
+fn count_lines(text: ref []u8, file: Module) -> i32 {
+    if file.length < 0 {
+        return 0
+    }
+    var count: i32 = 1
+    for i in file.start..file.start + file.length {
+        if text[i] == '\n' {
+            count += 1
+        }
+    }
+    return count
+}
+
+// Gives each name of a module its number and the module.
+pub fn number(text: ref []u8, modules: ref []Module, count: i64, names: mut symbols.Names) {
+    for i in 1..count {
+        let file = modules[i]
+        let token = lexer.Token{
+            start: file.name,
+            length: file.name_length,
+            line: 0,
+            hash: file.hash,
+            kind: lexer.kind_name,
+            class: lexer.class_lower,
+        }
+        let id = symbols.number_of(text, token, mut names)
+        names.list.rows[id].file = i32(i)
+    }
+}
+
+// Whether an import with this name leads to a file: it has no E3002 and no E3003 (23.4). A second import of
+// the same name leads to the same one.
+pub fn is_looked_for(names: ref symbols.Names, id: i32) -> bool {
+    return id >= symbols.name_clock_end and names.list.rows[id].snake
+}
+
+// Adds a row for each module that the file just read is the first to import. All its nodes are in `tree`, and
+// it is the only one there; it begins at `start`. The error is that of 23.3. It goes before one that `read` found:
+// the parser stops there, so all imports in `tree` stand before it.
+pub fn find_wanted(
+    text: ref []u8,
+    path: ref []u8,
+    start: i64,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    modules: mut []Module,
+    count: mut i64,
+    names: mut symbols.Names,
+) -> Result[lexer.Fault] {
+    number(text, modules, count, mut names)
+    for i in 0..tree.nodes.rows.len {
+        let node = tree.nodes.rows[i]
+        if node.kind == parser.node_import {
+            let token = tokens.rows[node.name]
+            let id = symbols.number_of(text, token, mut names)
+            let known = is_main(text, token, path) or names.list.rows[id].file != parser.nothing
+            if not known and is_looked_for(names, id) {
+                if count == max_modules {
+                    return Err(lexer.Fault{code: 9001, at: i64(token.start) - start})
+                }
+                names.list.rows[id].file = i32(count)
+                modules[count] = Module{
+                    start: 0,
+                    length: -1,
+                    name: token.start,
+                    name_length: token.length,
+                    hash: token.hash,
+                    tokens: 0,
+                    lines: 0,
+                    nodes: 0,
+                }
+                count += 1
+            }
+        }
+    }
+    return Ok
+}
+
+// Whether the file of this name is that of the main module: the directory is the same, so only the last
+// part of the path counts (23.1).
+pub fn is_main(text: ref []u8, name: lexer.Token, path: ref []u8) -> bool {
+    let start = path.len - 4 - i64(name.length)
+    if start < 0 or start > 0 and path[start - 1] != '/' or not lexer.spells(path, path.len - 4, ".chi") {
+        return false
+    }
+    for i in 0..name.length {
+        if path[start + i64(i)] != text[name.start + i] {
+            return false
+        }
+    }
+    return true
+}
+
+// The name of the file of a module, if it is not the main one.
+pub fn write_file(text: ref []u8, file: Module, out: mut []u8, used: mut i64) {
+    let start = i64(file.name)
+    output.write_source(text, start, start + i64(file.name_length), mut out, mut used)
+    output.write_text(".chi", mut out, mut used)
+}

@@ -3,6 +3,8 @@
 # the sandbox, after build.sh.
 #
 #   --cc <cc>   another C compiler, or one with options, such as "clang -arch x86_64"
+# COMPILE is another compiler to test than out/compile.
+#
 #   -s <k>/<n>  only one of n shares (test/share.sh)
 #   --no-run    only the reports, for a C compiler that builds for another machine
 #
@@ -12,7 +14,9 @@
 # test/programs have, and programs made here: many values that are needed at the same time, of each
 # type, and arrays, structs and strings, in functions that call themselves, that call each other in
 # a circle, and that a small recursive function calls in one place, so that a C compiler would like
-# to put them into it, and large payloads, arms, ways out and deferred calls. These also run until their budget ends, which must be R0401 and not a crash.
+# to put them into it, and large payloads, arms, ways out and deferred calls. These also run until their budget ends, which must be
+# R0401 and not a crash. Programs with exports (35) are looked at as libraries too: there the functions that C calls and
+# the runtime have 16 KiB together.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 LC_ALL=C
@@ -24,7 +28,11 @@ if [ "${1:-}" = --part ]; then
     shift
     part=$(mktemp -d "$STACK_TEMP/part.XXXXXX") || exit 1
     for file; do
-        if ! out/compile "$file" > "$part/a.c" 2> "$part/message"; then
+        purpose=
+        [ ! -d "$file" ] || file=$file/main.chi
+        case $file in library:*) file=${file#library:}; purpose=--library ;; esac
+        # shellcheck disable=SC2086
+        if ! "${COMPILE:-out/compile}" $purpose "$file" > "$part/a.c" 2> "$part/message"; then
             # A test with errors. What is made here has none.
             case $file in
             "$STACK_TEMP"/*) echo "DIFFERS $file: $(head -n 1 "$part/a.c")" ;;
@@ -32,48 +40,24 @@ if [ "${1:-}" = --part ]; then
             esac
             continue
         fi
-        rm -f "$part/a.su"
-        # shellcheck disable=SC2086
-        if ! $STACK_CC $STACK_FLAGS -c "$part/a.c" -o "$part/a.o" 2> "$part/message"; then
-            echo "DIFFERS $file: C: $(head -n 1 "$part/message")"
+        library=
+        [ -z "$purpose" ] || library=--library
+        if ! CC=$STACK_CC CC_FLAGS=$STACK_FLAGS ./cc.sh $library --attempt "$part/frames" "$part/a.c" -o "$part/a" \
+            2> "$part/message"; then
+            echo "DIFFERS $file: $(head -n 1 "$part/message")"
             continue
         fi
-        awk -v file="$file" '
-            # A function without a report is not in the program: nothing calls it, or it does nothing.
-            FILENAME == ARGV[1] {
-                if ($1 == "#define" && $2 == "CHD_MAIN_COST") cost["chdu_main"] = $3
-                if (match($0, /chd_enter\([0-9]+/)) {
-                    n = substr($0, RSTART + 10, RLENGTH - 10)
-                    match($0, /chdu_[A-Za-z0-9_]+\(/)
-                    cost[substr($0, RSTART, RLENGTH - 1)] = n
-                }
-                next
-            }
-            {
-                n = split($0, field, "\t")
-                name = field[1]
-                sub(/^.*:/, "", name)
-                sub(/[ (].*$/, "", name)
-                # A copy or a piece that the C compiler made has more after a point.
-                sub(/\..*$/, "", name)
-                sub(/^_/, "", name)
-                if (field[3] !~ /^(static|dynamic,bounded)$/) print "DIFFERS " file ": " $0
-                if (name ~ /^chd_/ || name == "main") next
-                if (!(name in cost)) { print "DIFFERS " file ": no cost for " name; next }
-                sum[name] += field[2] + 16
-            }
-            END {
-                for (name in sum) {
-                    print "frame", sum[name], 4 * cost[name], name, file
-                    if (sum[name] > 4 * cost[name]) print "DIFFERS " file ": " name " uses " sum[name] " bytes, its cost is " cost[name]
-                }
-            }
-        ' "$part/a.c" "$part/a.su"
+        # The safe form of a build without a check must pass too.
+        # shellcheck disable=SC2086
+        $STACK_CC $STACK_FLAGS -c "$part/a.c" -o "$part/a.o" 2> "$part/message" || echo "DIFFERS $file: C"
+        awk -f frames.awk "$part/a.c" "$part/a.su" > "$part/safe"
+        sed -n "s|^fails|DIFFERS $file: alone|p; s|^wrong|DIFFERS $file:|p" "$part/safe"
+        sed -n "1s|^|attempt |p; s|^frame.*|& $file|p" "$part/frames"
+        sed -n "s|^frame.*|& $file|p" "$part/safe"
         case $file in
         "$STACK_TEMP"/*)
             # shellcheck disable=SC2086
             if [ "$STACK_RUN" = yes ]; then
-                $STACK_CC $STACK_FLAGS "$part/a.c" -o "$part/a" -lm 2> "$part/message"
                 "$part/a" > /dev/null 2> "$part/message"
                 got=$?
                 [ $got -eq 101 ] && grep -q '^stop\[R0401\]' "$part/message" ||
@@ -401,7 +385,14 @@ awk 'BEGIN {
     print "        print(large(0, mut p, mut q, mut l))\n    }\n}"
 }' > "$STACK_TEMP/made/handles.chi"
 
-{ cat test/compile.txt; find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/all"
+{ cat test/compile.txt
+  while read -r file; do
+      main=$file
+      [ ! -d "$file" ] || main=$file/main.chi
+      if grep -q '^export "' "$main"; then echo "library:$main"; fi
+  done < test/compile.txt
+  for file in test/libraries/*.chi test/libraries/*/main.chi; do echo "library:$file"; done
+  find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/all"
 test/share.sh "$share" < "$STACK_TEMP/all" > "$STACK_TEMP/files" || exit 2
 tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 4 test/compile_stack.sh --part > "$STACK_TEMP/results"
 grep '^DIFFERS' "$STACK_TEMP/results" | sort
@@ -412,6 +403,7 @@ differ=$(grep -c '^DIFFERS' "$STACK_TEMP/results")
 awk '$1 == "frame" { n++; if ($2 / $3 > most) { most = $2 / $3; line = $4 " in " $5 } }
     END { printf "functions with a frame %d, the largest part of four times the cost: %.2f, %s\n", n, most, line }' \
     "$STACK_TEMP/results" | sed "s|$STACK_TEMP/||"
+grep '^attempt' "$STACK_TEMP/results" | sort | uniq -c
 echo "files $((files)), programs $done, with errors $none, differ $differ"
 frames=$(grep -c '^frame' "$STACK_TEMP/results")
 [ "$differ" -eq 0 ] && [ "$frames" -gt 0 ] && [ $((done + none)) -eq "$files" ]

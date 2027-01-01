@@ -1,0 +1,656 @@
+Small programs of several modules for questions of step 9, compared by test/compile_edge.sh. Each begins with a line
+`=== <name>`, and each other file of it with a line `--- <file>` (test/split_modules.sh). A function has one error at
+most, because of several any one may be reported (13.3).
+=== main_as_import
+import main
+fn main() {}
+=== main_as_import_and_let
+import main
+let main = 1
+=== main_imported_back
+import a
+fn main() {
+    zork()
+}
+--- a.chi
+import main
+fn f() {
+    main.main()
+}
+fn g() {
+    main.zork()
+}
+=== import_named_as_function
+import a
+fn a() {}
+fn main() {
+    a.f()
+}
+fn g() {
+    a()
+}
+--- a.chi
+pub fn f(n: i64) {}
+=== import_named_as_builtin
+import print
+import len
+fn main() {
+    print(1)
+}
+fn g() {
+    print.f()
+}
+fn h() {
+    len.f()
+}
+--- print.chi
+pub fn f() {}
+--- len.chi
+pub fn f(n: i64) {}
+=== import_twice
+import a
+import a
+fn main() {
+    a.zork()
+}
+--- a.chi
+fn g() {
+    zork()
+}
+=== import_missing_twice
+import a
+import a
+import b
+fn main() {
+    a.zork()
+}
+fn g(x: a.T) {
+    let y: bool = 1
+}
+fn h() -> b.T {
+    return true
+}
+=== import_missing_in_two
+import a
+import gone
+fn main() {}
+--- a.chi
+import gone
+fn f() {
+    gone.g(zork)
+}
+=== unused_module_has_errors
+import a
+fn main() {}
+--- a.chi
+import b
+fn main() {}
+--- b.chi
+let main = 1
+fn f() {
+    zork()
+}
+=== no_main_in_main
+import a
+fn f() {
+    zork()
+}
+--- a.chi
+fn main() {}
+=== main_is_import_only
+import a
+import main
+--- a.chi
+fn f() {
+    zork()
+}
+=== upper_case_file
+import a
+fn main() {}
+--- A.chi
+pub fn f() {}
+=== same_type_name
+import a
+struct S {
+    v: i64
+}
+fn take(s: ref S) {}
+fn main() {
+    take(a.make())
+}
+fn back() {
+    a.take(S{v: 1})
+}
+fn right() {
+    a.take(a.make())
+}
+fn lists(s: ref []S) {
+    a.all(s)
+}
+fn options(s: ref Option[S]) {
+    a.one(s)
+}
+--- a.chi
+pub struct S {
+    v: i64
+}
+pub fn take(s: ref S) {}
+pub fn all(s: ref []S) {}
+pub fn one(s: ref Option[S]) {}
+pub fn make() -> S {
+    return S{v: 1}
+}
+=== private_through_others
+import a
+fn main() {
+    let s = a.make()
+    print(s.v)
+    print(s.inner.w)
+}
+fn named() {
+    let s: a.Inner = a.make().inner
+}
+fn taken() {
+    let s = a.make().inner
+    let y: bool = s.w
+}
+--- a.chi
+struct Inner {
+    w: i64
+}
+pub struct S {
+    v: i64
+    inner: Inner
+}
+pub fn make() -> S {
+    return S{v: 1, inner: Inner{w: 2}}
+}
+=== hidden_in_hidden
+import a
+fn main() {}
+--- a.chi
+struct P {
+    v: i64
+}
+type D = distinct i64
+pub struct A {
+    a: P
+    b: D
+    c: [2]P
+}
+pub union B {
+    One(Option[P])
+    Two(P)
+}
+pub fn f(a: ref P, b: ref []D) -> P {
+    return zork
+}
+pub fn g(a: ref P) {
+    let y: bool = 1
+}
+pub let c = P{v: 1}
+pub let d: [1]P = [P{v: 1}]
+pub let e = D(1)
+pub let h = [c]
+pub type F = distinct D
+pub struct G {
+    a: Pool[P]
+    b: Handle[P]
+}
+=== constants_over_modules
+import a
+let x = a.y + 1
+let z = 2
+fn main() {
+    print(x)
+}
+--- a.chi
+import main
+pub let y = main.z
+=== constants_in_circle
+import a
+import b
+let x = a.y
+fn main() {
+    let t: bool = x
+}
+--- a.chi
+pub let y = p
+let p = q
+let q = p
+--- b.chi
+import a
+pub let w: bool = a.y
+pub let l: [a.y]u8 = zeroed()
+=== constant_fails_in_module
+import a
+let x = a.zero / 0
+let y = 1 / a.zero
+let z: u8 = a.big
+let w = a.big + 9223372036854775807
+fn main() {}
+--- a.chi
+pub let zero = 0
+pub let big = 1000
+pub let bad: u8 = 300
+pub let worse = 1 / zero
+=== constants_too_large
+import a
+let x: [40000000]u8 = filled(1)
+fn main() {}
+--- a.chi
+let y: [40000000]u8 = filled(1)
+let z: bool = 1
+=== struct_cycle_in_module
+import a
+struct S {
+    b: a.B
+    s: S
+}
+fn main() {}
+--- a.chi
+pub struct B {
+    c: C
+}
+struct C {
+    b: B
+}
+=== assigned_constant
+import a
+fn change(x: mut i64) {}
+fn main() {
+    a.c = 1
+}
+fn f() {
+    a.s.v = 1
+}
+fn g() {
+    change(mut a.c)
+}
+fn h() {
+    change(mut a.s.v)
+}
+fn i() {
+    let s = a.s
+}
+--- a.chi
+pub struct S {
+    v: i64
+    w: [3]i64
+}
+pub let c = 1
+pub let s = S{v: 1, w: [1, 2, 3]}
+=== frames_over_modules
+import a
+fn main() {
+    let x: [2000000]i64 = zeroed()
+    a.f()
+}
+fn g() {
+    let x: [9000000]i64 = zeroed()
+}
+--- a.chi
+pub fn f() {
+    let x: [9000000]i64 = zeroed()
+}
+pub fn g() -> [9000000]i64 {
+    return zeroed()
+}
+=== uninitialized_in_module
+import a
+fn main() {
+    let x: i64
+    a.f(x)
+}
+--- a.chi
+pub fn f(x: i64) {
+    var y: i64
+    print(y)
+}
+pub fn g() -> i64 {
+    if true {
+        return 1
+    }
+}
+=== pair_of_pair
+import a
+fn main() {
+    a.b.f()
+}
+fn g() {
+    print(a.b.c)
+}
+fn h() {
+    print(a.s.v)
+}
+fn i() {
+    let y: bool = a.s.zork
+}
+fn j(x: a.b) {}
+--- a.chi
+import b
+pub struct S {
+    v: i64
+}
+pub let s = S{v: 1}
+--- b.chi
+pub let c = 1
+pub fn f() {}
+=== local_hides_module
+import a
+fn main() {
+    let a = 1
+}
+fn g(a: i64) {}
+fn h() {
+    for a in 0..2 {}
+}
+fn i() {
+    a.f()
+}
+--- a.chi
+pub fn f() {}
+=== module_as_value
+import a
+fn take(n: i64) {}
+fn main() {
+    take(a)
+}
+fn g() {
+    let x = a
+    let y: bool = x
+}
+fn h() {
+    a = 1
+}
+fn i() {
+    a()
+}
+fn j() {
+    a.f
+}
+fn k() {
+    print(a.f)
+}
+fn l() {
+    a[0] = 1
+}
+fn m() -> a {
+    return 1
+}
+--- a.chi
+pub fn f() {}
+=== stop_places
+import a
+fn main() {
+    print(a.f(1))
+    print(a.f(3))
+}
+--- a.chi
+let table: [3]i64 = [1, 2, 3]
+pub fn f(i: i64) -> i64 {
+    return table[i]
+}
+=== stop_at_call_of_module
+import a
+fn deep(n: i64) -> i64 {
+    return a.down(n + 1)
+}
+fn main() {
+    print(deep(0))
+}
+--- a.chi
+import main2
+pub fn down(n: i64) -> i64 {
+    return main2.down(n + 1)
+}
+--- main2.chi
+import a
+pub fn down(n: i64) -> i64 {
+    return n
+}
+=== recursion_over_modules
+import a
+fn main() {
+    print(a.f(0, 5))
+}
+--- a.chi
+fn g(n: i64, s: i64) -> i64 {
+    return f(n + 1, s * 3)
+}
+pub fn f(n: i64, s: i64) -> i64 {
+    return g(n + 1, s) + 1
+}
+=== order_of_constants
+import a
+import b
+let x = a.v + b.v
+fn main() {
+    print(x)
+    print(b.s.v)
+    print(a.list[2])
+}
+--- a.chi
+import c
+pub let v = c.v * 10
+pub let list: [c.v]i64 = filled(c.v)
+--- b.chi
+import c
+pub let v = c.v * 100
+pub let s = c.S{v: v}
+--- c.chi
+pub let v = base + 1
+pub struct S {
+    v: i64
+}
+let base = 2
+=== names_of_the_c
+import a
+import a_b
+fn b__f() -> i64 {
+    return 1
+}
+fn a_b() {}
+fn main() {
+    print(a.b__f())
+}
+--- a.chi
+fn b_f() -> i64 {
+    return 20
+}
+pub fn b__f() -> i64 {
+    return b_f() + 1
+}
+--- a_b.chi
+pub fn f() -> i64 {
+    return 3
+}
+=== names_of_the_c_right
+import a
+import a_b
+import m1
+fn b__f() -> i64 {
+    return 1
+}
+fn a__b__f() -> i64 {
+    return 2
+}
+fn m1__f() -> i64 {
+    return 5
+}
+fn x1__f() -> i64 {
+    return 6
+}
+fn main() {
+    print(a.b__f())
+    print(a_b.f())
+    print(b__f())
+    print(a__b__f())
+    print(m1.f())
+    print(m1__f())
+    print(x1__f())
+}
+--- a.chi
+pub fn b__f() -> i64 {
+    return 3
+}
+--- a_b.chi
+pub fn f() -> i64 {
+    return 4
+}
+--- m1.chi
+pub fn f() -> i64 {
+    return 7
+}
+=== empty_module
+import a
+fn main() {}
+--- a.chi
+=== no_end_of_line
+import a
+import b
+fn main() {
+    a.f()
+    b.f()
+}
+--- a.chi
+pub fn f() {
+    print(1)
+}
+// the end
+--- b.chi
+pub fn f() {
+    print(1 / zero())
+}
+fn zero() -> i64 {
+    return 0
+}
+=== export_elsewhere
+import a
+fn main() {}
+--- a.chi
+export "c" fn f() {}
+=== patterns_of_others
+import a
+union U {
+    A(i64)
+    B
+}
+fn main() {}
+fn f(u: ref a.U) {
+    match u {
+        U.A(p) {}
+        a.U.B {}
+    }
+}
+fn g(u: ref U) {
+    match u {
+        a.U.A(p) {}
+        U.B {}
+    }
+}
+fn h(u: ref a.U) {
+    match u {
+        A(p) {}
+        a.U.B {}
+    }
+}
+fn i(u: ref a.U) {
+    match u {
+        a.A(p) {}
+        a.U.B {}
+    }
+}
+fn j(u: ref a.U) {
+    match u {
+        a.U(p) {}
+        a.U.B {}
+    }
+}
+fn k(u: ref zork) {
+    match u {
+        a.zork.A(p) {}
+        a.U.B {}
+    }
+}
+fn l(u: ref a.U) {
+    match u {
+        a.U.A(p) {}
+        a.U.A(q) {}
+        a.U.B {}
+    }
+}
+fn m(u: ref a.U) {
+    match u {
+        a.U.A(p) {}
+    }
+}
+fn n(u: ref a.U) {
+    match u {
+        a.U.A {}
+        a.U.B(x) {}
+    }
+}
+--- a.chi
+pub union U {
+    A(i64)
+    B
+}
+=== import_named_as_end_of_main
+import ain
+fn main() {
+    print(ain.f())
+}
+--- ain.chi
+pub fn f() -> i64 {
+    return 7
+}
+=== predeclared_name_taken_in_one
+import a
+fn main() {
+    a.f()
+}
+fn g() {
+    print(select(1, 2, 3))
+}
+--- a.chi
+fn select(x: i64) -> i64 {
+    return x
+}
+pub fn f() {
+    print(select(1))
+}
+fn h() {
+    zork()
+}
+=== wrong_name_is_not_read
+import B
+import print
+fn main() {
+}
+--- B.chi
+fn f( {
+--- print.chi
+fn f( {
+=== declaration_with_a_lost_import_is_not_in_doubt
+import gone
+fn main() {
+}
+struct S {
+    v: gone.V
+}
+pub fn f(a: Handle[S]) {
+}
+=== function_with_a_lost_import_is_not_in_doubt
+import a
+import gone
+fn main() {
+}
+fn f(b: mut [][a.n - 1]f32, c: gone.V) -> Result[gone.V] {
+    return Ok
+}
+--- a.chi
+import gone
+pub fn n(b: gone.V) -> i64 {
+    return 1
+}

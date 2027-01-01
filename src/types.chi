@@ -123,6 +123,11 @@ pub struct Row {
     twin: bool
     // A struct with a pool in it (20.2).
     managed: bool
+    // A type of a declaration without `pub`, or one with such a type in its elements or brackets (23.6).
+    hidden: bool
+    // A C value (27.1): C has every value of its bytes. An unknown type counts as one, so that nothing is
+    // reported for it.
+    in_c: bool
     // Of a type with elements the type of these, of a distinct type its base type, of an `Option` or a
     // `Result` that of its value, which is none for a `Result[E]`.
     element: Type
@@ -190,6 +195,8 @@ pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
             vague: false,
             twin: false,
             managed: false,
+            hidden: false,
+            in_c: is_numeric(kind) or kind == type_unknown,
             element: type_none,
             failure: type_none,
             length: 0,
@@ -220,6 +227,11 @@ fn primitive_size(kind: Type) -> i32 {
     return 1 << u32(i32(kind - first))
 }
 
+// Whether a type that another module sees may not have this one in it (23.6).
+pub fn is_hidden(table: ref Pool[Row], t: Type) -> bool {
+    return table.rows[i32(t)].hidden
+}
+
 pub fn is_known(t: Type) -> bool {
     return t > type_unknown
 }
@@ -247,6 +259,11 @@ pub fn is_numeric(t: Type) -> bool {
 
 pub fn is_primitive(t: Type) -> bool {
     return t >= type_i8 and t <= type_bool
+}
+
+// Whether C can read and write a value of this type (27.1).
+pub fn is_in_c(table: ref Pool[Row], t: Type) -> bool {
+    return table.rows[i32(t)].in_c
 }
 
 // The base type of a distinct type; any other type itself.
@@ -405,6 +422,15 @@ pub fn is_unsure(table: ref Pool[Row], t: Type) -> bool {
     return is_known(t) and table.rows[i32(t)].vague
 }
 
+// Whether a struct with a field of an unknown type is in it. Then its size is not known.
+pub fn has_unknown(table: ref Pool[Row], t: Type) -> bool {
+    var inner = t
+    for has_elements(table, inner) {
+        inner = table.rows[i32(inner)].element
+    }
+    return is_known(inner) and is_struct(table, inner) and table.rows[i32(inner)].size == unknown
+}
+
 // Whether an array meets the limits of 5.6. They do not apply where something is unknown.
 pub fn array_fits(table: ref Pool[Row], element: Type, length: i32) -> bool {
     let row = table.rows[i32(element)]
@@ -430,6 +456,8 @@ pub fn array_of(
         vague: length == unknown or inner.vague,
         twin: inner.twin,
         managed: false,
+        hidden: inner.hidden,
+        in_c: inner.in_c and length != 0,
         element: element,
         failure: type_none,
         length: length,
@@ -483,6 +511,8 @@ pub fn with_elements(table: mut Pool[Row], found: mut Pool[pairs.Pair], form: Fo
         vague: inner.vague,
         twin: inner.twin,
         managed: false,
+        hidden: inner.hidden,
+        in_c: false,
         element: element,
         failure: type_none,
         length: 0,
@@ -546,6 +576,7 @@ fn with_brackets(
         pairs.add(mut found, i32(element), key, i32(t))
         table.rows[i32(t)].element = element
         table.rows[i32(t)].failure = failure
+        table.rows[i32(t)].hidden = table.rows[i32(element)].hidden or table.rows[i32(failure)].hidden
     }
     return Made{kind: t, fits: finish_union(mut table, mut finished, fields, t)}
 }
@@ -585,6 +616,8 @@ pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
         vague: false,
         twin: false,
         managed: false,
+        hidden: false,
+        in_c: false,
         element: type_unknown,
         failure: type_none,
         length: 0,
@@ -623,6 +656,7 @@ pub fn set_base(table: mut Pool[Row], t: Type, base: Type) {
     let inner = table.rows[i32(base)]
     table.rows[i32(t)].element = base
     table.rows[i32(t)].copied = select(is_known(base), copied_no, copied_unknown)
+    table.rows[i32(t)].in_c = inner.in_c
     table.rows[i32(t)].size = inner.size
     table.rows[i32(t)].alignment = inner.alignment
 }
@@ -638,6 +672,7 @@ pub fn round_up(n: i64, step: i64) -> i64 {
 // What a field or a payload of this type adds to the type around it, but for its size.
 fn add_part(whole: mut Row, kind: Type, part: Row) {
     whole.copied = add_copied(whole.copied, select(is_known(kind), part.copied, copied_unknown))
+    whole.in_c = whole.in_c and part.in_c
     if part.size != unknown {
         whole.alignment = select(part.alignment > whole.alignment, part.alignment, whole.alignment)
         whole.depth = select(part.depth >= whole.depth, part.depth + 1, whole.depth)
@@ -682,6 +717,7 @@ pub fn finish_struct(
 ) -> bool {
     var row = table.rows[i32(t)]
     row.copied = copied_no
+    row.in_c = row.length > 0
     row.alignment = 1
     row.depth = 1
     var size = 0

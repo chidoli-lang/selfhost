@@ -15,7 +15,7 @@ let address_cost = 16
 pub fn find_costs(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut program.Facts) {
     for i in 0..facts.declarations.rows.len {
         let function = facts.declarations.rows[i]
-        if tree.nodes.rows[function.node].kind == parser.node_fn {
+        if program.sort_of(tree, facts, i32(i)) == parser.node_fn {
             var cost = base_cost + types.size_of(facts.types, function.kind)
             for node in function.first..function.node {
                 cost += cost_of(tokens, tree, facts, node)

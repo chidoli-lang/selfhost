@@ -21,10 +21,10 @@ compiler, `out/format` gives the same bytes or the same error as `chidoli fmt`. 
 experiment was then [judged](log/4-judgement.md): AI agents can write a program of this
 size in Chidoli, and two detours are proposed as changes of the language.
 
-The second goal has begun: a [compiler](docs/compiler.md) for the part of the language
-that `src/` itself uses, so that in the end it compiles itself. So far it
-compiles programs of one module with numbers, `bool`, strings, arrays, structs, constants,
-borrows, unions, `Option`, `Result`, `match`, `?`, `defer`, arenas, slices, lists, pools, handles, `drop` and `is`; anything else is reported as `unsupported`.
+The second goal is a [compiler](docs/compiler.md) for the part of the language that `src/` itself uses. It **compiles its
+own source**: `test/self.sh` builds the lexer, the parser, the formatter and the compiler with it, and they write the same bytes
+as those that the official compiler builds. It compiles programs and libraries of several modules. What it does not know it reports
+as `unsupported`.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for
@@ -49,6 +49,12 @@ compare them with the official compiler:
 | `test/format.sh`, `test/format_edge.sh` | The layout, byte for byte: of the test files, and of files with a random layout, at the limits, very long or very deep |
 | `test/compile.sh`, `test/compile_edge.sh` | The errors of a program, or what it does when its C is built: for the test files, by their headers, and for own programs, at the limits, very long or very deep |
 | `test/changed.sh` | The same for test files in which one word was changed |
+| `test/changed.sh -m` | The same for test files that were split into modules, and for broken modules |
+| `test/library.sh` | Libraries: the header, and what a C program sees that calls each exported function with right and wrong arguments |
+| `test/exports.sh` | Libraries: the errors and the header, and that the C can be built, for the test files and grids |
+| `test/self.sh` | Not with the official compiler: the three stages of the compiler that compiles itself. `--run` gives another script the programs of stage 2 |
+| `test/attempts.sh` | Not with the official compiler: which functions 11.8 puts into others, that `cc.sh` takes the right attempt, and that it takes none without a check |
+| `test/usage.sh` | That what is no source file, such as a pipe, is refused and ends the compiler |
 | `test/compile_stack.sh` | Not with the official compiler: the real frame of each function in the C with its cost, so that a program never ends by a crash |
 | `test/writes.sh` | Not with the official compiler: how many writes `print` needs, and that short ones lose nothing |
 
@@ -57,6 +63,9 @@ They need, from commit `7c284a9f` (v0.6.0) of
 
 - `.tools/chidoli`: the compiler
 - `.tools/tests/`: a copy of `tests/v0.6.0/`
+
+`out/compile` only writes C. `./cc.sh file.c -o program` builds it with the functions inlined that 11.8 chooses, and checks the
+frames.
 
 ## License
 

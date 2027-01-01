@@ -1,3 +1,6 @@
+// This file comes before the C of the program, so it has to ask for the same functions of the system: Linux needs that.
+#define _GNU_SOURCE
+#define _DARWIN_C_SOURCE
 /* For test/writes.sh: is included before the C of a program. Every `write` and `writev` to standard output
    is reported with its size on standard error. With CHD_PART each writes at most that many bytes, and every
    third one fails with EINTR first. */

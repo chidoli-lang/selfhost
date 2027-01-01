@@ -78,8 +78,8 @@ pub struct Node {
     // The first and the last token.
     first: i32
     last: i32
-    // The token with the name, the operator or the literal, or `nothing`. For a
-    // name with a module or a union before it, the first token of all of it.
+    // The token with the name, the operator or the literal, or `nothing`. A module before the name
+    // is only in `first` (`has_module`). For a name with a union before it, that of the union.
     name: i32
     // The first child, the next one with the same parent, and the parent.
     child: i32
@@ -99,10 +99,12 @@ pub struct State {
     size: i64
 }
 
+// Of one file or of all files of a program, one after the other.
 pub struct Tree {
     nodes: Pool[Node]
-    // The first top-level declaration, or `nothing`.
+    // The first top-level declaration and the last one, or `nothing`.
     first: i32
+    last: i32
     state: State
 }
 
@@ -171,40 +173,44 @@ pub fn pool_bytes(length: i64) -> i64 {
     return n * (28 + 12) + n / 2 * 4 + n * 4 + 32
 }
 
-pub fn start(length: i64) -> State {
-    return State{at: 0, inside: 0, header: false, size: length}
+// For a file whose first token has this row.
+pub fn start(first_token: i32, length: i64) -> State {
+    return State{at: first_token, inside: 0, header: false, size: length}
 }
 
-// Fills `tree`, which is empty and has the capacity above, from the tokens of
-// `source`. `work` has room for the table of modules.
+// Adds the nodes of a file to `tree`, which has the capacity above. Its tokens are those from
+// `tree.state.at` on, and `source` is the file alone. `work` has room for the table of modules.
 pub fn parse(
     source: ref []u8,
     tokens: mut Pool[lexer.Token],
     tree: mut Tree,
     work: mut Arena,
 ) -> Result[lexer.Fault] {
-    set_classes(source, mut tokens)
-    var list = no_children
+    let first_token = tree.state.at
+    let first_node = tree.nodes.rows.len
+    set_classes(source, mut tokens, first_token)
+    var list = Children{first: tree.first, last: tree.last}
     for kind_at(tokens, tree.state.at) == lexer.kind_import {
         let made = parse_import(tokens, mut tree)?
         link(mut tree, mut list, made)
     }
-    if tree.nodes.rows.len > 0 {
-        find_modules(source, mut tokens, tree, mut work)
+    if tree.nodes.rows.len > first_node {
+        find_modules(source, mut tokens, first_token, tree, first_node, mut work)
     }
     for kind_at(tokens, tree.state.at) != kind_end {
         let made = parse_declaration(tokens, mut tree)?
         link(mut tree, mut list, made)
     }
     tree.first = list.first
+    tree.last = list.last
     return Ok
 }
 
 // Names.
 //
 // Gives each name its class, but not that of a module.
-fn set_classes(source: ref []u8, tokens: mut Pool[lexer.Token]) {
-    for i in 0..tokens.rows.len {
+fn set_classes(source: ref []u8, tokens: mut Pool[lexer.Token], first_token: i32) {
+    for i in i64(first_token)..tokens.rows.len {
         let token = tokens.rows[i]
         if token.kind == lexer.kind_name {
             tokens.rows[i].class = class_of(source, i64(token.start), i64(token.length))
@@ -242,11 +248,18 @@ fn class_of(source: ref []u8, at: i64, length: i64) -> lexer.Class {
 }
 
 // Gives the class of a module to each name of an import that stands before a `.`
-// and not after one (3.23). All nodes so far are imports. They are found by a
+// and not after one (3.23). All nodes from `first_node` on are imports. They are found by a
 // hash: `heads` has the last import with it, `links` for each import the one
 // before with the same.
-fn find_modules(source: ref []u8, tokens: mut Pool[lexer.Token], tree: ref Tree, work: mut Arena) {
-    let count = tree.nodes.rows.len
+fn find_modules(
+    source: ref []u8,
+    tokens: mut Pool[lexer.Token],
+    first_token: i32,
+    tree: ref Tree,
+    first_node: i64,
+    work: mut Arena,
+) {
+    let count = tree.nodes.rows.len - first_node
     var size = 1
     for size < count {
         size *= 2
@@ -254,16 +267,16 @@ fn find_modules(source: ref []u8, tokens: mut Pool[lexer.Token], tree: ref Tree,
     var heads: []i32 = alloc_filled(mut work, size, nothing)
     var links: []i32 = alloc_filled(mut work, count, nothing)
     for i in 0..count {
-        let slot = i64(tokens.rows[tree.nodes.rows[i].name].hash) % size
+        let slot = i64(tokens.rows[tree.nodes.rows[first_node + i].name].hash) % size
         links[i] = heads[slot]
         heads[slot] = i32(i)
     }
-    for i in 1..tokens.rows.len - 1 {
+    for i in i64(first_token) + 1..tokens.rows.len - 1 {
         let token = tokens.rows[i]
         if token.kind == lexer.kind_name and tokens.rows[i + 1].kind == lexer.kind_dot and
             tokens.rows[i - 1].kind != lexer.kind_dot {
             var row = heads[i64(token.hash) % size]
-            for row != nothing and not same_text(source, token, tokens.rows[tree.nodes.rows[row].name]) {
+            for row != nothing and not same_text(source, token, tokens.rows[tree.nodes.rows[first_node + i64(row)].name]) {
                 row = links[row]
             }
             if row != nothing {
@@ -518,12 +531,12 @@ fn parse_fn(tokens: ref Pool[lexer.Token], tree: mut Tree, first: i32) -> Result
 
 fn parse_extern(tokens: ref Pool[lexer.Token], tree: mut Tree, first: i32) -> Result[i32, lexer.Fault] {
     tree.state.at += 1
-    let symbol = expect(tokens, mut tree, lexer.kind_string)?
+    drop expect(tokens, mut tree, lexer.kind_string)?
     drop expect(tokens, mut tree, lexer.kind_fn)?
-    drop expect(tokens, mut tree, lexer.kind_name)?
+    let name = expect(tokens, mut tree, lexer.kind_name)?
     var list = no_children
     parse_signature(tokens, mut tree, mut list, max_c_parameters)?
-    let made = add(mut tree, node_extern, first, symbol, list)
+    let made = add(mut tree, node_extern, first, name, list)
     drop expect(tokens, mut tree, lexer.kind_newline)?
     return Ok(made)
 }
@@ -542,12 +555,12 @@ fn parse_export(tokens: ref Pool[lexer.Token], tree: mut Tree, first: i32) -> Re
         return Ok(start_line)
     }
     drop expect(tokens, mut tree, lexer.kind_fn)?
-    drop expect(tokens, mut tree, lexer.kind_name)?
+    let name = expect(tokens, mut tree, lexer.kind_name)?
     var list = no_children
     parse_signature(tokens, mut tree, mut list, max_c_parameters)?
     let body = parse_block(tokens, mut tree)?
     link(mut tree, mut list, body)
-    let made = add(mut tree, node_export, first, symbol, list)
+    let made = add(mut tree, node_export, first, name, list)
     return end_body(tokens, mut tree, made)
 }
 
@@ -719,6 +732,7 @@ fn parse_type(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lexe
 
 fn parse_named_type(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lexer.Fault] {
     let first = parse_name(tokens, mut tree)?
+    let name = tree.state.at - 1
     let class = tokens.rows[first].class
     // How many types the brackets have at most (3.15), or 0.
     var wanted: i32 = 0
@@ -732,7 +746,7 @@ fn parse_named_type(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32
         if wanted != 0 {
             return Err(unexpected(tokens, tree))
         }
-        return Ok(add(mut tree, node_type, first, first, list))
+        return Ok(add(mut tree, node_type, first, name, list))
     }
     let header = enter(mut tree)
     var count: i32 = 0
@@ -747,7 +761,21 @@ fn parse_named_type(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32
         drop expect(tokens, mut tree, lexer.kind_comma)?
     }
     leave(tokens, mut tree, lexer.kind_close_bracket, header)?
-    return Ok(add(mut tree, node_type, first, first, list))
+    return Ok(add(mut tree, node_type, first, name, list))
+}
+
+// Whether the name of a node has a module before it: `module.name`.
+pub fn has_module(tokens: ref Pool[lexer.Token], node: Node) -> bool {
+    let named = node.kind == node_name or node.kind == node_call or node.kind == node_value
+    if not named and node.kind != node_struct_lit and node.kind != node_type and node.kind != node_pattern {
+        return false
+    }
+    return node.first != node.name and tokens.rows[node.first].class == lexer.class_module
+}
+
+// The string with the name in C of an exported or an external function: `"c" fn name`.
+pub fn symbol_token(node: Node) -> i32 {
+    return node.name - 2
 }
 
 // A name, with a module before it or not. Gives its first token; the last one is
@@ -1114,6 +1142,7 @@ fn parse_match(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
 // The names of a case, and one for its payload in parentheses (3.18).
 fn parse_pattern(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lexer.Fault] {
     let first = parse_name(tokens, mut tree)?
+    let name = tree.state.at - 1
     if kind_at(tokens, tree.state.at) == lexer.kind_dot {
         tree.state.at += 1
         drop expect(tokens, mut tree, lexer.kind_name)?
@@ -1123,7 +1152,7 @@ fn parse_pattern(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, l
         drop expect(tokens, mut tree, lexer.kind_name)?
         leave(tokens, mut tree, lexer.kind_close_paren, header)?
     }
-    return Ok(add(mut tree, node_pattern, first, first, no_children))
+    return Ok(add(mut tree, node_pattern, first, name, no_children))
 }
 
 // With the end of its line.
@@ -1490,7 +1519,7 @@ fn parse_named(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
     var list = no_children
     if kind == lexer.kind_open_paren {
         drop parse_list(tokens, mut tree, mut list, lexer.kind_close_paren, Element.Argument)?
-        return Ok(add(mut tree, node_call, first, first, list))
+        return Ok(add(mut tree, node_call, first, at - 1, list))
     }
     if tokens.rows[at - 1].class != lexer.class_lower {
         // 3.6.
@@ -1500,14 +1529,14 @@ fn parse_named(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
             if kind_at(tokens, name + 1) == lexer.kind_open_paren {
                 drop parse_list(tokens, mut tree, mut list, lexer.kind_close_paren, Element.Payload)?
             }
-            return Ok(add(mut tree, node_value, first, first, list))
+            return Ok(add(mut tree, node_value, first, at - 1, list))
         }
         if kind == lexer.kind_open_brace and not tree.state.header {
             drop parse_list(tokens, mut tree, mut list, lexer.kind_close_brace, Element.Init)?
-            return Ok(add(mut tree, node_struct_lit, first, first, list))
+            return Ok(add(mut tree, node_struct_lit, first, at - 1, list))
         }
     }
-    return Ok(add(mut tree, node_name, first, first, list))
+    return Ok(add(mut tree, node_name, first, at - 1, list))
 }
 
 // Adds what is in the brackets, from the opening one here to `close`, to `list`.

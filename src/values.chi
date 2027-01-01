@@ -16,6 +16,16 @@ pub fn is_address(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: r
     return form != types.form_str and form != types.form_slice and program.has_mode(tokens, tree, parameter)
 }
 
+// Whether the C function copies this parameter into a local of its own at its start (14.7): an address, a slice, a
+// string or a number. The C compiler cannot know that nobody changes the struct with the parameters, so a loop would
+// read it again in each round.
+pub fn is_copied(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> bool {
+    let kind = facts.nodes.rows[parameter].kind
+    let form = facts.types.rows[i32(kind)].form
+    let small = form == types.form_str or form == types.form_slice or types.is_numeric(types.base_of(facts.types, kind))
+    return small or program.has_mode(tokens, tree, parameter)
+}
+
 pub fn is_aggregate(kind: parser.NodeKind) -> bool {
     return kind == parser.node_array or kind == parser.node_struct_lit
 }
@@ -306,8 +316,10 @@ pub fn write_text(
         } else if kind != parser.node_param {
             texts.write_label("v", declaration, mut out, mut used)
         } else if is_address(tokens, tree, facts, declaration) {
-            texts.write_label("(*p->v", declaration, mut out, mut used)
+            texts.write_label("(*v", declaration, mut out, mut used)
             output.write_text(")", mut out, mut used)
+        } else if is_copied(tokens, tree, facts, declaration) {
+            texts.write_label("v", declaration, mut out, mut used)
         } else {
             texts.write_label("p->v", declaration, mut out, mut used)
         }

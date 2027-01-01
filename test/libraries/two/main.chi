@@ -1,0 +1,24 @@
+// A library of several modules, and a second one in the same C program: nothing of one is seen by the other.
+import shapes
+import counting
+
+export "one_start"
+
+export "one_open" fn open(storage: mut Arena, count: i64) -> shapes.Scene {
+    return shapes.Scene{points: alloc_pool(mut storage, count), added: counting.first}
+}
+
+export "one_add" fn add(scene: mut shapes.Scene, point: ref shapes.Point, tag: i16) -> i64 {
+    return shapes.add(mut scene, point, shapes.Tag(tag))
+}
+
+export "one_stop" fn stop(scene: mut shapes.Scene, in_module: bool) {
+    if in_module {
+        shapes.stop(mut scene)
+    }
+    assert(scene.added < 0)
+}
+
+export "one_down" fn down(n: i64) -> i64 {
+    return counting.down(n)
+}

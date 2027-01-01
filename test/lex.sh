@@ -43,7 +43,7 @@ while IFS= read -r file; do
     esac
     [ "$status" -le 1 ] || want=unknown
 
-    out/lex "$temp/a.chi" > "$temp/items" 2> "$temp/message"
+    "${LEX:-out/lex}" "$temp/a.chi" > "$temp/items" 2> "$temp/message"
     got=$?
     problem=
     if [ $want = unknown ]; then

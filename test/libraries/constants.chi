@@ -1,0 +1,34 @@
+// Constants that no C constant can be: the first start computes them (35.10).
+export "constants_start"
+
+struct Small {
+    a: f64
+    b: [4000]u8
+}
+
+struct Big {
+    x: [150000]i64
+    y: [3]Small
+}
+
+let small = Small{a: 1.0 / 3.0, b: filled(7)}
+
+let big = Big{x: filled(9), y: [copy(small), copy(small), Small{a: 2.0, b: filled(u8(3))}]}
+
+let many: [3]Big = [copy(big), copy(big), copy(big)]
+
+let few: [2]Big = filled(copy(big))
+
+let list: [6]i32 = [1, 2, 3, 4, 5, i32(1) + 2]
+
+let none: [0]i64 = []
+
+export "constants_sum" fn sum(n: i64) -> i64 {
+    let large = many[2].x[n] + few[1].x[n] + i64(many[n].y[n].b[n])
+    return large + i64(list[n + 3]) + i64(many[n].y[2].a) + none.len
+}
+
+export "constants_copy" fn copied(n: i64, to: mut Big) -> f64 {
+    to = copy(many[n])
+    return to.y[0].a
+}

@@ -31,7 +31,7 @@ step that brings what they protect, not a step of their own.
 | 7 | Unions, `Option`, `Result`, `match`, `?`, `defer`, `ok_or`, the `checked_` functions. Payloads that are handles, and functions such as `get` that give an `Option`, come with step 8 (a slice as a payload is an error, E4020); `module.Union.Case` with step 9 |
 | 8 | Arenas, slices, lists, pools and handles; structs with a pool, their literals and `b.rows` (20); the functions of 10.5 to 10.7 and 10.10; `is_utf8`; views that must not leave their arena (9.6 and others), rows held by a loop (8.8). `get`, `remove` and `clear` have no form for maps, and `alloc_zeroed` and `alloc_filled` none for columns: both are not taken in |
 | After 8 | Section 37 of v0.6.0: `drop f(x)`, `Result[E]`, `Ok` alone, `?` without a value, `if e is Some(x) {`. Not with what is not taken in: attempts (37.6), type parameters (37.1), resources; with modules in step 9 |
-| 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. How it gets the imported files and tells a library from a program is decided at the start of this step |
+| 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. The sections "Several files", "What the program does" and "Functions that become parts of others" say what was decided at the start. `export` with `@noalloc` stays `unsupported`, as `@noalloc` is |
 | 10 | A judgement |
 
 Not taken in: generic functions and types, maps, lanes, vectors and the functions of
@@ -41,17 +41,29 @@ move a feature to a later one, and says so here.
 
 ## What the program does
 
-`out/compile <file>` writes to standard output, and its exit code says what:
+`out/compile [--library | --header | --check] <file>` writes to standard output. Without an option it makes a program,
+as `chidoli build` does, and a file without a `main` is an error. The file alone does not say what is wanted: one with
+exports and a `main` can become both (35.4).
+
+| Option | Like | Result |
+| --- | --- | --- |
+| none | `build` | The C of a program |
+| `--library` | `build --library` | The C of a library. Without an export it is E3013 |
+| `--header` | `check --c-header` | The C header |
+| `--check` | `check` | Only the errors. A file with exports needs no `main` |
+
+The exit code says what was written:
 
 | Exit code | Output |
 | --- | --- |
-| 0 | C, that the flags of 14.9 build into the program |
+| 0 | The C, that the flags of 14.9 build into the program or the library; the header; or nothing for `--check` |
 | 1 | The errors, one line `error <code> <line> <column>` for each, in the order of section 17, then `more <n>` if 17.3 asks for it |
 | 2 | Nothing; a usage error, or a file that cannot be read |
 | 3 | One line `unsupported <line> <column> <feature>`: the first place that uses something not taken in yet, and its name, such as `struct` |
 | 4 | Nothing; the compiler itself stopped or got no memory. This always counts as different |
 
-An error in an imported file will need the name of that file too, from step 9.
+An error in an imported file has the name of that file after the column, as the headers of the tests write it (15.2):
+`error E3001 4 9 table.chi`. So has `unsupported`. Nothing stands there for the main module.
 
 **Errors of phases 1 to 3 come first**, as always. Then a file with anything
 unsupported in it gives only `unsupported`, whatever else is wrong. So "not done yet"
@@ -60,15 +72,43 @@ measure of what is missing. A list of all features by step says which of them ma
 be `unsupported`. One of a step that is done counts as different.
 
 The C follows the *behavior* of section 14, not its text: the same output, stops and exit
-codes. Its shape is free. These parts are not taken over: the check of real frames
-(11.8), `--sanitize`, `--emit-c`, `#line`, and the virtual clock.
+codes. Its shape is free. These parts are not taken over: `--sanitize`, `--emit-c`, `#line`, and the virtual clock.
+
+### Several files
+
+The part in Chidoli gets only memory. It cannot open a file, and a library has no way to ask C for something in the
+middle of a call. So the host program (`src/compile.c`) has the loop over the files of 23.3, and Chidoli says after
+each one which others are needed:
+
+1. The host reads the main module into one buffer.
+2. It calls `compile_next`, which checks the file that was added last (phases 1 to 3). The result is the line of an
+   error, which ends everything, or nothing. Then the modules that this file imports, and that no file before it
+   imports, are at the end of a list: each with the place of its name in the text.
+3. For the next one in the list the host looks for the entry `name.chi` in the directory of the main module, and adds
+   the file to the buffer. The entries are compared byte for byte, because a file system that does not see letter case would
+   open `A.chi` for `import a`. If there is none, the length of this row becomes -1, which is no error yet (E3008
+   belongs to phase 4). Back to 2, until the list ends.
+4. It calls `compile_run` with the whole text and the list.
+
+Everything about the language stays in Chidoli: what a name may be, what was imported already, the order and the limits.
+The host knows only files. `src/modules.chi` holds the list.
+
+**One text.** All files stand in one buffer, one after the other in this order, and their tokens, nodes and
+declarations in one pool each. A token keeps its place in the whole text and its line counted from the first file.
+Only what writes a place turns the line into a file and a line in it. So "the order of the files" is the order of the
+rows everywhere, and no later pass has a loop over files.
+
+**Each file is read twice**, once alone in step 2 and once in step 4. A call gets its memory from the work block,
+and nothing in it lives on to the next call. A struct with pools that C keeps (35.3) would save the second time. But
+its pools need their size when the first file is known, for files that may follow. What it costs is in the
+[log](../log/9-compiles-itself.md#speed-and-memory).
 
 ## Comparison with the official compiler
 
 1. **Every test file** of the official conformance suite, by its header (15.2): the errors
    with code and place, or the output and the stop of the program that was built. The words
    of messages and the help lines (13.5) are not compared.
-   Files with modules are compared from step 9. Three numbers are recorded: the same,
+   Three numbers are recorded: the same,
    unsupported (by feature), different.
 2. **Random programs**, right and wrong, compared with the official compiler itself.
    They are made by a program that its author, another agent, wrote from the specification
@@ -90,7 +130,7 @@ error count as much as those that run, and each step says how many of each there
 ## Shape
 
 ```text
-tokens, tree -> names -> types -> constants -> flow -> costs -> C
+tokens, tree -> names -> types -> constants -> flow -> costs -> inlining -> C
 ```
 
 The lexer and the parser stay as they are. Each arrow is a module or a few, and what one finds is
@@ -101,6 +141,8 @@ not changed. The details are below.
 
 | What | Choice | Reason |
 | --- | --- | --- |
+| Names of modules | A declaration is looked up by its module and its name, in the table of pairs that also finds fields and array types. A name without a module before it is asked for in the module where it stands. What `m` is in `m.x` is the import with this name, whose row knows its module | One table, and one question for both forms. A pool of names for each module would be a list of pools, which does not exist |
+| Types that are not visible | Each type has a bit for "has a struct, a union or a distinct type in it that is not `pub`", taken over from its parts when its row is made | E3011 is then one question at each visible place, however deep the type is |
 | Names | Each name gets a number when it is first seen. A pool of names, in chains by their hash. The heads of the chains are a second pool, of at most 65,536 rows. The lexer computes the hash while it reads the name. The names of the language have fixed numbers | A string cannot be stored in a struct or be a key of a map. Two numbers are compared at once, and a constant such as `name_print` can be used in a condition |
 | Visible locals | Each name has one field: the declaration that is visible now, or none. The end of a block takes its names away | No two visible locals can have the same name (4.4), so no stack of blocks is needed |
 | Types | A distinct `i32`, the row of a table. The primitive types and `str` have the first rows, in the order of their names; each struct, distinct type and different array type has one more. A row has the form, the element or base type, the length, size, alignment, depth, and whether the type needs `copy` | Two types are the same if their numbers are. An array type is looked up by element and length before it gets a row. A size, a length or the need for `copy` can be unknown (13.3), so "surely different" is a question to the table |
@@ -211,15 +253,54 @@ A long array literal is written through a pointer that is hidden from the C comp
 going into one variable. The same happens with tens of thousands of single assignments to one array
 in one function; those are left as they are.
 
-Every function is `noinline`. Its frame is then at most four times its cost, which
-`test/compile_stack.sh` checks with the reports of the C compiler (11.8). Without this, clang may put a function
-with a large frame into a small one that calls itself, and the stack ends before the budget does.
-The rule of 11.8 for functions that may be put into others asks for a second build when a frame is too
-large. `out/compile` does not see the frames, so this is left to step 9. It costs most in a small function with a loop of
-`append` to a list that is a parameter ([log](../log/8-arenas-and-pools.md#independent-checks-and-review)).
+**Functions that become parts of others (11.8).** The frame of a function may be at most four times its cost. If clang puts
+a function with a large frame into a small one that calls itself, the stack ends before the budget does. So the rule of 11.8
+says which functions may be put into others, and asks for another build if a frame is too large. That needs the reports of the C
+compiler, which `out/compile` never sees. The work is split:
 
-**Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
-each line, so the compiler needs no file but its input.
+- `out/compile` decides which functions to inline ([`src/inlining.chi`](../src/inlining.chi)), and writes the C **once**. Each head
+  begins with `CHD_INSIDE` or `CHD_FUNCTION`, whose meaning depends on the macro `CHD_ATTEMPT`, and has the cost in a comment.
+- [`cc.sh`](../cc.sh) starts the C compiler, with the attempts of 11.8 one after the other, reads the frames with
+  [`frames.awk`](../frames.awk), and takes the first attempt in which every function passes. Each function that is not put into others needs a
+  report, or the build fails: a C compiler that says nothing about its frames has shown nothing. What the C of an export
+  needs for itself may have 16 KiB together, the start too, and with the constants 48 KiB (35.10). All functions of the
+  runtime together may have 16 KiB, which is stricter than the 32 KiB with the C library that 35.10 allows.
+- Without `CHD_ATTEMPT` every function is `noinline`. So who builds the C alone, without a check, gets the slow and safe form.
+
+The host program could start the C compiler too. But then it would need the flags, a place for files and a way to find the
+compiler, and all tests that build the C differently would need another way in.
+
+The choice begins in the order of the names in C, as 11.8 says. These are the names of 23.15, such as `chdu_m__f`. The C here has the
+number of the file in place of `m`, so the names are compared and not the C. Which function is chosen changes nothing that a program
+does.
+
+An address, a slice, a string or a number that is a parameter is copied into a `const` local at the start of its function, as 14.7
+says. Else clang reads it from the struct again in each round of a loop, because it cannot know that nobody changes it.
+
+**Runtime.** It is text, one string literal for each line, so the compiler needs no file but its input. What programs
+and libraries share is in [`src/runtime.chi`](../src/runtime.chi). Only a program has what is in
+[`src/process.chi`](../src/process.chi): the thread with its stack, the region of the arenas, the handler of signals and
+`main`. Only a library has what is in [`src/calls.chi`](../src/calls.chi). Both give the same few functions to the
+rest: where an arena opens (`chd_arena_open`), and how everything ends after a stop (`chd_end`).
+
+**Libraries.** For each export there are two C functions (35.10). The outer one has the name in C. It checks the
+arguments in the order of 35.7, and has one small function for each kind of check. It puts the arguments into a struct. The
+inner one, `chd_body_<n>`, calls the function of the program. It runs under `setjmp`. `chd_end` of a library is a `longjmp` to
+it, past all frames of Chidoli. No frame there holds anything that needs an end: the arenas are parts of the work block, and the
+next call begins with an empty one. This is why a stop needs no work.
+
+- A world stands at the start of the block of C. Before its fields there is a head of 32 bytes: a mark, the
+  type as an address in this library, the address of the block and its length. Closing clears it. So a world that was moved,
+  closed, overwritten by another one or that belongs to another library is recognized by a comparison (35.7).
+- A function that opens a world does not return it. It gets the address of the block and writes the struct there itself,
+  as its last act, so no large struct is copied twice.
+- The header is written by [`src/header.chi`](../src/header.chi) from the same tables of types. The same functions write the
+  structs and the parameters into the C of the library, so the exports have the types that their callers see (27.5), and
+  C asks for that (C11 6.5.2.2). The structs stand before the other headers of C: one of them can have a macro with the name
+  of a field. Inside of the library each type has a second struct with the same layout and its own names, and an address
+  changes its type where the call is made.
+
+Not taken over is the form of 35.10 for few parameters, which come in registers. It only makes calls faster.
 
 **Memory.** As in the [formatter](design.md#data), every capacity follows from the length of
 the source. The text of the C has at most 360 bytes for each node, and the names.

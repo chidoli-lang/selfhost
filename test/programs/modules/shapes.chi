@@ -1,0 +1,25 @@
+// Values that the other modules pass on.
+pub type Length = distinct f64
+
+pub struct Corner {
+    x: i32
+    y: i32
+}
+
+pub union Shape {
+    Dot
+    Line(Length)
+    Box(Corner)
+}
+
+pub let origin = Corner{x: 0, y: 0}
+pub let far = Corner{x: edge, y: -edge}
+let edge: i32 = 100
+
+pub fn line(length: Length) -> Shape {
+    return Shape.Line(double(length))
+}
+
+fn double(length: Length) -> Length {
+    return Length(f64(length) * 2.0)
+}

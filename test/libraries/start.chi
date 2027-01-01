@@ -1,0 +1,118 @@
+// The start, the stack and the work block (35.6), and the stops.
+struct Cell {
+    a: u8
+    b: f64
+}
+
+struct Cells {
+    pool: Pool[Cell]
+}
+
+export "demo_start"
+
+export "demo_down" fn down(n: i64) -> i64 {
+    if n == 0 {
+        return 0
+    }
+    return down(n - 1) + 1
+}
+
+export "demo_arena" fn one_arena(bytes: i64) {
+    arena a(bytes) {
+        drop alloc_filled(mut a, bytes, u8(1))
+    }
+}
+
+export "demo_arenas" fn two_arenas(first: i64, second: i64) -> i64 {
+    var size = 0
+    arena a(first) {
+        arena b(second) {
+            let one: []u8 = alloc_zeroed(mut a, first)
+            let two: []u8 = alloc_zeroed(mut b, second)
+            size = one.len + two.len
+        }
+        arena c(second) {
+            size += 1
+        }
+    }
+    return size
+}
+
+export "demo_pools" fn pools(count: i64) {
+    arena a(0) {
+        for i in 0..count {
+            let p: Pool[u8] = alloc_pool(mut a, 0)
+        }
+    }
+}
+
+export "demo_open" fn open(storage: mut Arena) -> Cells {
+    return Cells{pool: alloc_pool(mut storage, 4)}
+}
+
+export "demo_handle" fn handle(cells: mut Cells) {
+    let first = insert(mut cells.pool, Cell{a: 1, b: 2.0})
+    let second = insert(mut cells.pool, Cell{a: 1, b: 2.0})
+    print(first == second)
+}
+
+fn bad(n: i64) -> i64 {
+    return n / (n - n)
+}
+
+// Each of these codes, with arenas open and values changed.
+export "demo_stop" fn stop(code: i64, seen: mut i64, list: mut []i32) -> i64 {
+    seen += 1
+    list[0] += 1
+    let zero = code - code
+    arena a(64) {
+        arena b(64) {
+            var l: List[i64] = alloc_list(mut b, 1)
+            var p: Pool[i64] = alloc_pool(mut a, 1)
+            append(mut l, 1)
+            let h = insert(mut p, 1)
+            defer print("not after a stop")
+            if code == 101 {
+                return 9223372036854775807 + code
+            }
+            if code == 102 {
+                return bad(code)
+            }
+            if code == 103 {
+                return code << 100
+            }
+            if code == 104 {
+                return i64(u8(code * 100))
+            }
+            if code == 201 {
+                return i64(list[code])
+            }
+            if code == 301 {
+                assert(zero == 1)
+            }
+            if code == 401 {
+                return down(1000000)
+            }
+            if code == 501 {
+                arena c(zero - 1) {}
+            }
+            if code == 502 {
+                arena c(1000000) {}
+            }
+            if code == 503 {
+                let c: []i64 = alloc_zeroed(mut b, 100)
+            }
+            if code == 504 {
+                append(mut l, 2)
+            }
+            if code == 505 {
+                drop copy_string(mut b, [255])
+            }
+            if code == 506 {
+                let c = insert(mut p, 2)
+            }
+        }
+    }
+    list[1] += 1
+    return code
+}
