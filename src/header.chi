@@ -1,0 +1,333 @@
+// The declarations in C of what a library exports (27.6, 35.5).
+
+import exports
+import lexer
+import modules
+import output
+import parser
+import program
+import types
+
+// Enough for the header of a source of this length. The most is for a field or a parameter with a
+// short type of another module, such as `a:m.T` and a comma: in C the name of the module has up to 255 bytes.
+pub fn capacity(length: i64) -> i64 {
+    return 80 * length + 1024
+}
+
+// `done` has an entry for each type: whether its struct is written.
+pub fn write_header(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    done: mut []bool,
+    out: mut []u8,
+    used: mut i64,
+) {
+    output.write_text("#ifndef CHIDOLI_HEADER", mut out, mut used)
+    write_guard(source, tokens, tree, facts, mut out, mut used)
+    output.write_text("#define CHIDOLI_HEADER", mut out, mut used)
+    write_guard(source, tokens, tree, facts, mut out, mut used)
+    output.write_text("#include <stdbool.h>\n#include <stdint.h>\n", mut out, mut used)
+    let count = facts.files.rows[0].end
+    for i in 0..count {
+        if program.is_exported(tree, facts, i) {
+            var child = tree.nodes.rows[facts.declarations.rows[i].node].child
+            for tree.nodes.rows[child].kind == parser.node_param {
+                write_struct(source, parts, tokens, tree, facts, facts.nodes.rows[child].kind, mut done, mut out, mut used)
+                child = tree.nodes.rows[child].next
+            }
+            let result = facts.declarations.rows[i].kind
+            write_struct(source, parts, tokens, tree, facts, result, mut done, mut out, mut used)
+        }
+    }
+    for i in 0..count {
+        let kind = tree.nodes.rows[facts.declarations.rows[i].node].kind
+        if kind == parser.node_start {
+            output.write_text("int32_t ", mut out, mut used)
+            exports.write_name(source, tokens, tree, facts, i, mut out, mut used)
+            output.write_text("(void *memory, int64_t memory_len_, int64_t stack);\n", mut out, mut used)
+        } else if kind == parser.node_export {
+            write_function(source, parts, tokens, tree, facts, i, mut out, mut used)
+        }
+    }
+    output.write_text("#endif\n", mut out, mut used)
+}
+
+// Two libraries have different guards. Without exports there is one name for all.
+fn write_guard(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    out: mut []u8,
+    used: mut i64,
+) {
+    if facts.first_start != parser.nothing {
+        output.write_text("_", mut out, mut used)
+        exports.write_name(source, tokens, tree, facts, facts.first_start, mut out, mut used)
+    }
+    output.write_text("\n", mut out, mut used)
+}
+
+// The struct that a type is or leads to, if it has one, after those in its fields. Of a world C sees only that
+// there is such a struct.
+fn write_struct(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    t: types.Type,
+    done: mut []bool,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let kind = innermost(facts, t)
+    if not types.is_struct(facts.types, kind) or done[i32(kind)] {
+        return
+    }
+    done[i32(kind)] = true
+    let row = facts.types.rows[i32(kind)]
+    if row.managed {
+        write_tag(source, parts, tokens, tree, facts, kind, mut out, mut used)
+        output.write_text(";\n", mut out, mut used)
+        return
+    }
+    for i in row.first..row.first + row.length {
+        write_struct(source, parts, tokens, tree, facts, facts.fields.rows[i].kind, mut done, mut out, mut used)
+    }
+    write_tag(source, parts, tokens, tree, facts, kind, mut out, mut used)
+    output.write_text(" {\n", mut out, mut used)
+    for i in row.first..row.first + row.length {
+        let field = facts.fields.rows[i]
+        output.write_text("    ", mut out, mut used)
+        write_base(source, parts, tokens, tree, facts, field.kind, mut out, mut used)
+        output.write_text(" ", mut out, mut used)
+        write_word(source, tokens.rows[tree.nodes.rows[field.node].name], mut out, mut used)
+        write_lengths(facts, field.kind, mut out, mut used)
+        output.write_text(";\n", mut out, mut used)
+    }
+    output.write_text("};\n", mut out, mut used)
+}
+
+// What is left of a type without slices, arrays and distinct types.
+fn innermost(facts: ref program.Facts, t: types.Type) -> types.Type {
+    var kind = types.base_of(facts.types, t)
+    for types.has_elements(facts.types, kind) {
+        kind = types.base_of(facts.types, facts.types.rows[i32(kind)].element)
+    }
+    return kind
+}
+
+fn write_tag(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    kind: types.Type,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let field = facts.fields.rows[facts.types.rows[i32(kind)].first].node
+    let name = tokens.rows[tree.nodes.rows[tree.nodes.rows[field].parent].name]
+    let file = program.file_of(facts, name)
+    output.write_text("struct ", mut out, mut used)
+    if file > 0 {
+        let start = i64(parts[file].name)
+        output.write_source(source, start, start + i64(parts[file].name_length), mut out, mut used)
+        output.write_text("_", mut out, mut used)
+    } else if is_macro(source, name) {
+        output.write_text("struct_", mut out, mut used)
+    }
+    output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
+}
+
+// Whether C11 has or can have a macro with this name. Names of types begin with an upper-case letter.
+fn is_macro(source: ref []u8, name: lexer.Token) -> bool {
+    var text: [256]u8 = zeroed()
+    let length = i64(name.length)
+    for i in 0..length {
+        text[i] = source[i64(name.start) + i]
+    }
+    if exports.is_in_list(text, length, "BUFSIZ EOF I INFINITY NAN NULL WEOF ") {
+        return true
+    }
+    if text[0] == 'E' and (is_upper(text[1]) or lexer.is_digit(text[1])) {
+        return true
+    }
+    if lexer.spells(text, 0, "SIG") and is_upper(text[3]) {
+        return true
+    }
+    let format = lexer.spells(text, 0, "PRI") or lexer.spells(text, 0, "SCN")
+    return format and (text[3] == 'X' or text[3] >= 'a' and text[3] <= 'z')
+}
+
+fn is_upper(b: u8) -> bool {
+    return b >= 'A' and b <= 'Z'
+}
+
+// The name of a field or a parameter.
+fn write_word(source: ref []u8, name: lexer.Token, out: mut []u8, used: mut i64) {
+    var text: [256]u8 = zeroed()
+    let length = i64(name.length)
+    for i in 0..length {
+        text[i] = source[i64(name.start) + i]
+    }
+    output.write_source(source, i64(name.start), i64(name.start) + length, mut out, mut used)
+    if lexer.spells(text, 0, "atomic_") {
+        output.write_text("__", mut out, mut used)
+    } else if length >= 2 and text[length - 2] == '_' and text[length - 1] == 't' or is_word_of_c(text, length) {
+        output.write_text("_", mut out, mut used)
+    }
+}
+
+// The list of 27.6.
+fn is_word_of_c(text: ref []u8, length: i64) -> bool {
+    return exports.is_in_list(text, length, "alignas alignof and_eq asm assert auto bitand bitor bool break case char compl ") or
+        exports.is_in_list(text, length, "complex const constexpr continue default do double else enum errno extern false ") or
+        exports.is_in_list(text, length, "float for fpclassify goto if imaginary inline int isfinite isgreater ") or
+        exports.is_in_list(text, length, "isgreaterequal isinf isless islessequal islessgreater isnan isnormal ") or
+        exports.is_in_list(text, length, "isunordered kill_dependency linux long math_errhandling noreturn not_eq nullptr ") or
+        exports.is_in_list(text, length, "offsetof or_eq register restrict return setjmp short signbit signed sizeof ") or
+        exports.is_in_list(text, length, "static static_assert stderr stdin stdout struct switch thread_local true typedef ") or
+        exports.is_in_list(text, length, "typeof typeof_unqual union unix unsigned va_arg va_copy va_end va_start void ") or
+        exports.is_in_list(text, length, "volatile while xor xor_eq ")
+}
+
+// What stands before the name of a value of this type: the type of the innermost element of an array.
+fn write_base(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    t: types.Type,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let kind = innermost(facts, t)
+    if types.is_struct(facts.types, kind) {
+        write_tag(source, parts, tokens, tree, facts, kind, mut out, mut used)
+    } else if kind == types.type_bool {
+        output.write_text("bool", mut out, mut used)
+    } else if kind == types.type_f32 {
+        output.write_text("float", mut out, mut used)
+    } else if kind == types.type_f64 {
+        output.write_text("double", mut out, mut used)
+    } else {
+        if types.is_unsigned(kind) {
+            output.write_text("u", mut out, mut used)
+        }
+        output.write_text("int", mut out, mut used)
+        output.write_number(types.size_of(facts.types, kind) * 8, mut out, mut used)
+        output.write_text("_t", mut out, mut used)
+    }
+}
+
+// What stands after it.
+fn write_lengths(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
+    var kind = types.base_of(facts.types, t)
+    for types.is_array(facts.types, kind) {
+        output.write_text("[", mut out, mut used)
+        output.write_number(i64(facts.types.rows[i32(kind)].length), mut out, mut used)
+        output.write_text("]", mut out, mut used)
+        kind = types.base_of(facts.types, facts.types.rows[i32(kind)].element)
+    }
+}
+
+// The line of an exported function.
+fn write_function(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    function: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    output.write_text("int32_t ", mut out, mut used)
+    exports.write_name(source, tokens, tree, facts, function, mut out, mut used)
+    output.write_text("(", mut out, mut used)
+    var count = 0
+    var child = tree.nodes.rows[facts.declarations.rows[function].node].child
+    for tree.nodes.rows[child].kind == parser.node_param {
+        if count > 0 {
+            output.write_text(", ", mut out, mut used)
+        }
+        count += 1
+        write_parameter(source, parts, tokens, tree, facts, child, mut out, mut used)
+        child = tree.nodes.rows[child].next
+    }
+    let result = facts.declarations.rows[function].kind
+    if result != types.type_none {
+        if count > 0 {
+            output.write_text(", ", mut out, mut used)
+        }
+        write_base(source, parts, tokens, tree, facts, result, mut out, mut used)
+        if types.class_of(facts.types, result) == types.class_managed {
+            output.write_text(" *", mut out, mut used)
+        } else {
+            output.write_text(" ", mut out, mut used)
+        }
+        output.write_text("*result_", mut out, mut used)
+    } else if count == 0 {
+        output.write_text("void", mut out, mut used)
+    }
+    output.write_text(");\n", mut out, mut used)
+}
+
+fn write_parameter(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    parameter: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let name = tokens.rows[tree.nodes.rows[parameter].name]
+    let kind = facts.nodes.rows[parameter].kind
+    if not program.has_mode(tokens, tree, parameter) {
+        write_base(source, parts, tokens, tree, facts, kind, mut out, mut used)
+        output.write_text(" ", mut out, mut used)
+        write_word(source, name, mut out, mut used)
+        return
+    }
+    if program.mode_of(tokens, tree, parameter) == lexer.kind_ref {
+        output.write_text("const ", mut out, mut used)
+    }
+    // The address is one of this type.
+    var target = kind
+    var several = kind == types.type_arena
+    if kind == types.type_arena {
+        output.write_text("void", mut out, mut used)
+    } else if kind == types.type_str {
+        several = true
+        output.write_text("uint8_t", mut out, mut used)
+    } else {
+        if types.has_form(facts.types, kind, types.form_slice) {
+            several = true
+            target = facts.types.rows[i32(kind)].element
+        }
+        write_base(source, parts, tokens, tree, facts, kind, mut out, mut used)
+    }
+    if types.is_array(facts.types, types.base_of(facts.types, target)) {
+        output.write_text(" (*", mut out, mut used)
+        write_word(source, name, mut out, mut used)
+        output.write_text(")", mut out, mut used)
+        write_lengths(facts, target, mut out, mut used)
+    } else {
+        output.write_text(" *", mut out, mut used)
+        write_word(source, name, mut out, mut used)
+    }
+    if several {
+        output.write_text(", int64_t ", mut out, mut used)
+        output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
+        output.write_text("_len_", mut out, mut used)
+    }
+}

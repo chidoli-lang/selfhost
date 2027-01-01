@@ -1,0 +1,341 @@
+// Exported functions and the start line (35): what is asked of them beside what is asked of every
+// declaration. calls.chi writes the C for them and header.chi what C sees.
+
+import lexer
+import numbers
+import output
+import pairs
+import parser
+import program
+import state
+import symbols
+import types
+
+// Names in C.
+//
+// 4.8.
+let longest_name = 255
+
+// The names that the C of a library may use itself (35.1).
+pub fn is_used_in_c(text: ref []u8, length: i64) -> bool {
+    let first = is_in_list(text, length, "bcmp bzero clock_gettime memchr memcmp memcpy memmove memset memset_pattern16 snprintf ")
+    return first or is_in_list(text, length, "sprintf sqrt sqrtf strcpy strlen trunc truncf write writev ")
+}
+
+// Whether the first `length` bytes are one of these words. Each has a space after it.
+pub fn is_in_list(text: ref []u8, length: i64, words: ref str) -> bool {
+    var at = 0
+    var same = true
+    for i in 0..words.len {
+        if words[i] == ' ' {
+            if same and at == length {
+                return true
+            }
+            at = 0
+            same = true
+        } else {
+            same = same and at < length and text[at] == words[i]
+            at += 1
+        }
+    }
+    return false
+}
+
+// The string with the name in C of an exported function or of the start line.
+fn symbol_of(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> lexer.Token {
+    let here = tree.nodes.rows[node]
+    if here.kind == parser.node_start {
+        return tokens.rows[here.name]
+    }
+    return tokens.rows[parser.symbol_token(here)]
+}
+
+// Gives the byte of the value of a string at `at` and goes on to the next one. A character that no name in C
+// has can be 0.
+fn next_byte(source: ref []u8, at: mut i64) -> u8 {
+    let b = source[at]
+    at += 1
+    if b != '\\' {
+        return b
+    }
+    let escaped = source[at]
+    at += 1
+    if escaped != 'u' {
+        return numbers.escaped(escaped)
+    }
+    let start = at + 1
+    for source[at] != '}' {
+        at += 1
+    }
+    let value = numbers.base_16_value(source, start, at)
+    at += 1
+    return select(value < 128, u8(value & 127), 0)
+}
+
+fn is_same(source: ref []u8, a: lexer.Token, b: lexer.Token) -> bool {
+    let end_a = i64(a.start) + i64(a.length) - 1
+    let end_b = i64(b.start) + i64(b.length) - 1
+    var i = i64(a.start) + 1
+    var k = i64(b.start) + 1
+    for i < end_a and k < end_b {
+        let one = next_byte(source, mut i)
+        if one != next_byte(source, mut k) {
+            return false
+        }
+    }
+    return i == end_a and k == end_b
+}
+
+fn is_right(source: ref []u8, token: lexer.Token) -> bool {
+    let end = i64(token.start) + i64(token.length) - 1
+    var at = i64(token.start) + 1
+    var text: [256]u8 = zeroed()
+    var length = 0
+    for at < end {
+        let b = next_byte(source, mut at)
+        if length == longest_name or not lexer.is_word(b) {
+            return false
+        }
+        text[length] = b
+        length += 1
+    }
+    // After the last byte there are only zeros, so a short name is none of these starts.
+    let taken = lexer.spells(text, 0, "chd_") or lexer.spells(text, 0, "chdu_") or lexer.spells(text, 0, "chdt_")
+    let other = lexer.spells(text, 0, "chdg_") or lexer.spells(text, 0, "CHIDOLI_HEADER_") or text[0] == '_'
+    if length == 0 or lexer.is_digit(text[0]) or taken or other {
+        return false
+    }
+    return not is_in_list(text, length, "main ") and not is_used_in_c(text, length)
+}
+
+// The exports of the main module are found by their names in C with the same table as the declarations: the
+// first number is from the bytes of the name, the second one counts those that share it.
+let lowest_key = -1_500_000_000
+
+fn key_of(source: ref []u8, token: lexer.Token) -> i32 {
+    let end = i64(token.start) + i64(token.length) - 1
+    var at = i64(token.start) + 1
+    var hash = lexer.hash_start
+    for at < end {
+        hash = lexer.hash_step(hash, next_byte(source, mut at))
+    }
+    return i32(lowest_key + i64((hash ^ hash >> 15) & 536870911))
+}
+
+// The first export with the same name in C, which is this one if there is no other before it. Each is added to
+// the table when it is asked for the first time, in the order of the file.
+fn first_with_name(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    declaration: i32,
+) -> i32 {
+    let token = symbol_of(tokens, tree, facts.declarations.rows[declaration].node)
+    let key = key_of(source, token)
+    var count: i32 = 0
+    for {
+        let other = pairs.find(facts.found, key, count)
+        if other == parser.nothing {
+            pairs.add(mut facts.found, key, count, declaration)
+            return declaration
+        }
+        if is_same(source, token, symbol_of(tokens, tree, facts.declarations.rows[other].node)) {
+            return other
+        }
+        count += 1
+    }
+}
+
+pub fn write_name(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    declaration: i32,
+    out: mut []u8,
+    used: mut i64,
+) {
+    let token = symbol_of(tokens, tree, facts.declarations.rows[declaration].node)
+    let end = i64(token.start) + i64(token.length) - 1
+    var at = i64(token.start) + 1
+    for at < end {
+        out[used] = next_byte(source, mut at)
+        used += 1
+    }
+}
+
+// What is asked of every `export`.
+//
+// Finds the first start line and the first exported function of the main module, and what it has not (4.7,
+// 35.4).
+pub fn find(tree: ref parser.Tree, facts: mut program.Facts, has_main: bool) {
+    facts.first_start = parser.nothing
+    facts.first_export = parser.nothing
+    for i in 0..facts.files.rows[0].end {
+        let kind = tree.nodes.rows[facts.declarations.rows[i].node].kind
+        if kind == parser.node_start and facts.first_start == parser.nothing {
+            facts.first_start = i
+        } else if kind == parser.node_export and facts.first_export == parser.nothing {
+            facts.first_export = i
+        }
+    }
+    let exports = facts.first_start != parser.nothing or facts.first_export != parser.nothing
+    facts.missing = 0
+    if facts.purpose == program.for_library {
+        facts.missing = select(exports, 0, 3013)
+    } else if not has_main and (facts.purpose == program.for_program or not exports) {
+        facts.missing = 3006
+    }
+}
+
+// Whether the declaration is a start line or an exported function.
+pub fn is_export(kind: parser.NodeKind) -> bool {
+    return kind == parser.node_start or kind == parser.node_export
+}
+
+// The place of an `export` and its name in C (35.1).
+pub fn check(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    s: mut state.State,
+) {
+    let here = tree.nodes.rows[facts.declarations.rows[s.declaration].node]
+    let is_start = here.kind == parser.node_start
+    // `pub` or `@noalloc` can be before it.
+    let symbol = select(is_start, here.name, parser.symbol_token(here))
+    let word = symbol - 1
+    if s.file != 0 {
+        state.report(mut s, 3012, word)
+        return
+    }
+    if is_start and (facts.first_start != s.declaration or facts.first_export == parser.nothing) {
+        state.report(mut s, 3013, word)
+    } else if not is_start and facts.first_export == s.declaration and facts.first_start == parser.nothing {
+        state.report(mut s, 3013, word)
+    }
+    let first = first_with_name(source, tokens, tree, mut facts, s.declaration)
+    if first != s.declaration or not is_right(source, tokens.rows[symbol]) {
+        state.report(mut s, 3007, symbol)
+    }
+}
+
+// Types (35.2, 35.3).
+//
+// Checks the type of a parameter of an exported function with this result. It is right as that of a function.
+pub fn check_parameter(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    parameter: i32,
+    result: types.Type,
+    s: mut state.State,
+) {
+    let kind = facts.nodes.rows[parameter].kind
+    let written = tree.nodes.rows[parameter].child
+    let first = tree.nodes.rows[written].first
+    if kind == types.type_arena {
+        if types.class_of(facts.types, result) == types.class_managed {
+            if find_block(tokens, tree, facts, facts.declarations.rows[s.declaration].node) != parameter {
+                state.report(mut s, 4037, first)
+            }
+        } else if result != types.type_unknown {
+            state.report(mut s, 4020, first)
+        }
+        return
+    }
+    // What a declaration gives is no primitive type, whatever is wrong with it (17.2). An array is none either.
+    let node = tree.nodes.rows[written]
+    let given = facts.nodes.rows[written].declared != parser.nothing and node.child == parser.nothing
+    let other = kind == types.type_unknown and (given or node.kind == parser.node_array_type)
+    let mode = program.mode_of(tokens, tree, parameter)
+    if other and not program.has_mode(tokens, tree, parameter) or not takes(facts, mode, kind) {
+        state.report(mut s, 4020, first)
+    }
+}
+
+pub fn check_result(tree: ref parser.Tree, facts: ref program.Facts, written: i32, result: types.Type, s: mut state.State) {
+    let opens = types.class_of(facts.types, result) == types.class_managed
+    let other = types.is_known(result) and not types.is_primitive(result) and not opens
+    // An array is no world, whatever is in it.
+    if other or tree.nodes.rows[written].kind == parser.node_array_type {
+        state.report(mut s, 4020, tree.nodes.rows[written].first)
+    }
+}
+
+// A world needs the memory for it.
+pub fn check_block(
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    written: i32,
+    result: types.Type,
+    s: mut state.State,
+) {
+    let opens = types.class_of(facts.types, result) == types.class_managed
+    if opens and find_block(tokens, tree, facts, facts.declarations.rows[s.declaration].node) == parser.nothing {
+        state.report(mut s, 4037, tree.nodes.rows[written].first)
+    }
+}
+
+// The first parameter that is written `mut Arena`, or `nothing`: in a function that opens a world, the block that C
+// gives.
+pub fn find_block(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, function: i32) -> i32 {
+    var child = tree.nodes.rows[function].child
+    for tree.nodes.rows[child].kind == parser.node_param {
+        let id = facts.nodes.rows[tree.nodes.rows[child].child].id
+        if id == symbols.name_arena and program.mode_of(tokens, tree, child) == lexer.kind_mut {
+            return child
+        }
+        child = tree.nodes.rows[child].next
+    }
+    return parser.nothing
+}
+
+// Whether a parameter can have this type, if it is no `Arena`.
+fn takes(facts: ref program.Facts, mode: lexer.Kind, kind: types.Type) -> bool {
+    if kind == types.type_unknown {
+        return true
+    }
+    if mode != lexer.kind_ref and mode != lexer.kind_mut {
+        return types.is_primitive(kind)
+    }
+    if kind == types.type_str {
+        return mode == lexer.kind_ref
+    }
+    let row = facts.types.rows[i32(kind)]
+    if row.form == types.form_slice {
+        return types.is_in_c(facts.types, row.element)
+    }
+    return row.managed or row.in_c
+}
+
+// What the value of this node is part of: the node around it and its parentheses, or `nothing`.
+pub fn whole_of(tree: ref parser.Tree, node: i32) -> i32 {
+    var around = tree.nodes.rows[node].parent
+    for around != parser.nothing and tree.nodes.rows[around].kind == parser.node_paren {
+        around = tree.nodes.rows[around].parent
+    }
+    return around
+}
+
+// A pool of the world that is returned is in the block (35.3). This is the call that makes the pool.
+pub fn check_arena(tree: ref parser.Tree, facts: ref program.Facts, call: i32, s: mut state.State) {
+    let field = whole_of(tree, call)
+    if field == parser.nothing or tree.nodes.rows[field].kind != parser.node_init {
+        return
+    }
+    let around = whole_of(tree, tree.nodes.rows[field].parent)
+    let returned = around != parser.nothing and tree.nodes.rows[around].kind == parser.node_return
+    if not returned or not program.opens_world(tree, facts, s.declaration) {
+        return
+    }
+    let place = program.passed(tree, tree.nodes.rows[call].child)
+    // The only arena that is a parameter of this function is the block.
+    let declared = facts.nodes.rows[program.inside(tree, place)].symbol
+    if declared != parser.nothing and tree.nodes.rows[declared].kind != parser.node_param {
+        state.report(mut s, 4037, tree.nodes.rows[place].first)
+    }
+}

@@ -1,5 +1,5 @@
-/* compile <file>: writes the C of a Chidoli program, or why there is none
-   (docs/compiler.md). Files, memory and the stack are here, everything else is in
+/* compile [--library | --check | --header] <file>: writes the C of a Chidoli program or library, only its
+   errors, or the header of a library, or why there is none (docs/compiler.md). Files, memory and the stack are here, everything else is in
    compile_main.chi. */
 #include <dirent.h>
 #include <errno.h>
@@ -27,6 +27,10 @@
 #define LINE 1024
 
 static const char *path;
+
+/* What to write: a row of `options`, which is the number in program.chi. */
+static int32_t purpose;
+static const char *const options[] = {"", "--library", "--check", "--header"};
 
 static int fail(const char *what, int32_t status) {
   fprintf(stderr, "compile: %s failed with %d\n", what, (int)status);
@@ -153,7 +157,7 @@ static int run(void) {
   int64_t work_bytes = 0, out_bytes = 0, path_length = (int64_t)strlen(path);
   status = compile_work_bytes((int64_t)length, &work_bytes);
   if (status != 0) return fail("compile_work_bytes", status);
-  status = compile_text_bytes((int64_t)length, path_length, count, &out_bytes);
+  status = compile_text_bytes((int64_t)length, path_length, count, purpose, &out_bytes);
   if (status != 0) return fail("compile_text_bytes", status);
   uint8_t *out = malloc((size_t)out_bytes);
   if (out == NULL) return fail("malloc", 0);
@@ -162,7 +166,8 @@ static int run(void) {
 
   int32_t result = 0;
   int64_t used = 0;
-  status = compile_run(text, (int64_t)length, (const uint8_t *)path, path_length, parts, count, out, out_bytes, &result, &used);
+  status = compile_run(text, (int64_t)length, (const uint8_t *)path, path_length, parts, count, purpose, out, out_bytes, &result,
+                       &used);
   if (status != 0) return fail("compile_run", status);
   int printed = print(out, used);
   free(out);
@@ -177,11 +182,14 @@ static void *run_thread(void *result) {
 }
 
 int main(int argc, char **argv) {
-  if (argc != 2) {
-    fprintf(stderr, "usage: compile <file>\n");
+  for (int32_t i = 1; argc == 3 && i < 4; i++) {
+    if (strcmp(argv[1], options[i]) == 0) purpose = i;
+  }
+  if (argc != (purpose == 0 ? 2 : 3)) {
+    fprintf(stderr, "usage: compile [--library | --check | --header] <file>\n");
     return 2;
   }
-  path = argv[1];
+  path = argv[argc - 1];
   /* It could not stand in an error line (12.3, 13.1). */
   for (const char *c = path; *c != 0; c++) {
     if ((unsigned char)*c < 0x20) {

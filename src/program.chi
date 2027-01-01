@@ -144,7 +144,21 @@ pub struct File {
     takes_known: bool
 }
 
+// What is made of a program, which decides what its main module must declare (4.7, 35.4).
+pub type Purpose = distinct i32
+
+pub let for_program: Purpose = 0
+
+pub let for_library: Purpose = 1
+
+// Only its errors.
+pub let for_check: Purpose = 2
+
+// Only what C sees of its exports (35.5).
+pub let for_header: Purpose = 3
+
 pub struct Facts {
+    purpose: Purpose
     nodes: Pool[Fact]
     declarations: Pool[Declaration]
     files: Pool[File]
@@ -157,8 +171,12 @@ pub struct Facts {
     lines: Pool[i32]
     // The first declaration of the main module with the name `main` that is not a valid one, or `nothing` (4.7).
     wrong_main: i32
-    // The main module has no declaration with this name, so the name is a doubtful one there (17.2).
-    main_missing: bool
+    // The code of the error for what the main module has not, or 0: a `main`, whose name is a doubtful one
+    // there then (17.2), or any export of a library.
+    missing: i32
+    // The first start line of the main module and its first exported function (35.1), or `nothing`.
+    first_start: i32
+    first_export: i32
     // The first constant that makes all of them too large (12.6), or `nothing`.
     too_large: i32
 }
@@ -538,9 +556,23 @@ pub fn has_parts(sort: parser.NodeKind) -> bool {
     return sort == parser.node_struct or sort == parser.node_union
 }
 
-// The kind of the node of a declaration: `node_fn`, `node_struct` and so on.
+// The kind of the node of a declaration: `node_fn`, `node_struct` and so on. An exported function is one
+// like any other, but where C is concerned.
 pub fn sort_of(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> parser.NodeKind {
-    return tree.nodes.rows[facts.declarations.rows[declaration].node].kind
+    let kind = tree.nodes.rows[facts.declarations.rows[declaration].node].kind
+    return select(kind == parser.node_export, parser.node_fn, kind)
+}
+
+// Whether this is a function that C can call. In another module `export` is only an error (35.1).
+pub fn is_exported(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
+    let declared = facts.declarations.rows[declaration]
+    return declared.file == 0 and tree.nodes.rows[declared.node].kind == parser.node_export
+}
+
+// Whether it makes a world for C (35.3). Nothing in the program can call it.
+pub fn opens_world(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
+    let result = facts.declarations.rows[declaration].kind
+    return is_exported(tree, facts, declaration) and types.class_of(facts.types, result) == types.class_managed
 }
 
 // The token `ref` or `mut` of a parameter, or the first one of its type.

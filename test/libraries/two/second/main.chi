@@ -1,0 +1,12 @@
+// The same types and names as in the first library.
+import shapes
+
+export "two_start"
+
+export "two_open" fn open(storage: mut Arena, count: i64) -> shapes.Scene {
+    return shapes.Scene{points: alloc_pool(mut storage, count), added: 1000}
+}
+
+export "two_add" fn add(scene: mut shapes.Scene, point: ref shapes.Point, tag: i16) -> i64 {
+    return shapes.add(mut scene, point, shapes.Tag(tag))
+}

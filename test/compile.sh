@@ -57,7 +57,14 @@ if [ "${1:-}" = --part ]; then
     for file; do
         main=$file
         [ ! -d "$file" ] || main=$file/main.chi
-        "${COMPILE:-out/compile}" "$main" > "$part/a.c" 2> "$part/message"
+        : > "$part/want"
+        : > "$part/text"
+        kind=$(awk -v want="$part/want" -v text="$part/text" -f test/header.awk "$main")
+        # Errors are those of a check: then a library needs no `main` (35.4).
+        purpose=
+        [ "$kind" != error ] || purpose=--check
+        # shellcheck disable=SC2086
+        "${COMPILE:-out/compile}" $purpose "$main" > "$part/a.c" 2> "$part/message"
         got=$?
         if [ $got -eq 3 ]; then
             read -r word line column feature module rest < "$part/a.c"
@@ -72,9 +79,6 @@ if [ "${1:-}" = --part ]; then
             fi
             continue
         fi
-        : > "$part/want"
-        : > "$part/text"
-        kind=$(awk -v want="$part/want" -v text="$part/text" -f test/header.awk "$main")
         problem=
         case "$kind $got" in
         "error 1")

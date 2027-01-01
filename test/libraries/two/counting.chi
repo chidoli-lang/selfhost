@@ -1,0 +1,10 @@
+pub let first: i64 = second * 10
+let second: i64 = 4
+pub let factor: f64 = 2.5
+
+pub fn down(n: i64) -> i64 {
+    if n == 0 {
+        return first
+    }
+    return down(n - 1) + 1
+}

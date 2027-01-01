@@ -24,12 +24,14 @@
 // in a statement can change a place that is read in it (8.7). Only its indices are
 // checked in their turn.
 
+import calls
 import check
 import data
 import lexer
 import modules
 import output
 import parser
+import process
 import program
 import runtime
 import storage
@@ -62,6 +64,8 @@ struct Around {
     last: i32
     // Whether the function has a result.
     gives: bool
+    // Whether the result is a world, which the function writes to `place` (35.3).
+    opens: bool
 }
 
 // An array literal with more elements is written through a pointer that the C compiler cannot
@@ -88,7 +92,18 @@ pub fn write_program(
     out: mut []u8,
     used: mut i64,
 ) {
+    let library = facts.purpose == program.for_library
+    if library {
+        calls.write_head(mut out, mut used)
+    } else {
+        process.write_head(mut out, mut used)
+    }
     runtime.write_head(mut out, mut used)
+    if library {
+        calls.write_budget(mut out, mut used)
+    } else {
+        process.write_budget(mut out, mut used)
+    }
     write_paths(source, path, parts, mut out, mut used)
     runtime.write_operations(mut out, mut used)
     data.write_types(facts, mut out, mut used)
@@ -106,12 +121,16 @@ pub fn write_program(
             write_function(source, tokens, tree, facts, i, mut out, mut used)
         }
     }
-    output.write_text("\n#define CHD_MAIN_COST ", mut out, mut used)
-    let main_row = program.declared_in(facts, 0, symbols.name_main)
-    output.write_number(facts.declarations.rows[main_row].cost, mut out, mut used)
-    output.write_text("\n\n", mut out, mut used)
-    runtime.write_tail(mut out, mut used)
+    if library {
+        calls.write_tail(source, tokens, tree, facts, mut out, mut used)
+    } else {
+        let main_row = program.declared_in(facts, 0, symbols.name_main)
+        process.write_tail(facts.declarations.rows[main_row].cost, mut out, mut used)
+    }
 }
+
+// A name of 4.1, and `.chi`.
+let longest_name = 259
 
 // The paths of all modules, for the stops. A line in the C is counted over all files, so it says in
 // which one it is.
@@ -120,7 +139,10 @@ fn write_paths(source: ref []u8, path: ref []u8, parts: ref []modules.Module, ou
     for directory > 0 and path[directory - 1] != '/' {
         directory -= 1
     }
-    output.write_text("static const struct { i32 lines; const char *path; } chd_files[] = {\n", mut out, mut used)
+    // Longer than each of them: each is the directory of the first one and the name of a module.
+    output.write_text("#define CHD_LONGEST_PATH ", mut out, mut used)
+    output.write_number(path.len + longest_name, mut out, mut used)
+    output.write_text("\nstatic const struct { i32 lines; const char *path; } chd_files[] = {\n", mut out, mut used)
     for i in 0..parts.len {
         let part = parts[i]
         output.write_text("  {", mut out, mut used)
@@ -135,26 +157,6 @@ fn write_paths(source: ref []u8, path: ref []u8, parts: ref []modules.Module, ou
         output.write_text("\"},\n", mut out, mut used)
     }
     output.write_text("};\n\n", mut out, mut used)
-}
-
-// The name of a function in C. The number of a module is shorter than its name, and as different.
-fn write_function_name(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: ref program.Facts,
-    function: i32,
-    out: mut []u8,
-    used: mut i64,
-) {
-    let name = tokens.rows[tree.nodes.rows[facts.declarations.rows[function].node].name]
-    let file = facts.declarations.rows[function].file
-    output.write_text("chdu_", mut out, mut used)
-    if file > 0 {
-        output.write_number(i64(file), mut out, mut used)
-        output.write_text("__", mut out, mut used)
-    }
-    output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
 }
 
 // The struct with the parameters of a function (14.7, 14.14), if it has any. One with `ref` or
@@ -207,14 +209,22 @@ fn write_head(
     // compiler put a large function into a small one that calls itself, each round would need
     // the large frame, but only the cost of the small one would be counted.
     output.write_text("static __attribute__((noinline)) ", mut out, mut used)
-    texts.write_type(facts, facts.declarations.rows[function].kind, mut out, mut used)
+    let result = facts.declarations.rows[function].kind
+    let opens = program.opens_world(tree, facts, function)
+    texts.write_type(facts, select(opens, types.type_none, result), mut out, mut used)
     output.write_text(" ", mut out, mut used)
-    write_function_name(source, tokens, tree, facts, function, mut out, mut used)
+    texts.write_function_name(source, tokens, tree, facts, function, mut out, mut used)
     if facts.declarations.rows[function].parameters == 0 {
         output.write_text("(void)", mut out, mut used)
     } else {
         texts.write_label("(const struct p", function, mut out, mut used)
-        output.write_text(" *p)", mut out, mut used)
+        output.write_text(" *p", mut out, mut used)
+        if opens {
+            output.write_text(", ", mut out, mut used)
+            texts.write_type(facts, result, mut out, mut used)
+            output.write_text(" *place", mut out, mut used)
+        }
+        output.write_text(")", mut out, mut used)
     }
 }
 
@@ -234,7 +244,8 @@ fn write_function(
     write_head(source, tokens, tree, facts, function, mut out, mut used)
     output.write_text(" {\n", mut out, mut used)
     let result = facts.declarations.rows[function].kind
-    let gives = result != types.type_none
+    let opens = program.opens_world(tree, facts, function)
+    let gives = result != types.type_none and not opens
     // A `defer` or an `arena`: something to do on the way out.
     var has_end = false
     var has_try = false
@@ -278,11 +289,11 @@ fn write_function(
     for tree.nodes.rows[body].kind != parser.node_block {
         body = tree.nodes.rows[body].next
     }
-    let around = Around{round: parser.nothing, inner: parser.nothing, last: parser.nothing, gives: gives}
+    let around = Around{round: parser.nothing, inner: parser.nothing, last: parser.nothing, gives: gives, opens: opens}
     write_block(source, tokens, tree, facts, body, around, mut out, mut used)
     if gives and has_end {
         // Never reached, but the C compiler cannot see it.
-        output.write_text("  abort();\n", mut out, mut used)
+        output.write_text("  __builtin_trap();\n", mut out, mut used)
     }
     output.write_text("}\n", mut out, mut used)
 }
@@ -350,7 +361,11 @@ fn write_block(
             if here.child != parser.nothing {
                 write_expression(source, tokens, tree, facts, here.child, inside, mut out, mut used)
             }
-            if here.child == parser.nothing {
+            if inside.opens {
+                output.write_text("  *place", mut out, mut used)
+                values.write_set(source, tokens, tree, facts, here.child, mut out, mut used)
+            }
+            if here.child == parser.nothing or inside.opens {
                 write_leave(inside, way_return, mut out, mut used)
             } else if inside.last != parser.nothing {
                 output.write_text("  result", mut out, mut used)
@@ -1416,7 +1431,7 @@ fn write_user_call(
         values.write_result(tree, facts, node, mut out, mut used)
         output.write_text(" = ", mut out, mut used)
     }
-    write_function_name(source, tokens, tree, facts, fact.symbol, mut out, mut used)
+    texts.write_function_name(source, tokens, tree, facts, fact.symbol, mut out, mut used)
     if here.child != parser.nothing {
         output.write_text("(&q", mut out, mut used)
     } else {

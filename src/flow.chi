@@ -51,7 +51,7 @@ pub fn most_variables(tree: ref parser.Tree, facts: ref program.Facts) -> i64 {
     var most = 0
     for i in 0..facts.declarations.rows.len {
         let function = facts.declarations.rows[i]
-        if tree.nodes.rows[function.node].kind == parser.node_fn {
+        if program.sort_of(tree, facts, i32(i)) == parser.node_fn {
             var count = 0
             for node in function.first..function.node {
                 count += select(starts_without_value(tree, node), 1, 0)
@@ -105,7 +105,7 @@ pub fn check_flow(
     let count = facts.declarations.rows.len
     for i in 0..count {
         let function = facts.declarations.rows[i]
-        if tree.nodes.rows[function.node].kind != parser.node_fn {
+        if program.sort_of(tree, facts, i32(i)) != parser.node_fn {
             continue
         }
         var s = Flow{
@@ -239,7 +239,7 @@ fn follow_block(
             follow_match(tokens, tree, facts, node, depth, mut sets, mut paths, mut s)
         } else if here.kind == parser.node_return {
             if here.child != parser.nothing {
-                read(tree, facts, program.first_part(tree, here.child), here.child, sets, mut paths, mut s)
+                read_whole(tree, facts, here.child, sets, mut paths, mut s)
             }
             s.reached = false
         } else if here.kind == parser.node_break or here.kind == parser.node_continue {
@@ -334,6 +334,21 @@ fn is_followed(tree: ref parser.Tree, facts: ref program.Facts, declaration: i32
     return local and facts.nodes.rows[declaration].symbol != parser.nothing
 }
 
+// The value of a declaration or of a `return`, where a struct with pools can be made (20.2, 35.3).
+fn read_whole(
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    value: i32,
+    sets: ref Sets,
+    paths: mut borrows.Paths,
+    s: mut Flow,
+) {
+    let whole = program.inside(tree, value)
+    s.literal = select(tree.nodes.rows[whole].kind == parser.node_struct_lit, whole, parser.nothing)
+    read(tree, facts, program.first_part(tree, value), value, sets, mut paths, mut s)
+    s.literal = parser.nothing
+}
+
 fn follow_let(
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -344,10 +359,7 @@ fn follow_let(
 ) {
     let value = program.initializer(tree, node)
     if value != parser.nothing {
-        let whole = program.inside(tree, value)
-        s.literal = select(tree.nodes.rows[whole].kind == parser.node_struct_lit, whole, parser.nothing)
-        read(tree, facts, program.first_part(tree, value), value, sets, mut paths, mut s)
-        s.literal = parser.nothing
+        read_whole(tree, facts, value, sets, mut paths, mut s)
         return
     }
     // In a loop, it starts again without a value each time.

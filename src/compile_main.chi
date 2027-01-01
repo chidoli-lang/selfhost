@@ -7,6 +7,7 @@ import check
 import costs
 import emit
 import flow
+import header
 import lexer
 import modules
 import order
@@ -120,12 +121,15 @@ fn work_arena(length: i64) -> i64 {
     let names = length + modules.max_modules
     let faults = program.declaration_capacity(length) + 1
     let passes = order.pool_bytes(length) + flow.pool_bytes(length) + borrows.pool_bytes(length)
-    let kept = symbols.pool_bytes(names) + program.pool_bytes(length) + faults * (8 + 12)
+    let kept = symbols.pool_bytes(names) + program.pool_bytes(length) + types.capacity(length) + faults * (8 + 12)
     return reading_bytes(length) + kept + passes + 64
 }
 
 // The longest text for `count` files with `length` bytes together and a path of this length.
-export "compile_text_bytes" fn text_bytes(length: i64, path_length: i64, count: i64) -> i64 {
+export "compile_text_bytes" fn text_bytes(length: i64, path_length: i64, count: i64, purpose: i32) -> i64 {
+    if purpose == i32(program.for_header) {
+        return header.capacity(length)
+    }
     return emit.capacity(length, path_length, count)
 }
 
@@ -135,6 +139,7 @@ export "compile_run" fn run(
     text: ref []u8,
     path: ref []u8,
     parts: mut []modules.Module,
+    purpose: i32,
     out: mut []u8,
     status: mut i32,
 ) -> i64 {
@@ -161,7 +166,7 @@ export "compile_run" fn run(
                 }
             }
         }
-        status = compile(text, path, parts, found.tokens, tree, mut work, mut out, mut used)
+        status = compile(text, path, parts, program.Purpose(purpose), found.tokens, tree, mut work, mut out, mut used)
     }
     return used
 }
@@ -170,6 +175,7 @@ fn compile(
     source: ref []u8,
     path: ref []u8,
     parts: ref []modules.Module,
+    purpose: program.Purpose,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     work: mut Arena,
@@ -184,6 +190,7 @@ fn compile(
         words: alloc_pool(mut work, symbols.word_capacity()),
     }
     var facts = program.Facts{
+        purpose: purpose,
         nodes: alloc_pool(mut work, parser.node_capacity(length)),
         declarations: alloc_pool(mut work, program.declaration_capacity(length)),
         files: alloc_pool(mut work, parts.len),
@@ -193,7 +200,9 @@ fn compile(
         finished: alloc_pool(mut work, types.capacity(length)),
         lines: alloc_pool(mut work, program.line_capacity(length)),
         wrong_main: parser.nothing,
-        main_missing: false,
+        missing: 0,
+        first_start: parser.nothing,
+        first_export: parser.nothing,
         too_large: parser.nothing,
     }
     symbols.begin(mut names, name_length)
@@ -236,6 +245,14 @@ fn compile(
     if faults.rows.len > 0 {
         write_faults(source, parts, tokens, facts, faults, mut out, mut used)
         return status_errors
+    }
+    if purpose == program.for_check {
+        return 0
+    }
+    if purpose == program.for_header {
+        var done: []bool = alloc_zeroed(mut work, types.capacity(length))
+        header.write_header(source, parts, tokens, tree, facts, mut done, mut out, mut used)
+        return 0
     }
     program.find_lines(source, parts, mut facts)
     emit.write_program(source, path, parts, tokens, tree, facts, around.sorted, mut out, mut used)

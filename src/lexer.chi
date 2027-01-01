@@ -531,12 +531,12 @@ fn is_letter(b: u8) -> bool {
     return b >= 'a' and b <= 'z' or b >= 'A' and b <= 'Z'
 }
 
-fn is_digit(b: u8) -> bool {
+pub fn is_digit(b: u8) -> bool {
     return b >= '0' and b <= '9'
 }
 
 // A letter, a digit or `_`.
-fn is_word(b: u8) -> bool {
+pub fn is_word(b: u8) -> bool {
     return is_letter(b) or is_digit(b) or b == '_'
 }
 

@@ -2,6 +2,7 @@
 // name, and the values of the constants.
 
 import constants
+import exports
 import expressions
 import lexer
 import order
@@ -30,12 +31,18 @@ pub let at_mut: Position = 3
 // A result, or a parameter without a mode. It takes the same as `at_value`, but the order of the errors is another.
 pub let at_passed: Position = 4
 
+// The result of an exported function, which can be a world (35.3).
+pub let at_exported: Position = 5
+
 fn takes(position: Position, form: types.Form, class: types.Class) -> bool {
     if class == types.class_value {
         return true
     }
     if position == at_field {
         return form == types.form_pool
+    }
+    if position == at_exported {
+        return class == types.class_managed and form != types.form_pool
     }
     if class == types.class_arena {
         return position == at_mut
@@ -50,14 +57,14 @@ fn takes(position: Position, form: types.Form, class: types.Class) -> bool {
 //
 // Each struct, union and distinct type gets its type.
 pub fn declare(tree: ref parser.Tree, facts: mut program.Facts) {
-    facts.main_missing = true
+    var has_main = false
     let count = facts.declarations.rows.len
     for i in 0..count {
         let node = facts.declarations.rows[i].node
         let id = facts.nodes.rows[node].id
         let kind = tree.nodes.rows[node].kind
         if id == symbols.name_main and facts.declarations.rows[i].file == 0 and kind != parser.node_import {
-            facts.main_missing = false
+            has_main = true
             if facts.wrong_main == parser.nothing and not is_main(tree, node) {
                 facts.wrong_main = i32(i)
             }
@@ -77,6 +84,7 @@ pub fn declare(tree: ref parser.Tree, facts: mut program.Facts) {
             declare_parts(tree, mut facts, i32(i))
         }
     }
+    exports.find(tree, mut facts, has_main)
 }
 
 // Whether this is a function without parameters and without a result.
@@ -132,7 +140,13 @@ pub fn check_all(
             let managed = has_pool(tree, facts, node, s)
             types.set_managed(mut facts.types, facts.declarations.rows[row].kind, managed)
         }
-        check_name(tree, names, facts, mut s)
+        if exports.is_export(tree.nodes.rows[node].kind) {
+            exports.check(source, tokens, tree, mut facts, mut s)
+        }
+        if facts.nodes.rows[node].id != parser.nothing {
+            // A start line has none.
+            check_name(tree, names, facts, mut s)
+        }
         if tree.nodes.rows[node].kind == parser.node_distinct {
             check_distinct(source, tokens, tree, names, mut facts, mut s)
         }
@@ -522,7 +536,8 @@ fn find_too_large(tree: ref parser.Tree, facts: ref program.Facts) -> i32 {
     return parser.nothing
 }
 
-// The head of a function: its types, and the names of its parameters.
+// The head of a function: its types, and the names of its parameters. No parameter is visible in the types. Any of
+// its errors can be the one that is reported (13.3); this is the order of the official compiler.
 fn check_head(
     source: ref []u8,
     tokens: ref Pool[lexer.Token],
@@ -532,29 +547,64 @@ fn check_head(
     s: mut state.State,
 ) {
     let node = facts.declarations.rows[s.declaration].node
-    var count: i32 = 0
+    let exported = program.is_exported(tree, facts, s.declaration)
+    let written = result_of(tree, node)
     var result = types.type_none
+    s.exported = exported
+    bind_parameters(tree, mut names, facts, node, mut s)
+    unbind_parameters(tree, mut names, facts, node)
+    if exported and written != parser.nothing {
+        // Whether a parameter can be an arena depends on it (35.3).
+        result = check_type(source, tokens, tree, names, mut facts, written, at_exported, mut s)
+        exports.check_result(tree, facts, written, result, mut s)
+    }
+    var count: i32 = 0
     var child = tree.nodes.rows[node].child
-    // The types first: no parameter is visible in them.
-    for tree.nodes.rows[child].kind != parser.node_block {
-        if tree.nodes.rows[child].kind == parser.node_param {
-            let mode = program.mode_of(tokens, tree, child)
-            let position = select(mode == lexer.kind_ref, at_local, select(mode == lexer.kind_mut, at_mut, at_passed))
-            let written = tree.nodes.rows[child].child
-            let kind = check_type(source, tokens, tree, names, mut facts, written, position, mut s)
-            check_visible(facts, tree.nodes.rows[node], kind, tree.nodes.rows[written].first, mut s)
-            facts.nodes.rows[child].kind = kind
-            count += 1
+    for tree.nodes.rows[child].kind == parser.node_param {
+        let mode = program.mode_of(tokens, tree, child)
+        let position = select(mode == lexer.kind_ref, at_local, select(mode == lexer.kind_mut, at_mut, at_passed))
+        let kind = check_type(source, tokens, tree, names, mut facts, tree.nodes.rows[child].child, position, mut s)
+        facts.nodes.rows[child].kind = kind
+        if exported {
+            exports.check_parameter(tokens, tree, facts, child, result, mut s)
+            if types.has_unknown(facts.types, kind) {
+                // It is not known whether C can have it, so nothing else is said about it.
+                facts.nodes.rows[child].kind = types.type_unknown
+            }
         } else {
-            result = check_type(source, tokens, tree, names, mut facts, child, at_passed, mut s)
-            check_visible(facts, tree.nodes.rows[node], result, tree.nodes.rows[child].first, mut s)
+            check_visible(facts, tree.nodes.rows[node], kind, tree.nodes.rows[tree.nodes.rows[child].child].first, mut s)
         }
+        count += 1
         child = tree.nodes.rows[child].next
+    }
+    if not exported and written != parser.nothing {
+        result = check_type(source, tokens, tree, names, mut facts, written, at_passed, mut s)
+    }
+    if exported {
+        exports.check_block(tokens, tree, facts, written, result, mut s)
+    }
+    if written != parser.nothing {
+        check_visible(facts, tree.nodes.rows[node], result, tree.nodes.rows[written].first, mut s)
+    }
+    if exported {
+        child = tree.nodes.rows[node].child
+        for tree.nodes.rows[child].kind == parser.node_param {
+            let first = tree.nodes.rows[tree.nodes.rows[child].child].first
+            check_visible(facts, tree.nodes.rows[node], facts.nodes.rows[child].kind, first, mut s)
+            child = tree.nodes.rows[child].next
+        }
     }
     facts.declarations.rows[s.declaration].parameters = count
     facts.declarations.rows[s.declaration].kind = result
-    bind_parameters(tree, mut names, facts, node, mut s)
-    unbind_parameters(tree, mut names, facts, node)
+}
+
+// The type of the result of a function, or `nothing`.
+fn result_of(tree: ref parser.Tree, function: i32) -> i32 {
+    var child = tree.nodes.rows[function].child
+    for tree.nodes.rows[child].kind == parser.node_param {
+        child = tree.nodes.rows[child].next
+    }
+    return select(tree.nodes.rows[child].kind == parser.node_block, parser.nothing, child)
 }
 
 pub fn bind_parameters(
@@ -649,10 +699,16 @@ fn find_type(
                 length = check_length(source, tokens, tree, names, mut facts, here.child, mut s)
             }
             kind = array_type(tree, mut facts, here, length, mut s)
+            if s.exported and at == node and length == 0 and not types.is_known(kind) {
+                // C has no such array, whatever is in it.
+                state.report(mut s, 4020, here.first)
+            }
         } else if form != types.form_primitive {
             let element = facts.nodes.rows[here.child].kind
             if not takes(place, form, types.class_of_form(form)) {
-                if not is_judged_first(place, form) {
+                // In an exported function a type with an unknown one in it is just unknown (17.2).
+                let whole = s.exported and at == node
+                if whole and types.is_known(element) or not whole and not is_judged_first(place, form, s) {
                     state.report(mut s, 4020, here.first)
                 }
             } else if types.is_known(element) {
@@ -682,8 +738,9 @@ fn find_type(
 
 // Any error of a declaration can be the one that is reported (13.3). The outer type is mostly the better place,
 // and this is the order of the official compiler.
-fn is_judged_first(position: Position, form: types.Form) -> bool {
-    return types.class_of_form(form) == types.class_view and position != at_passed
+fn is_judged_first(position: Position, form: types.Form, s: ref state.State) -> bool {
+    let outer = select(s.exported, position == at_value, position != at_passed)
+    return types.class_of_form(form) == types.class_view and outer
 }
 
 // The innermost type that is done first in the type `from`, which is `node` or in it. On the way there it
@@ -701,7 +758,7 @@ fn first_type_in(
     for tree.nodes.rows[at].child != parser.nothing {
         let form = written_form(tree, names, facts, at, s)
         let place = select(at == node, position, at_value)
-        if is_judged_first(place, form) and not takes(place, form, types.class_of_form(form)) {
+        if is_judged_first(place, form, s) and not takes(place, form, types.class_of_form(form)) {
             state.report(mut s, 4020, tree.nodes.rows[at].first)
         }
         let child = tree.nodes.rows[at].child

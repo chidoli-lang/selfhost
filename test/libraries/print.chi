@@ -1,0 +1,37 @@
+// Output from a library (12.4, 35.8), and calls from several threads.
+struct Log {
+    lines: Pool[i64]
+}
+
+export "print_start"
+
+export "print_open" fn open(storage: mut Arena) -> Log {
+    return Log{lines: alloc_pool(mut storage, 100)}
+}
+
+export "print_open_loud" fn open_loud(storage: mut Arena) -> Log {
+    print("opens")
+    return Log{lines: alloc_pool(mut storage, 100)}
+}
+
+export "print_all" fn all(log: mut Log, a: f32, b: f64, text: ref str) -> i64 {
+    let h = insert(mut log.lines, 1)
+    print(a)
+    print(b)
+    print(text)
+    print(true)
+    print(u8(255))
+    print(-9223372036854775807)
+    return log.lines.rows.len
+}
+
+export "print_many" fn many(count: i64) {
+    for i in 0..count {
+        print(i)
+    }
+}
+
+export "print_then_stop" fn then_stop(text: ref str) {
+    print(text)
+    assert(text.len < 0)
+}

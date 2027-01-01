@@ -14,7 +14,9 @@
 # test/programs have, and programs made here: many values that are needed at the same time, of each
 # type, and arrays, structs and strings, in functions that call themselves, that call each other in
 # a circle, and that a small recursive function calls in one place, so that a C compiler would like
-# to put them into it, and large payloads, arms, ways out and deferred calls. These also run until their budget ends, which must be R0401 and not a crash.
+# to put them into it, and large payloads, arms, ways out and deferred calls. These also run until their budget ends, which must be
+# R0401 and not a crash. Programs with exports (35) are looked at as libraries too: there the functions that C calls and
+# the runtime have 16 KiB together.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 LC_ALL=C
@@ -26,7 +28,11 @@ if [ "${1:-}" = --part ]; then
     shift
     part=$(mktemp -d "$STACK_TEMP/part.XXXXXX") || exit 1
     for file; do
-        if ! "${COMPILE:-out/compile}" "$file" > "$part/a.c" 2> "$part/message"; then
+        purpose=
+        [ ! -d "$file" ] || file=$file/main.chi
+        case $file in library:*) file=${file#library:}; purpose=--library ;; esac
+        # shellcheck disable=SC2086
+        if ! "${COMPILE:-out/compile}" $purpose "$file" > "$part/a.c" 2> "$part/message"; then
             # A test with errors. What is made here has none.
             case $file in
             "$STACK_TEMP"/*) echo "DIFFERS $file: $(head -n 1 "$part/a.c")" ;;
@@ -43,6 +49,12 @@ if [ "${1:-}" = --part ]; then
         awk -v file="$file" '
             # A function without a report is not in the program: nothing calls it, or it does nothing.
             FILENAME == ARGV[1] {
+                # The cost of an exported function stands where its body is started.
+                if (/^static .* chd_body_/) inside = 1
+                if (inside && match($0, /chdu_[A-Za-z0-9_]+\(/)) { body = substr($0, RSTART, RLENGTH - 1); inside = 0 }
+                if (match($0, /chd_run\(chd_body_[0-9]+, &c, [0-9]+/)) {
+                    n = substr($0, RSTART, RLENGTH); sub(/^.* /, "", n); cost[body] = n
+                }
                 if ($1 == "#define" && $2 == "CHD_MAIN_COST") cost["chdu_main"] = $3
                 if (match($0, /chd_enter\([0-9]+/)) {
                     n = substr($0, RSTART + 10, RLENGTH - 10)
@@ -60,7 +72,7 @@ if [ "${1:-}" = --part ]; then
                 sub(/\..*$/, "", name)
                 sub(/^_/, "", name)
                 if (field[3] !~ /^(static|dynamic,bounded)$/) print "DIFFERS " file ": " $0
-                if (name ~ /^chd_/ || name == "main") next
+                if (name !~ /^chdu_/) { if (name !~ /^chd_|^main$/ && field[2] > 16384) print "DIFFERS " file ": " $0; next }
                 if (!(name in cost)) { print "DIFFERS " file ": no cost for " name; next }
                 sum[name] += field[2] + 16
             }
@@ -403,7 +415,14 @@ awk 'BEGIN {
     print "        print(large(0, mut p, mut q, mut l))\n    }\n}"
 }' > "$STACK_TEMP/made/handles.chi"
 
-{ cat test/compile.txt; find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/all"
+{ cat test/compile.txt
+  while read -r file; do
+      main=$file
+      [ ! -d "$file" ] || main=$file/main.chi
+      if grep -q '^export "' "$main"; then echo "library:$main"; fi
+  done < test/compile.txt
+  for file in test/libraries/*.chi test/libraries/*/main.chi; do echo "library:$file"; done
+  find test/programs "$STACK_TEMP/made" -name '*.chi'; } | sort > "$STACK_TEMP/all"
 test/share.sh "$share" < "$STACK_TEMP/all" > "$STACK_TEMP/files" || exit 2
 tr '\n' '\0' < "$STACK_TEMP/files" | xargs -0 -n 10 -P 4 test/compile_stack.sh --part > "$STACK_TEMP/results"
 grep '^DIFFERS' "$STACK_TEMP/results" | sort

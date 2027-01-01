@@ -41,11 +41,22 @@ move a feature to a later one, and says so here.
 
 ## What the program does
 
-`out/compile <file>` writes to standard output, and its exit code says what:
+`out/compile [--library | --header | --check] <file>` writes to standard output. Without an option it makes a program,
+as `chidoli build` does, and a file without a `main` is an error. The file alone does not say what is wanted: one with
+exports and a `main` can become both (35.4).
+
+| Option | Like | Result |
+| --- | --- | --- |
+| none | `build` | The C of a program |
+| `--library` | `build --library` | The C of a library. Without an export it is E3013 |
+| `--header` | `check --c-header` | The C header |
+| `--check` | `check` | Only the errors. A file with exports needs no `main` |
+
+The exit code says what was written:
 
 | Exit code | Output |
 | --- | --- |
-| 0 | C, that the flags of 14.9 build into the program |
+| 0 | The C, that the flags of 14.9 build into the program or the library; the header; or nothing for `--check` |
 | 1 | The errors, one line `error <code> <line> <column>` for each, in the order of section 17, then `more <n>` if 17.3 asks for it |
 | 2 | Nothing; a usage error, or a file that cannot be read |
 | 3 | One line `unsupported <line> <column> <feature>`: the first place that uses something not taken in yet, and its name, such as `struct` |
@@ -250,8 +261,28 @@ The rule of 11.8 for functions that may be put into others asks for a second bui
 large. `out/compile` does not see the frames, so this is left to step 9. It costs most in a small function with a loop of
 `append` to a list that is a parameter ([log](../log/8-arenas-and-pools.md#independent-checks-and-review)).
 
-**Runtime.** It is text in [`src/runtime.chi`](../src/runtime.chi), one string literal for
-each line, so the compiler needs no file but its input.
+**Runtime.** It is text, one string literal for each line, so the compiler needs no file but its input. What programs
+and libraries share is in [`src/runtime.chi`](../src/runtime.chi). Only a program has what is in
+[`src/process.chi`](../src/process.chi): the thread with its stack, the region of the arenas, the handler of signals and
+`main`. Only a library has what is in [`src/calls.chi`](../src/calls.chi). Both give the same few functions to the
+rest: where an arena opens (`chd_arena_open`), and how everything ends after a stop (`chd_end`).
+
+**Libraries.** For each export there are two C functions (35.10). The outer one has the name in C. It checks the
+arguments in the order of 35.7, and has one small function for each kind of check. It puts the arguments into a struct. The
+inner one, `chd_body_<n>`, calls the function of the program. It runs under `setjmp`. `chd_end` of a library is a `longjmp` to
+it, past all frames of Chidoli. No frame there holds anything that needs an end: the arenas are parts of the work block, and the
+next call begins with an empty one. This is why a stop needs no work.
+
+- A world stands at the start of the block of C. Before its fields there is a head of 32 bytes: a mark, the
+  type as an address in this library, the address of the block and its length. Closing clears it. So a world that was moved,
+  closed, overwritten by another one or that belongs to another library is recognized by a comparison (35.5).
+- A function that opens a world does not return it. It gets the address of the block and writes the struct there itself,
+  as its last act, so no large struct is copied twice.
+- The header is written by [`src/header.chi`](../src/header.chi) from the same tables of types. The C of the library does
+  not use it: the types there have their own names, and addresses come as `void *`. 27.5 asks that the header fits the
+  functions, and for a C compiler these are the same calls.
+
+Not taken over is the form of 35.10 for few parameters, which come in registers. It only makes calls faster.
 
 **Memory.** As in the [formatter](design.md#data), every capacity follows from the length of
 the source. The text of the C has at most 360 bytes for each node, and the names.

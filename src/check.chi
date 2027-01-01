@@ -2,6 +2,7 @@
 // functions. Blocks are at most 256 deep, so they are done with calls.
 
 import declarations
+import exports
 import expressions
 import lexer
 import literals
@@ -589,7 +590,7 @@ fn check_expression(
 // Programs.
 //
 // Adds the errors of phases 4 and 5 to `faults`, in the order of the file: one for each
-// declaration, and a missing `main` before them, at the token -1.
+// declaration, and before them what the main module has not, at the token -1.
 //
 // Declarations are checked first without doubt, to find which names are doubtful (17.2). If any
 // is, they are checked again with these names: what they give is unknown now.
@@ -615,8 +616,8 @@ pub fn check(
         check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)
         return
     }
-    if facts.main_missing {
-        drop insert(mut faults, program.Fault{code: 3006, token: parser.nothing})
+    if facts.missing != 0 {
+        drop insert(mut faults, program.Fault{code: facts.missing, token: parser.nothing})
     }
     declarations.check_all(source, tokens, tree, mut names, mut facts, around.sorted, true)
     check_bodies(source, tokens, tree, mut names, mut facts, true, mut faults)
@@ -630,7 +631,7 @@ pub fn check(
 
 // Marks the names of 17.2 and gives whether there are any.
 fn find_doubtful(facts: mut program.Facts) -> bool {
-    var any = facts.main_missing
+    var any = facts.missing != 0
     for i in 0..facts.declarations.rows.len {
         let declared = facts.declarations.rows[i]
         if declared.fault.code != 0 or declared.cycle != parser.nothing {

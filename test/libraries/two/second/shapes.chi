@@ -1,0 +1,25 @@
+pub type Tag = distinct i16
+
+pub struct Point {
+    x: f64
+    tag: Tag
+}
+
+pub struct Scene {
+    points: Pool[Point]
+    added: i64
+}
+
+pub fn add(scene: mut Scene, point: ref Point, tag: Tag) -> i64 {
+    let h = insert(mut scene.points, Point{x: point.x * 3.0, tag: tag})
+    scene.added += 1
+    var sum = scene.added
+    for i in 0..scene.points.rows.len {
+        sum += i64(scene.points.rows[i].x) + i64(i16(scene.points.rows[i].tag))
+    }
+    return sum
+}
+
+pub fn stop(scene: mut Scene) {
+    assert(scene.added < 0)
+}

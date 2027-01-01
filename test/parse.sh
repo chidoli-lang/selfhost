@@ -34,7 +34,7 @@ if [ "${1:-}" = --part ]; then
         esac
         [ "$status" -le 1 ] || want=unknown
 
-        out/parse "$part/a.chi" > "$part/tree" 2> "$part/message"
+        "${PARSE:-out/parse}" "$part/a.chi" > "$part/tree" 2> "$part/message"
         got=$?
         result=accepted problem=
         if [ "$want" = unknown ]; then
@@ -47,7 +47,7 @@ if [ "${1:-}" = --part ]; then
         elif [ $got -ne 0 ] || [ -s "$part/message" ]; then
             problem="official: accepted, here ($got): $(cat "$part/tree" "$part/message" | head -n 1)"
         else
-            out/lex "$part/a.chi" > "$part/items"
+            "${LEX:-out/lex}" "$part/a.chi" > "$part/items"
             problem=$(awk -v items="$part/items" -f test/tree_items.awk "$part/tree" 2>&1) || problem="tree: $problem"
         fi
         if [ -n "$problem" ]; then

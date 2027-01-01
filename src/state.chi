@@ -24,6 +24,8 @@ pub struct State {
     length: bool
     // Whether a type is that of a field, a payload or a constant.
     outside: bool
+    // Whether a type is in the head of a function that C can call.
+    exported: bool
     // The number of errors found.
     errors: i32
     fault: program.Fault
@@ -39,6 +41,7 @@ pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
         deferred: false,
         length: false,
         outside: false,
+        exported: false,
         errors: 0,
         fault: facts.declarations.rows[declaration].fault,
     }
@@ -101,7 +104,7 @@ pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
             let is_type = named or unions or pools or id == symbols.name_list
             return select(is_type, means_built_in_type, means_built_in)
         }
-        if s.doubt and id == symbols.name_main and s.file == 0 and facts.main_missing {
+        if s.doubt and id == symbols.name_main and s.file == 0 and facts.missing == 3006 {
             return means_doubtful
         }
     } else if s.doubt and facts.declarations.rows[fact.prefix].doubtful {
@@ -126,12 +129,12 @@ fn meaning_of_declaration(tree: ref parser.Tree, facts: ref program.Facts, fact:
     let declared = facts.declarations.rows[fact.declared]
     let outside = fact.prefix != parser.nothing
     let here = tree.nodes.rows[declared.node]
+    if s.doubt and declared.doubtful and fact.declared != s.declaration {
+        return means_doubtful
+    }
     // What another module imports cannot be reached (23.4).
     if outside and here.kind == parser.node_import {
         return means_nothing
-    }
-    if s.doubt and declared.doubtful and fact.declared != s.declaration {
-        return means_doubtful
     }
     if outside and not here.public {
         return means_private

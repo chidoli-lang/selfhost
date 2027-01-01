@@ -36,8 +36,16 @@ if [ "${1:-}" = --part ]; then
         "$chidoli" build "$main" -o "$part/official" > /dev/null 2> "$part/message"
     fi
     want=$?
+    # `build` makes a program, which needs a `main`. A file with exports needs none in a check (35.4).
+    purpose=
+    if [ $want -ne 0 ] && grep -q '^export "' "$main"; then
+        purpose=--check
+        "$chidoli" check "$main" > /dev/null 2> "$part/message"
+        want=$?
+    fi
     places "$part/message" > "$part/want"
-    "${COMPILE:-out/compile}" "$main" > "$part/a.c" 2> "$part/message"
+    # shellcheck disable=SC2086
+    "${COMPILE:-out/compile}" $purpose "$main" > "$part/a.c" 2> "$part/message"
     got=$?
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
@@ -66,7 +74,7 @@ if [ "${1:-}" = --part ]; then
         problem="exit code $got, official $want: $(head -c 300 "$part/want") $(cat "$part/a.c" "$part/message" | head -n 1 | head -c 300)"
     elif [ $got -ne 0 ]; then
         cmp -s "$part/want" "$part/a.c" || problem="$(diff "$part/want" "$part/a.c" | head -n 4 | tr '\n' ' ')"
-    elif [ $long = yes ]; then
+    elif [ $long = yes ] || [ -n "$purpose" ]; then
         :
     elif ! $EDGE_CC $EDGE_FLAGS "$part/a.c" -o "$part/a" -lm 2> "$part/message"; then
         problem="C: $(head -n 1 "$part/message")"
