@@ -31,7 +31,9 @@ compile=${COMPILE:-out/compile}
 flags=$(test/c_flags.sh "$cc") || exit 1
 temp=$(mktemp -d) || exit 1
 trap 'rm -rf "${temp:?}"' EXIT
+whole=no
 if [ $# -eq 0 ]; then
+    whole=yes
     mkdir "$temp/made"
     test/types_library.sh "$temp/made" || exit 1
     set -- test/libraries/*.chi test/libraries/*/ "$temp"/made/*.chi
@@ -124,5 +126,19 @@ for file; do
     fi
     [ $differ -ne $before ] || echo "same $file: $((lines)) lines"
 done
+# What only the building of a library asks (35.4): that there are exports.
+if [ $whole = yes ]; then
+    printf 'fn main() {\n}\n' > "$temp/main.chi"
+    printf 'fn f() {\n}\nfn g() {\n    f(1)\n}\n' > "$temp/none.chi"
+    printf 'import a\nfn f() {\n    a.g()\n}\n' > "$temp/import.chi"
+    printf 'pub fn g() {\n}\n' > "$temp/a.chi"
+    for name in main none import; do
+        .tools/chidoli build --library "$temp/$name.chi" -o "$temp/none.o" > /dev/null 2> "$temp/message"
+        MAIN=$temp/$name.chi awk -f test/places.awk "$temp/message" > "$temp/want"
+        "$compile" --library "$temp/$name.chi" > "$temp/got" 2>&1
+        grep -q E3013 "$temp/want" && cmp -s "$temp/want" "$temp/got" ||
+            fail "$name.chi: $(diff "$temp/want" "$temp/got" | tr '\n' ' ')"
+    done
+fi
 echo "libraries $count, differ $differ"
 [ $differ -eq 0 ] && [ $count -gt 0 ]

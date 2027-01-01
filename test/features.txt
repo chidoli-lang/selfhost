@@ -1,7 +1,7 @@
 # The features of the language, each with the step of docs/compiler.md that takes it
 # in, or `never`. test/compile.sh reads the list: `finished` is the last step that is done, and
 # an `unsupported` for a feature of it or of an earlier one is a difference.
-finished 8
+finished 9
 number_types 5
 bool 5
 byte_literal 5

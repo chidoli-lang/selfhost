@@ -1,0 +1,23 @@
+// A function that opens a world has one block, the first `mut Arena` (35.3). Each wrong one has one error.
+struct World {
+    cells: Pool[i64]
+}
+
+export "demo_start"
+
+export "demo_two" fn two(a: mut Arena, b: mut Arena) -> World {
+    return World{cells: alloc_pool(mut a, 1)}
+}
+
+export "demo_three" fn three(a: mut Arena, n: i64, b: mut Arena, c: mut Arena) -> World {
+    return World{cells: alloc_pool(mut a, n)}
+}
+
+export "demo_second" fn second(n: i64, a: mut Arena) -> World {
+    return World{cells: alloc_pool(mut a, n)}
+}
+
+// Without a world there is no block.
+export "demo_none" fn none(a: mut Arena) -> i64 {
+    return 1
+}

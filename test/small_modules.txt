@@ -596,3 +596,61 @@ pub union U {
     A(i64)
     B
 }
+=== import_named_as_end_of_main
+import ain
+fn main() {
+    print(ain.f())
+}
+--- ain.chi
+pub fn f() -> i64 {
+    return 7
+}
+=== predeclared_name_taken_in_one
+import a
+fn main() {
+    a.f()
+}
+fn g() {
+    print(select(1, 2, 3))
+}
+--- a.chi
+fn select(x: i64) -> i64 {
+    return x
+}
+pub fn f() {
+    print(select(1))
+}
+fn h() {
+    zork()
+}
+=== wrong_name_is_not_read
+import B
+import print
+fn main() {
+}
+--- B.chi
+fn f( {
+--- print.chi
+fn f( {
+=== declaration_with_a_lost_import_is_not_in_doubt
+import gone
+fn main() {
+}
+struct S {
+    v: gone.V
+}
+pub fn f(a: Handle[S]) {
+}
+=== function_with_a_lost_import_is_not_in_doubt
+import a
+import gone
+fn main() {
+}
+fn f(b: mut [][a.n - 1]f32, c: gone.V) -> Result[gone.V] {
+    return Ok
+}
+--- a.chi
+import gone
+pub fn n(b: gone.V) -> i64 {
+    return 1
+}

@@ -107,13 +107,20 @@ pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
         if s.doubt and id == symbols.name_main and s.file == 0 and facts.missing == 3006 {
             return means_doubtful
         }
-    } else if s.doubt and facts.declarations.rows[fact.prefix].doubtful {
+    } else if is_lost(facts, fact.prefix) or s.doubt and facts.declarations.rows[fact.prefix].doubtful {
         return means_doubtful
     }
     if fact.declared == parser.nothing {
         return means_nothing
     }
     return meaning_of_declaration(tree, facts, fact, s)
+}
+
+// Whether an import has no file. Its error is found before all others, so a declaration that uses it never has an error
+// because of that, and its own name is not in doubt (23.11).
+fn is_lost(facts: ref program.Facts, import_row: i32) -> bool {
+    let target = facts.declarations.rows[import_row].target
+    return target == parser.nothing or not facts.files.rows[target].exists
 }
 
 // Whether a declaration of this module tries to take a predeclared name. Then it is a doubtful one here (23.11).

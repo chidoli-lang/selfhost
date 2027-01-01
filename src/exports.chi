@@ -303,7 +303,8 @@ fn takes(facts: ref program.Facts, mode: lexer.Kind, kind: types.Type) -> bool {
         return types.is_primitive(kind)
     }
     if kind == types.type_str {
-        return mode == lexer.kind_ref
+        // No function can have a `mut str`.
+        return true
     }
     let row = facts.types.rows[i32(kind)]
     if row.form == types.form_slice {

@@ -24,6 +24,8 @@ static int on_thread(void *(*function)(void *)) {
 }
 
 int main(void) {
+  // If a call is refused that should write, nobody writes into the pipe below.
+  alarm(60);
   void *block = memory(4096);
   struct Log *log = NULL;
   int64_t n = -5;

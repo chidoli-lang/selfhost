@@ -6,9 +6,13 @@
 #   grid_arms_*    two patterns, each right or wrong in each way, for a value of each kind
 #   grid_deeper_*  the same in a module that the main one imports
 #   circle_*       all ways in which three modules can import each other, with uses of all names
+#   lost_*         a declaration that needs something from an import with an error, and all that depends on the declaration
+#   far_*          such a declaration in another module, in each place where a name can stand, beside a type that is lost too
 #   many_*         19 to 22 errors in three modules, and the limit of 20 in each of them (17.3)
 #   order_*        an error of each phase, or none, in each of three modules
 set -eu
+LC_ALL=C
+export LC_ALL
 folder=$1
 parts=$(mktemp -d)
 trap 'rm -rf "${parts:?}"' EXIT
@@ -234,11 +238,69 @@ awk -v folder="$folder" "$(cat test/fresh.awk)"'
                 print "pub let c = 1\npub fn f() {}" > file
                 for (j = 1; j <= 3; j++) {
                     printf "fn u%d() {\n    let y: bool = %s.c\n}\n", j, name[j] > file
-                    printf "fn w%d() {\n    %s.zork()\n}\n", j, name[j] > file
+                    # Without the import this would be an error of the syntax, and it would hide all others.
+                    if (bit((i - 1) * 3 + j - 1)) printf "fn w%d() {\n    %s.zork()\n}\n", j, name[j] > file
                 }
                 if (i == 1) print "fn main() {}" > file
                 close(file)
             }
+        }
+        # The import has no file, a wrong name or a taken one; or it is in a circle, or right.
+        imports = split("gone Gone print a b", lost, " ")
+        # `@` is the module, `;` the end of a line.
+        types = split("struct T {;v: @.V;}|union T {;A(@.V);B;}|type T = distinct @.V|struct T {;v: [@.n]i64;}|struct T {;v: T2;};struct T2 {;v: @.V;}|struct T {;v: @.V;w: zork;}", type, "|")
+        values = split("let k = @.n|let k: @.V = 1|let k: [@.n]i64 = zeroed()|let k = @.f(1)|let k = @.V{v: 1}|let k: i64 = @.n|let k = @.n + 1|let k: bool = @.n + 1|let k = k2;let k2 = @.n", value, "|")
+        heads = split("fn g(a: @.V) -> i64 {;return true;}|fn g(a: i64) -> @.V {;return 1;}|fn g(a: i64) -> i64 {;return @.f(a);}|fn g(a: i64) -> Option[@.V] {;return 1;}|fn g(a: i64) -> i64 {;let b: bool = @.n;return b;}", head, "|")
+        for (i = 1; i <= imports; i++) for (j = 1; j <= types + values + heads; j++) {
+            program = folder "/lost_" i "_" j
+            system("mkdir " program)
+            file = program "/main.chi"
+            fresh(file, folder)
+            print "import a\nfn main() {}" > file
+            close(file)
+            file = program "/b.chi"
+            print "pub let n = 2\npub struct V {\n    v: i64\n}\npub fn f(a: i64) -> i64 {\n    return a\n}" > file
+            close(file)
+            file = program "/a.chi"
+            if (j <= types) text = type[j] ";pub let p1: Result[Handle[T]] = Ok;pub fn p2(a: ref T) {};pub fn p3() -> Option[T] {;return None;};pub struct P4 {;v: [2]T;};fn p5(a: T) -> bool {;return a;};fn p6(a: T) {;p6(1, 2);}"
+            else if (j <= types + values) text = value[j - types] ";pub let p1: [k]i64 = zeroed();fn p2() {;let a: str = k;};fn p3() {;k = 1;};fn p4() {;k();};fn p5() {;let a: k = 1;};struct P6 {;v: [k]bool;};fn p7(a: P6) -> i64 {;return a;}"
+            else text = head[j - types - values] ";fn p1() {;g(1);};fn p2() {;drop g();};fn p3() {;let a: str = g(1);};fn p4() {;let a: g = 1;};let p5: bool = g(1)"
+            gsub(/@/, lost[i], text)
+            gsub(/;/, "\n", text)
+            printf "import %s\n%s\n", lost[i], text > file
+            close(file)
+        }
+        kinds = split("pub struct X {;v: @.V;}|pub union X {;A(@.V);B;}|pub type X = distinct @.V|pub let x = @.n|pub let x: @.V = 1|pub fn x(a: @.V) -> i64 {;return 1;}|pub fn x(a: i64) -> @.V {;return 1;}|pub fn x(a: i64) -> i64 {;return @.f(a);}", kind, "|")
+        # `^` is the name in the module, `#` a type that is lost.
+        places = split("[a.^ - 1]i64|[a.^]i64|a.^|[]a.^|[][a.^ - 1]i64|Option[a.^]|Handle[a.^]|[2]Result[a.^]", place, "|")
+        uses = split("let b: bool = a.^|a.^(1, 2)|let b = a.^ + true|let b: a.^ = true|let b = a.^{w: 1}|let b = a.^.A(1, 2)|a.^ = 1|let b: [a.^]i64 = true|let b: str = a.^(1)|let b = a.^.w|drop a.^(zork)|for b in 0..a.^ {;zork();}|if a.^ is Some(b) {;zork();}", use, "|")
+        for (i = 1; i <= imports; i++) for (j = 1; j <= kinds; j++) for (side = 0; side < 4; side++) {
+            program = folder "/far_" i "_" j "_" side
+            system("mkdir " program)
+            file = program "/b.chi"
+            print "pub let n = 2\npub struct V {\n    v: i64\n}\npub fn f(a: i64) -> i64 {\n    return a\n}" > file
+            close(file)
+            file = program "/a.chi"
+            text = kind[j]
+            gsub(/@/, lost[i], text)
+            gsub(/;/, "\n", text)
+            printf "import %s\n%s\n", lost[i], text > file
+            close(file)
+            text = "fn main() {};"
+            # A literal or a case with such a name is an error of the syntax.
+            if (side == 3) for (k = 1; k <= uses; k++) text = text "fn u" k "() {;" (j > 3 && use[k] ~ /\{w|\.A/ ? "zork()" : use[k]) ";};"
+            else for (k = 1; k <= places; k++) {
+                text = text "fn p" k "(c: mut " place[k] (side ? ", d: #.V" : "") ") -> i64 {;return 1;};"
+                text = text "fn r" k "(" (side == 1 ? "d: #.V" : "") ") -> " (side == 2 ? "Result[" place[k] ", #.V]" : place[k]) " {;return zork;};"
+            }
+            gsub(/\^/, j < 4 ? "X" : "x", text)
+            gsub(/#/, lost[i], text)
+            gsub(/;/, "\n", text)
+            file = program "/main.chi"
+            fresh(file, folder)
+            # `a` is there already.
+            printf "import a\nimport %s\n%s", (lost[i] == "a" ? "b" : lost[i]), text > file
+            close(file)
         }
         for (i = 0; i < 12; i++) {
             program = folder "/many_" i

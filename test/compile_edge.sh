@@ -554,6 +554,57 @@ awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
 test/grids.sh "$edge" || exit 1
 test/grids_lost.sh "$edge" || exit 1
 test/grids_modules.sh "$edge" || exit 1
+
+# 1,024 modules with the main one, and one more (12.6, 17.2). Each is the first to import the next one, so the list grows
+# while the files are read. The last one is asked for something, so it was really read.
+for most in 1023 1024; do
+    name=long_modules
+    [ $most -eq 1023 ] || name=modules_too_many
+    mkdir "$edge/$name"
+    awk -v folder="$edge/$name" -v most=$most 'BEGIN {
+        printf "import m1\nfn main() {\n    print(m1.f())\n}\n" > (folder "/main.chi")
+        for (i = 1; i <= most; i++) {
+            file = folder "/m" i ".chi"
+            if (i < most) printf "import m%d\npub fn f() -> i64 {\n    return m%d.f()\n}\n", i + 1, i + 1 > file
+            else printf "pub fn f() -> i64 {\n    return 7\n}\n" > file
+            close(file)
+        }
+    }' < /dev/null
+done
+# The bytes and the tokens of all files together: at the limit, and one over it. Each file alone is far from it.
+for limit in bytes_0 bytes_1 tokens_0 tokens_1; do
+    name=long_$limit
+    case $limit in *_1) name=too_many_$limit ;; esac
+    mkdir "$edge/$name"
+    awk -v folder="$edge/$name" -v kind="${limit%_*}" -v more="${limit#*_}" '
+        function write(file, text) {
+            printf "%s", text > file
+            size += length(text)
+        }
+        function comments(file, bytes) {
+            for (; bytes >= 200; bytes -= 100) write(file, sprintf("//%97s\n", ""))
+            write(file, sprintf("//%" (bytes - 3) "s\n", ""))
+        }
+        function sum(file, count) {
+            for (; count > 0; count--) write(file, " + 1")
+            write(file, "\n}\n")
+        }
+        BEGIN {
+            main = folder "/main.chi"
+            other = folder "/a.chi"
+            if (kind == "bytes") {
+                write(main, "import a\nfn main() {\n}\n")
+                comments(main, 2000000)
+                comments(other, 4194304 + more - size)
+            } else {
+                # 13 tokens, 11 tokens, and two for each ` + 1`.
+                write(main, "import a\nfn main() {\n    let b = -" (more == 1 ? " -" : "") " 1")
+                sum(main, 250000)
+                write(other, "pub fn f() -> i64 {\n    return 1")
+                sum(other, 249988)
+            }
+        }' < /dev/null
+done
 if [ -e "$edge/twice" ]; then
     echo "compile_edge.sh: two programs have the same name:" >&2
     cat "$edge/twice" >&2

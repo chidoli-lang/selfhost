@@ -85,7 +85,7 @@ awk -v folder="$folder" '
                 name = "r_" (m ? "mut" : "ref") "_" part[1]
                 places = 0
                 if (several) {
-                    places = split("m,1 m,0 NULL,0 NULL,1 m,-1 m,INT64_MIN m,INT64_MAX m,1073741824/N m,1073741824/N+1 m+1,1 m+A/2,1 m+A/2,0 high,0 high,64/N high,64/N-1 m+1024,1 work,1 work,0 work+64-N,1 work+64,1 (char*)c,1 (char*)out,1 (char*)out,0", place, " ")
+                    places = split("m,1 m,0 NULL,0 NULL,1 m,-1 m,INT64_MIN m,INT64_MAX m,1073741824/N m,1073741824/N+1 m+1,1 m+A/2,1 m+A/2,0 high,0 high,64/N high,64/N-1 m+1024,1 work,1 work,0 work+16,0 work+64-N,1 work+64,1 (char*)c,1 (char*)out,1 (char*)out,0", place, " ")
                 } else if (part[1] == "world") {
                     places = split("w v NULL m+1032 m+1025 high+16 m m+1040 work (char*)v+96 (char*)v+88 (char*)v-16", place, " ")
                 } else {

@@ -12,6 +12,21 @@ static void *run(void *unused) {
   return NULL;
 }
 
+// However much stack there is, the frames have at most 64 MiB (11.3).
+static void *run_deep(void *unused) {
+  (void)unused;
+  int64_t n = -5;
+  SHOW(demo_start(NULL, 0, 536870912));
+  int64_t low = 0, high = 1000000;
+  while (high - low > 1) {
+    int64_t middle = (low + high) / 2;
+    if (demo_down(middle, &n) == 0) low = middle;
+    else high = middle;
+  }
+  printf("the deepest call: %lld\n", (long long)low);
+  return NULL;
+}
+
 int main(void) {
   char *work = memory(4096);
   int64_t n = -5;
@@ -92,6 +107,8 @@ int main(void) {
   pthread_attr_init(&attributes);
   pthread_attr_setstacksize(&attributes, STACK);
   if (pthread_create(&thread, &attributes, run, NULL) != 0 || pthread_join(thread, NULL) != 0) return 9;
+  pthread_attr_setstacksize(&attributes, 1073741824);
+  if (pthread_create(&thread, &attributes, run_deep, NULL) != 0 || pthread_join(thread, NULL) != 0) return 9;
   free(block);
   free(work);
   return 0;
