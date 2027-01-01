@@ -20,8 +20,9 @@ programs of the appendices with `out/compile --check`.
 - **The rules for exclusive access found no defect in it, and mostly refused right code.** They gave 21 of 51
   reports. Most repairs were one `let`. The checks at run time did help, at least five times.
 - **One detour is proposed for the language**: a plain value that is read beside a `mut` of the same place.
-- **It looks fast enough, by the logs.** It checks and writes C in about half the processor time that `chidoli check` needs to
-  check. The final numbers are still open.
+- **It is fast enough for what it does.** It checks and writes C in 34 to 56 % of the processor time, and with 37 to
+  53 % of the peak memory, that `chidoli check` needs to check. Half of the language is missing in it.
+- **A new agent could change it at once.** One that had never seen it added `@noalloc` without a refused run or a known defect.
 
 ## What was measured
 
@@ -179,20 +180,25 @@ and forms around an `Option`.
 
 ## Is it fast enough?
 
-To be measured on an idle machine, with the compiler of step 9b:
+Measured on an idle Linux machine (x86-64), after the change at the end of this file: medians of 15 runs in random order,
+processor time and peak memory. The differences between the runs were small, mostly below 5 % (`chidoli check`: up to 15 %).
 
-| Input | `out/compile`, built by the official compiler | `out/compile`, built by itself | `chidoli check` |
-| --- | --- | --- | --- |
-| One large module, time and peak memory | TODO | TODO | TODO |
-| `src/compile_main.chi` and its modules, time and peak memory | TODO | TODO | TODO |
-| Building the C of that | TODO | TODO | TODO, all of `chidoli build` |
+| Input | `out/compile`, built by the official compiler | `out/compile`, built by itself | `out/compile --check` | `chidoli check` |
+| --- | --- | --- | --- | --- |
+| One module of 2.1 MB, 90,014 lines | 113 ms, 73 MB | 112 ms, 73 MB | 83 ms, 62 MB | 201 ms, 138 MB |
+| 201 modules of the same size together | 123 ms, 73 MB | 123 ms, 73 MB | 92 ms, 62 MB | 363 ms, 196 MB |
+| `src/compile_main.chi` and its modules | 29 ms, 23 MB | 28 ms, 23 MB | 22 ms, 20 MB | 78 ms, 51 MB |
 
-What the logs say, on a busy machine:
+The first two columns contain writing the C, the last two do not. `chidoli check` uses several threads, so its elapsed time is
+shorter: 155, 212 and 46 ms, still longer than that of the others. With the C compiler, `cc.sh` needs 3.9 s for the
+last row, and all of `chidoli build` 4.3 s.
 
-- In step 9b the large module took 98.8 ms and 78.5 MB, `chidoli check` 196.0 ms and 194.7 MB. The two do not do the same
-  work: this compiler writes C as well, and it knows less of the language.
-- Built by itself it is as fast as built by the official compiler, within 3 %. The C compiler takes 98 % of the time of a
-  build, so the speed of this part decides little for a user (both step 9).
+The two do not do the same work: this compiler knows less of the language, and prints no help texts. So this shows that programs in
+Chidoli can be fast enough for a compiler, not that one design is better.
+
+What the logs say:
+
+- The C compiler takes 98 % of the time of a build (step 9). So the speed of this part decides little for a user.
 - Speed was lost twice by design, not by the language, and repaired each time: tables for the worst case in step 6 (283 MB,
   then 65), and the second reading in step 9 (39 % slower, of which about three quarters came back).
 - The programs that come out are about as fast, but it does not leave out proved checks (section 30). In step 9 one loop that
@@ -229,12 +235,21 @@ design](../docs/design.md#the-judgement-after-step-3), the last two are added he
 
 ## A change by readers
 
-TODO: another agent that never saw the program adds a feature.
+After step 9b, an agent that had never seen the program added the mark `@noalloc` (29): a marked function that reaches an arena
+or another source of memory, itself or through its calls, is an error. All other numbers in this file are from before, but for the speed.
 
 | Measure | Result |
 | --- | --- |
-| The change | TODO |
-| Runs of the compiler until accepted, codes | TODO |
-| Official tests: the same, different | TODO |
-| Bugs, and how each was found | TODO |
-| Time, and what was hard to read | TODO |
+| The change | 117 lines more and 24 less in `src/`, of these 81 in a new file, `memory.chi` |
+| Runs of the official compiler on `src/` until accepted | One build, nothing refused |
+| Official tests | 2,960 the same, 2,447 unsupported, 0 different. Before: 2,883 and 2,524 |
+| Defects in `src/` | None known: a review, about 6,600 programs of an independent checker and all scripts on Linux found none |
+| Defects in the tests | 6, found by the author, and 4, found by the review. In one, functions with the names `f32` and `f64` gave an earlier error, and hid what was tested |
+| Time | 1 minute to find the places, 4 until the first build, 4 until the official tests for the mark were the same, 13 until its own tests were written. Then it waited for the long run of all tests |
+
+**What helped**: the design document, one function that reports all errors of a phase, and a graph of all calls that was there already.
+
+**What was hard to read**: long lists of parameters; nodes that are not in the order of the text, so the first error is not that of the
+first node; and that the flow is followed only up to its first error, so the new one must be asked for after it.
+
+It is one small change, by the same model that wrote the program. It does not show what a large one would cost, or how people read it.
