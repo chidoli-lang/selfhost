@@ -1161,7 +1161,7 @@ fn as_argument(tree: ref parser.Tree, facts: mut program.Facts, node: i32, kind:
 }
 
 // Whether an expression whose type was found without an error of its own has none because of
-// what is in it. `kind` is what was found.
+// what is in it: an error or a name in doubt anywhere (17.2). `kind` is what was found.
 fn has_failed(
     tree: ref parser.Tree,
     names: ref symbols.Names,
@@ -1210,12 +1210,7 @@ fn has_failed(
         // Only what it should make is not known. But the value of `alloc_filled` needs a type.
         return fact.id == symbols.name_alloc_filled and fact.wanted == types.type_unknown or has_failed_part(tree, facts, here.child)
     }
-    if here.kind == parser.node_call and fact.symbol != parser.nothing {
-        if program.sort_of(tree, facts, fact.symbol) == parser.node_fn {
-            return false
-        }
-    }
-    return kind == types.type_unknown
+    return has_failed_part(tree, facts, here.child)
 }
 
 // Whether a call of this name is typed as a literal with this part is: by its expected type, whatever

@@ -5,6 +5,7 @@
 #   grid_types_*   each type, known or not, in each place where a type is written (5.10)
 #   grid_uses_*    a parameter of each type in each expression and statement (sections 6, 9, 10, 20)
 #   grid_pairs_*   a place that is passed with `mut` while another one is read or passed (8.7)
+#   grid_within_*  an error, a name in doubt or only an unknown type deep inside of calls and literals (17.2)
 #   grid_loops_*   what changes a list or a pool in a loop over it, and what does not (8.8)
 set -eu
 folder=$1
@@ -30,6 +31,37 @@ awk 'BEGIN {
         text = place[p]; gsub(/%/, type, text); print text
     }
 }' | functions types 17 "$folder/before"
+
+cat > "$folder/before" << 'END'
+let bad: i64 = zork
+struct S {
+    f: Zork
+}
+struct T {
+    f: i64
+}
+struct P {
+    x: i64
+}
+fn good(a: i64) -> i64 {
+    return a
+}
+fn h(a: ref str) -> i64 {
+    return 1
+}
+END
+awk 'BEGIN {
+    inner = split("bad|zork|s.f|t.f|select(bad == 1, a, a)|select(s.f == 1, a, a)|(bad)|-bad|1 + bad|i64(bad)|u[bad]|u[zork]|P{x: bad}|P{x: bad}.x|P{x: a}.y|[bad][0]|copy(bad)|checked_add(a, bad)|Some(bad)|min(a, bad)|gone(a)|1.5|h(bad)|1 / 0|v|a << bad|ok_or(Some(bad), 1)", value, "|")
+    outer = split("%|good(%)|good(good(%))|good(%) + a|a + good(%)|good(good(%)) + 1.5|-good(%)|i64(good(%))|good(i64(%))|select(true, a, good(%))|select(good(%) == 1, a, a)|good(select(good(%) == 1, a, a))|P{x: good(%)}.x|P{x: good(%)}|Some(good(%))|u[good(%)]|good(P{x: %}.x)|good(u[%])|[good(%)]|copy(good(%))|good(%).x|good(%)[0]|good(%, 1)|min(good(%), a)", around, "|")
+    uses = split("let x: str = %|let x: i64 = %|let x = %|print(%)|if % {}", use, "|")
+    for (o = 1; o <= outer; o++) for (i = 1; i <= inner; i++) for (u = 1; u <= uses; u++) {
+        # 3.5.
+        if (use[u] ~ /^if/ && (around[o] value[i]) ~ /P{/) continue
+        text = around[o]; sub(/%/, value[i], text)
+        line = use[u]; sub(/%/, text, line)
+        print "fn q#(s: S, t: T, a: i64, u: [2]i64, v: [bad]i64) {\\n" line "\\n}"
+    }
+}' | functions within 17 "$folder/before"
 
 cat > "$folder/before" << 'END'
 struct Bad {

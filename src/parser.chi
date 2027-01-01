@@ -829,7 +829,9 @@ fn parse_block(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
     }
     let found = kind_at(tokens, here)
     if starts_statement(found) {
-        return Err(fault_at(tokens, tree, 2004, here))
+        // An operand directly after a `?` is an error of its own (3.20).
+        let goes_on = starts_expression(found) and kind_at(tokens, here - 1) == lexer.kind_question
+        return Err(fault_at(tokens, tree, select(goes_on, 2001, 2004), here))
     }
     let first = open_brace(tokens, mut tree)?
     let next = tree.state.at
@@ -1223,7 +1225,8 @@ fn parse_defer(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, lex
                 wrong = end
             }
             Err(fault) {
-                if kind_at(tokens, end - 1) == lexer.kind_name {
+                // With E2001 in it, the operand is not whole, and no method call (3.2).
+                if kind_at(tokens, end - 1) == lexer.kind_name and fault.code != 2001 {
                     return Err(fault)
                 }
                 // The operand is right up to the `(`.
@@ -1440,8 +1443,8 @@ fn parse_postfix(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, l
 }
 
 // What follows an operand. Only one `?` can, and no part of an operand after it
-// (3.20). That, and a `(` after an index (3.2), are errors in the expression
-// itself, so nothing is said about its shape then (3.7, 3.14, 26.2, 37.2).
+// (3.20). The expression ends there, and before a `(` after anything but a name
+// (3.2). So its shape is judged first (37.2), and then what stands after it.
 fn parse_suffixes(tokens: ref Pool[lexer.Token], tree: mut Tree, operand: i32) -> Result[i32, lexer.Fault] {
     let first = tree.nodes.rows[operand].first
     var node = operand
@@ -1462,16 +1465,8 @@ fn parse_suffixes(tokens: ref Pool[lexer.Token], tree: mut Tree, operand: i32) -
             link(mut tree, mut list, index)
             leave(tokens, mut tree, lexer.kind_close_bracket, header)?
             node = add(mut tree, node_index, first, nothing, list)
-            if kind_at(tokens, tree.state.at) == lexer.kind_open_paren {
-                return Err(unexpected(tokens, tree))
-            }
         } else if kind == lexer.kind_question {
             tree.state.at += 1
-            let next = kind_at(tokens, at + 1)
-            let goes_on = next == lexer.kind_dot or next == lexer.kind_question
-            if goes_on or starts_expression(next) and next != lexer.kind_minus {
-                return Err(unexpected(tokens, tree))
-            }
             return Ok(add(mut tree, node_try, first, nothing, one_child(node)))
         } else {
             return Ok(node)
