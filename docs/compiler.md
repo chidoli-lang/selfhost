@@ -12,7 +12,7 @@ result is no decision about that.
 
 | Point | Choice |
 | --- | --- |
-| Language and compiler | v0.6.0, at commit `7c284a9f` of [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli), since the end of step 8. Steps 5 to 8 were written with v0.5.0, at commit `19c06c25` |
+| Language and compiler | v0.6.0, at commit `a2ddf803` of [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli), where it was accepted. The move to v0.6.0 and step 9 had commit `7c284a9f`, before that. Steps 5 to 8 were written with v0.5.0, at commit `19c06c25` |
 | A later compiler | Taken only between two steps. When [#1306](https://github.com/chidoli-lang/chidoli/issues/1306) or [#1307](https://github.com/chidoli-lang/chidoli/issues/1307), which came from the first goal, is part of the official compiler, `src/` is changed to use it, in a pull request of its own that counts the detours before and after. Both are in v0.6.0; the count is in [the log](../log/8b-version-0.6.0.md) |
 | Who writes, and what it may read | As in the [first goal](design.md#fixed-points): AI agents, from the specification and the tests, never from the source of the official compiler or interpreter. The generated C of the official compiler is not read either, but for the few lines that `test/parens.sh` prints when two of them differ |
 | Review | A second agent that did not write the code reviews each pull request |

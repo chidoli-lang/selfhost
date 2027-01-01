@@ -58,7 +58,7 @@ compare them with the official compiler:
 | `test/compile_stack.sh` | Not with the official compiler: the real frame of each function in the C with its cost, so that a program never ends by a crash |
 | `test/writes.sh` | Not with the official compiler: how many writes `print` needs, and that short ones lose nothing |
 
-They need, from commit `7c284a9f` (v0.6.0) of
+They need, from commit `a2ddf803` (v0.6.0) of
 [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli):
 
 - `.tools/chidoli`: the compiler
