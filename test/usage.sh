@@ -4,6 +4,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 chidoli=$PWD/.tools/chidoli
+places=$PWD/test/places.awk
 compile=${COMPILE:-out/compile}
 case $compile in /*) ;; *) compile=$PWD/$compile ;; esac
 temp=$(mktemp -d) || exit 1
@@ -47,5 +48,55 @@ for file in right.txt .chi chi ./.chi folder.chi folder.chi/inside folder.chi/.c
     expect 2 "$file"
 done
 expect 1 imports_gone.chi
+
+# What cannot be read goes before every error in a file after it and after every error in a file before it (23.3).
+printf "$right" > fine.chi
+printf 'pub fn f() {\n    x = 1\n}\n' > wrong_name.chi
+printf 'fn\n' > wrong_syntax.chi
+printf 'import pipe\nlet x = $\n' > wrong_byte.chi
+printf "import gone\n$right" > wants_gone.chi
+printf "import pipe\n$right" > wants_pipe.chi
+printf "$right" > closed.chi
+chmod 000 closed.chi
+{ printf 'import pipe\n'; awk 'BEGIN { for (i = 0; i < 41944; i++) printf "//%97s\n", "" }'; } > too_large.chi
+# first <exit code> <what is reported: a part of the message of both> <line of the main module>...
+number=0
+first() {
+    code=$1
+    part=$2
+    shift 2
+    number=$((number + 1))
+    { printf '%s\n' "$@"; printf "$right"; } > "first_$number.chi"
+    expect "$code" "first_$number.chi"
+    # There is no output for a file that cannot be read.
+    perl -e 'alarm 20; exec @ARGV' "$compile" --check "first_$number.chi" > lines 2> text
+    if [ "$code" -eq 1 ]; then
+        "$chidoli" check "first_$number.chi" 2>&1 | MAIN=first_$number.chi awk -f "$places" > want
+        cmp -s lines want || { echo "DIFFERS first_$number.chi: $(head -n 1 want), not $(head -n 1 lines)"; differ=$((differ + 1)); }
+        mv lines text
+    elif [ -s lines ]; then
+        echo "DIFFERS first_$number.chi: output for a file that cannot be read"
+        differ=$((differ + 1))
+    fi
+    grep -q -F "$part" text || { echo "DIFFERS first_$number.chi: no $part: $(head -n 1 text)"; differ=$((differ + 1)); }
+}
+for bad in pipe folder closed; do
+    first 2 $bad.chi "import $bad"
+    first 2 $bad.chi "import fine" "import $bad"
+    first 2 $bad.chi "import $bad" "import wrong_syntax"
+    first 2 $bad.chi "import wrong_name" "import $bad"
+    first 2 $bad.chi "import gone" "import $bad" "let y = x"
+    first 1 "wrong_syntax.chi" "import wrong_syntax" "import $bad"
+    first 1 "error E2" "import $bad" "fn"
+    first 1 "error E1" "import $bad" 'let y = $'
+    first 1 "error E2" "import $bad" "import fine fine"
+done
+first 1 wrong_byte.chi "import wrong_byte"
+first 1 wrong_syntax.chi "import wants_pipe" "import wrong_syntax"
+first 2 pipe.chi "import wants_pipe" "import wants_gone"
+first 2 folder.chi "import wants_pipe" "import folder" "import wrong_syntax"
+first 1 too_large.chi "import too_large" "import folder2"
+first 1 too_large.chi "import too_large"
+chmod 600 closed.chi
 echo "usage: differ $differ"
 [ $differ -eq 0 ]

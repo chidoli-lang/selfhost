@@ -1,8 +1,8 @@
 // The files of a program (23): in which order they are read, and how one file is read into the same pools
 // as all others.
 //
-// C has the files, and this part only gets their bytes. So C asks with `find_wanted` after each file which
-// modules come next (docs/compiler.md).
+// C has the files, and this part only gets their bytes. So C asks with `find_wanted` after the head of each file
+// which modules come next, and all files are read when all are there (docs/compiler.md).
 
 import lexer
 import output
@@ -27,6 +27,8 @@ pub struct Module {
     // The number of lines in all files before it, and its first row in the pool of the nodes.
     lines: i32
     nodes: i32
+    // Where the name of the first import stands in this file that is one module too many, or 0.
+    excess: i64
 }
 
 // What reading a file needs in an arena beside the pools.
@@ -70,11 +72,62 @@ pub fn read(
         tree.state = parser.start(i32(first_token), file.length)
         result = parser.parse(source, mut found.tokens, mut tree, mut work)
     }
+    // The parser stops at its error, so this import stands before it.
+    if file.excess > 0 {
+        return Err(lexer.Fault{code: 9001, at: file.excess})
+    }
     // From now on the places are those among all files.
     let lines = modules[row].lines
     for i in first_token..found.tokens.rows.len {
         found.tokens.rows[i].start += i32(file.start)
         found.tokens.rows[i].line += lines
+    }
+    return result
+}
+
+// How long the head of the file is that begins at `start` and ends with the text: all lines before the first one
+// with something else than an import or a comment. It may be longer, if that line only looks like an import. No
+// token goes over the end of a line, so the lexer and the parser find in the head alone what they find there in the
+// whole file.
+pub fn head_length(text: ref []u8, start: i64) -> i64 {
+    var at = start
+    for at < text.len {
+        // Most of the bytes up to the blank are errors, and they stay ones.
+        if text[at] <= ' ' {
+            at += 1
+        } else if begins(text, at, "//") or begins(text, at, "import") {
+            for at < text.len and text[at] != '\n' {
+                at += 1
+            }
+        } else {
+            return at - start
+        }
+    }
+    return at - start
+}
+
+fn begins(text: ref []u8, at: i64, word: ref str) -> bool {
+    return at + word.len <= text.len and lexer.spells(text, at, word)
+}
+
+// Reads the head of a file, which has this length, as if it was a file. Its errors do not matter here: `read` finds
+// them again.
+pub fn read_head(
+    text: ref []u8,
+    start: i64,
+    length: i64,
+    found: mut lexer.Tokens,
+    tree: mut parser.Tree,
+    work: mut Arena,
+) -> Result[lexer.Fault] {
+    var source: []u8 = alloc_zeroed(mut work, length)
+    for i in 0..length {
+        source[i] = text[start + i]
+    }
+    drop lexer.scan(source, lexer.one_file, mut found)?
+    let result = parser.parse(source, mut found.tokens, mut tree, mut work)
+    for i in 0..found.tokens.rows.len {
+        found.tokens.rows[i].start += i32(start)
     }
     return result
 }
@@ -116,19 +169,18 @@ pub fn is_looked_for(names: ref symbols.Names, id: i32) -> bool {
     return id >= symbols.name_clock_end and names.list.rows[id].snake
 }
 
-// Adds a row for each module that the file just read is the first to import. All its nodes are in `tree`, and
-// it is the only one there; it begins at `start`. The error is that of 23.3. It goes before one that `read` found:
-// the parser stops there, so all imports in `tree` stand before it.
+// Adds a row for each module that the file of `row` is the first to import. `tree` has the nodes of its head, and
+// no others. If there are too many modules, it notes the place for `read`, which gives the error of 23.3.
 pub fn find_wanted(
     text: ref []u8,
     path: ref []u8,
-    start: i64,
+    row: i64,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     modules: mut []Module,
     count: mut i64,
     names: mut symbols.Names,
-) -> Result[lexer.Fault] {
+) {
     number(text, modules, count, mut names)
     for i in 0..tree.nodes.rows.len {
         let node = tree.nodes.rows[i]
@@ -138,7 +190,8 @@ pub fn find_wanted(
             let known = is_main(text, token, path) or names.list.rows[id].file != parser.nothing
             if not known and is_looked_for(names, id) {
                 if count == max_modules {
-                    return Err(lexer.Fault{code: 9001, at: i64(token.start) - start})
+                    modules[row].excess = i64(token.start) - modules[row].start
+                    return
                 }
                 names.list.rows[id].file = i32(count)
                 modules[count] = Module{
@@ -150,12 +203,12 @@ pub fn find_wanted(
                     tokens: 0,
                     lines: 0,
                     nodes: 0,
+                    excess: 0,
                 }
                 count += 1
             }
         }
     }
-    return Ok
 }
 
 // Whether the file of this name is that of the main module: the directory is the same, so only the last

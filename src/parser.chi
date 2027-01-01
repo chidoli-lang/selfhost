@@ -470,8 +470,12 @@ fn parse_import(tokens: ref Pool[lexer.Token], tree: mut Tree) -> Result[i32, le
         return Err(fault_at(tokens, tree, 2006, at))
     }
     let name = expect(tokens, mut tree, lexer.kind_name)?
+    // Without the end of the line it is no import yet, and does not count for the limit of 12.6.
+    if kind_at(tokens, tree.state.at) != lexer.kind_newline {
+        return Err(unexpected(tokens, tree))
+    }
     let made = add(mut tree, node_import, first, name, no_children)
-    drop expect(tokens, mut tree, lexer.kind_newline)?
+    tree.state.at += 1
     return Ok(made)
 }
 
