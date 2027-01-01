@@ -6,6 +6,7 @@
 #   grid_arms_*    two patterns, each right or wrong in each way, for a value of each kind
 #   grid_deeper_*  the same in a module that the main one imports
 #   circle_*       all ways in which three modules can import each other, with uses of all names
+#   many_*         19 to 22 errors in three modules, and the limit of 20 in each of them (17.3)
 #   order_*        an error of each phase, or none, in each of three modules
 set -eu
 folder=$1
@@ -91,9 +92,10 @@ fn take(a: i64) {}
 END
 cp "$parts/m/other.chi" "$parts/m/double.chi"
 cp "$parts/m/other.chi" "$parts/d/double.chi"
+# `%T` is where a type stands, `%X` where anything else does, and `%Y` is the name before the dot.
 cat > "$parts/forms" << 'END'
 fn g#() {\nlet y = %X\nprint(y + "a")\n}
-fn g#() {\nlet y: %X = zeroed()\nlet z: bool = y\n}
+fn g#() {\nlet y: %T = zeroed()\nlet z: bool = y\n}
 fn g#() {\nlet y: bool = %X\n}
 fn g#() {\nlet y: bool = %X(1)\n}
 fn g#() {\nlet y: bool = %X(true)\n}
@@ -119,7 +121,7 @@ fn g#() {\n%X += true\n}
 fn g#() {\nchange(mut %X)\n}
 fn g#() {\nchange(mut %X[0])\n}
 fn g#() {\ntake(%X)\n}
-fn g#(u: ref %X) {\nmatch u {\n%X.A(p) {\nlet y: bool = p\n}\n%X.B {}\n}\n}
+fn g#(u: ref %T) {\nmatch u {\n%X.A(p) {\nlet y: bool = p\n}\n%X.B {}\n}\n}
 fn g#(u: ref m.U) {\nmatch u {\n%X.A(p) {}\nm.U.B {}\n}\n}
 fn g#(u: ref m.U) {\nmatch u {\n%X(p) {}\nm.U.B {}\nm.U.A {}\n}\n}
 fn g#(u: ref U) {\nmatch u {\n%X.A(p) {\nlet y: bool = p\n}\nU.B {}\n}\n}
@@ -129,17 +131,17 @@ fn g#(u: ref m.U) {\nif u is %X {\nlet y: bool = 1\n}\n}
 fn g#() {\nif o() is %X(p) {\nlet y: bool = p\n}\n}
 fn g#() {\nif %X(1) is Some(p) {\nlet y: bool = p\n}\n}
 fn g#() {\nif %X is Some(p) {\nlet y: bool = p\n}\n}
-fn g#(a: %X) {\nlet y: bool = a\n}
-fn g#(a: ref %X) {\nlet y: bool = a.v\n}
-fn g#(a: mut %X) {\na = true\n}
-fn g#(a: ref []%X) {\nlet y: bool = a[0].v\n}
-fn g#(a: ref Option[%X]) {}
+fn g#(a: %T) {\nlet y: bool = a\n}
+fn g#(a: ref %T) {\nlet y: bool = a.v\n}
+fn g#(a: mut %T) {\na = true\n}
+fn g#(a: ref []%T) {\nlet y: bool = a[0].v\n}
+fn g#(a: ref Option[%T]) {}
 fn g#(a: ref [%X]u8) {\nlet y: bool = a.len\n}
-fn g#() -> %X {\nreturn true\n}
-fn g#() -> Option[%X] {\nreturn Some(true)\n}
+fn g#() -> %T {\nreturn true\n}
+fn g#() -> Option[%T] {\nreturn Some(true)\n}
 fn g#() -> i64 {\nreturn %X\n}
 fn g#() {\nlet y: bool = %X(1) + 1\n}
-fn g#() {\nlet y: [2]%X = [true, 1]\n}
+fn g#() {\nlet y: [2]%T = [true, 1]\n}
 fn g#() {\nlet y: [%X]i64 = filled(true)\n}
 fn g#() {\nfor i in 0..%X {\nlet y: bool = i\n}\n}
 fn g#() {\nif %X {}\n}
@@ -147,11 +149,11 @@ fn g#() {\nlet y = -%X\nlet z: bool = y\n}
 fn g#() {\nlet %Y = 1\nlet z: bool = %Y\n}
 fn g#() {\nlet m = 1\n}
 fn g#() {\nlet y: bool = select(true, %X, %X)\n}
-fn g#() {\narena a(64) {\nlet y: []%X = alloc_zeroed(mut a, true)\n}\n}
+fn g#() {\narena a(64) {\nlet y: []%T = alloc_zeroed(mut a, true)\n}\n}
 let g# = %X
 let g#: bool = %X
-let g#: %X = zeroed()
-let g#: %X = 1
+let g#: %T = zeroed()
+let g#: %T = 1
 let g#: bool = %X(1)
 let g#: bool = %X(true)
 let g# = %X("a" + 1)
@@ -166,36 +168,43 @@ let g# = %X[0]
 let g#: bool = %X.len
 let g#: bool = %X + 1
 let g#: [%X]u8 = filled(true)
-let g#: [2]%X = [1, 1]
+let g#: [2]%T = [1, 1]
 pub let g# = %X
-pub let g#: %X = zeroed()
-struct g# {\na: %X\n}
-pub struct g# {\na: %X\n}
-pub struct g# {\na: [2]Option[%X]\n}
+pub let g#: %T = zeroed()
+struct g# {\na: %T\n}
+pub struct g# {\na: %T\n}
+pub struct g# {\na: [2]Option[%T]\n}
 struct g# {\na: [%X]u8\n}
-struct g# {\na: Handle[%X]\n}
-struct g# {\na: Pool[%X]\n}
-union g# {\nA(%X)\nB\n}
-pub union g# {\nA(%X)\nB\n}
-type g# = distinct %X
-pub type g# = distinct %X
-pub fn g#(a: %X) {}
-pub fn g#(a: ref []%X) {}
-pub fn g#() -> %X {\nfor {}\n}
-pub fn g#() -> Option[%X] {\nreturn None\n}
-pub fn g#() {\nlet y: %X = zeroed()\n}
+struct g# {\na: Handle[%T]\n}
+struct g# {\na: Pool[%T]\n}
+union g# {\nA(%T)\nB\n}
+pub union g# {\nA(%T)\nB\n}
+type g# = distinct %T
+pub type g# = distinct %T
+pub fn g#(a: %T) {}
+pub fn g#(a: ref []%T) {}
+pub fn g#() -> %T {\nfor {}\n}
+pub fn g#() -> Option[%T] {\nreturn None\n}
+pub fn g#() {\nlet y: %T = zeroed()\n}
 END
 # What is used: by kind, public or not, doubtful, not there, and names that are not of a module.
 echo 'm.c m.pc m.bad m.arr m.S m.PS m.BadS m.U m.PU m.D m.PD m.f m.pf m.no m.r m.badf m.twice m.hides m.zork
     m.other m.print m.i64 m.Option m.Some m.main doubt.c double.c double.S zork.c T.v U.A i64.c print.c g0.v
     m doubt double T U zork' | tr -s ' \n' '\n\n' |
     while read -r name; do
-        sed -e "s/%X/$name/g" -e "s/%Y/${name%%.*}/g" "$parts/forms"
+        # An error in the syntax would hide those of the other functions. Only a name with an upper-case letter
+        # can be a type or have a `{` or a case after it, and only after a module is `name.name(` a call.
+        case $name in
+        U.A) grep -v '%T\|%X[{]\|%X[.]\|defer\|drop\|mut %X\|[{].n%X' "$parts/forms" ;;
+        [A-Z]*.* | zork.* | i64.* | print.* | g0.*) grep -v '%T\|%X[{]\|%X[.]\|%X[(]\|mut %X\|[{].n%X' "$parts/forms" ;;
+        *.[A-Z]* | [A-Z]*) cat "$parts/forms" ;;
+        *) grep -v '%T\|%X[{]\|%X[.][A-Z]' "$parts/forms" ;;
+        esac | sed -e "s/%[XT]/$name/g" -e "s/%Y/${name%%.*}/g"
     done > "$parts/uses"
 test/functions.sh "$folder" names 9 "$parts/head" "$parts/m" < "$parts/uses"
 test/functions.sh "$folder" deeper 9 "$parts/head" "$parts/d" deep.chi < "$parts/uses"
 awk 'BEGIN {
-    count = split("m.U.A(p) m.U.A m.U.B m.U.Zork U.A(p) Zork.A(p) Some(p) Ok m.PU.B m.zork.B m.S.A(p) doubt.U.A(p) m.twice.A(p) zork.U.B m.U m.U(p) m.zork", pattern, " ")
+    count = split("m.U.A(p) m.U.A m.U.B m.U.Zork U.A(p) Zork.A(p) Some(p) Ok m.PU.B m.zork.B m.S.A(p) doubt.U.A(p) m.twice.A(p) m.U m.U(p) m.zork", pattern, " ")
     values = split("m.U U m.PU m.zork Option[m.U] i64 m.twice", value, " ")
     for (v = 1; v <= values; v++) for (one = 1; one <= count; one++) for (two = 1; two <= count; two++) {
         printf "fn g#(u: ref %s) {\\nmatch u {\\n%s {}\\n%s {}\\n}\\n}\n", value[v], pattern[one], pattern[two]
@@ -228,6 +237,20 @@ awk -v folder="$folder" "$(cat test/fresh.awk)"'
                     printf "fn w%d() {\n    %s.zork()\n}\n", j, name[j] > file
                 }
                 if (i == 1) print "fn main() {}" > file
+                close(file)
+            }
+        }
+        for (i = 0; i < 12; i++) {
+            program = folder "/many_" i
+            system("mkdir " program)
+            first = i % 3 == 0 ? 0 : i % 3 == 1 ? 10 : 20 + int(i / 3)
+            second = i % 3 == 0 ? 20 + int(i / 3) : i % 3 == 1 ? 9 + int(i / 3) : 1
+            split(first " " second " " (i % 3 == 1 ? 0 : 1), errors, " ")
+            for (k = 1; k <= 3; k++) {
+                file = program "/" name[k] ".chi"
+                fresh(file, folder)
+                if (k == 1) print "import a\nimport b\nfn main() {}" > file
+                for (n = 0; n < errors[k]; n++) printf "fn f%d() {\n    x()\n}\n", n > file
                 close(file)
             }
         }

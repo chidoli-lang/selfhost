@@ -87,6 +87,9 @@ import b
 fn main() {}
 --- b.chi
 let main = 1
+fn f() {
+    zork()
+}
 === no_main_in_main
 import a
 fn f() {
@@ -308,19 +311,6 @@ pub fn g() -> i64 {
     if true {
         return 1
     }
-}
-=== more_than_twenty
-import a
-import b
-fn f0() { x() }
-fn main() {}
---- a.chi
-fn f() {
-    x()
-}
---- b.chi
-fn f() {
-    x()
 }
 === pair_of_pair
 import a
