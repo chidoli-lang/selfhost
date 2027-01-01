@@ -8,10 +8,12 @@
 //   the result.
 // - `chd_body_5` makes the call. chd_run comes back to it, or from a stop, to `chd_export_5`.
 //
-// Addresses come as `void *`. C calls with the types of the header, which are passed in the same way.
+// The structs and the types of the parameters are those of the header. Inside, all types have names of this compiler.
 
 import exports
+import header
 import lexer
+import modules
 import output
 import parser
 import program
@@ -21,8 +23,6 @@ import types
 import values
 
 pub fn write_head(out: mut []u8, used: mut i64) {
-    runtime.line("#define _GNU_SOURCE", mut out, mut used)
-    runtime.line("#define _DARWIN_C_SOURCE", mut out, mut used)
     runtime.line("#include <setjmp.h>", mut out, mut used)
 }
 
@@ -36,6 +36,7 @@ pub fn write_budget(out: mut []u8, used: mut i64) {
 
 pub fn write_tail(
     source: ref []u8,
+    parts: ref []modules.Module,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -166,7 +167,7 @@ pub fn write_tail(
         if program.is_exported(tree, facts, i) {
             let cost = facts.declarations.rows[i].cost
             largest = select(cost > largest, cost, largest)
-            write_export(source, tokens, tree, facts, i, mut out, mut used)
+            write_export(source, parts, tokens, tree, facts, i, mut out, mut used)
         }
     }
     output.write_text("\n/* What the C of this library and the C library need besides the frames of 11.8. */\n", mut out, mut used)
@@ -254,6 +255,7 @@ fn passed_as(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref pr
 
 fn write_export(
     source: ref []u8,
+    parts: ref []modules.Module,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -263,9 +265,11 @@ fn write_export(
 ) {
     write_context(tree, facts, function, mut out, mut used)
     write_body(source, tokens, tree, facts, function, mut out, mut used)
-    write_head_of(tokens, tree, facts, function, mut out, mut used)
+    texts.write_label("int32_t chd_export_", function, mut out, mut used)
+    header.write_parameters(source, parts, tokens, tree, facts, function, false, mut out, mut used)
     write_symbol(source, tokens, tree, facts, function, mut out, mut used)
-    write_head_of(tokens, tree, facts, function, mut out, mut used)
+    texts.write_label("int32_t chd_export_", function, mut out, mut used)
+    header.write_parameters(source, parts, tokens, tree, facts, function, false, mut out, mut used)
     output.write_text(" {\n  if (chd_begin()) return -1;\n", mut out, mut used)
     texts.write_label("  struct c", function, mut out, mut used)
     output.write_text(" c;\n  chd_memory m[", mut out, mut used)
@@ -344,49 +348,6 @@ fn write_body(
         output.write_text(", c->place", mut out, mut used)
     }
     output.write_text(");\n  c->last = 0;\n}\n", mut out, mut used)
-}
-
-fn write_head_of(
-    tokens: ref Pool[lexer.Token],
-    tree: ref parser.Tree,
-    facts: ref program.Facts,
-    function: i32,
-    out: mut []u8,
-    used: mut i64,
-) {
-    texts.write_label("int32_t chd_export_", function, mut out, mut used)
-    output.write_text("(", mut out, mut used)
-    var child = tree.nodes.rows[facts.declarations.rows[function].node].child
-    var count = 0
-    for tree.nodes.rows[child].kind == parser.node_param {
-        if count > 0 {
-            output.write_text(", ", mut out, mut used)
-        }
-        count += 1
-        let form = passed_as(tokens, tree, facts, child)
-        if form == form_value {
-            texts.write_type(facts, facts.nodes.rows[child].kind, mut out, mut used)
-            texts.write_label(" v", child, mut out, mut used)
-        } else {
-            if program.mode_of(tokens, tree, child) == lexer.kind_ref {
-                output.write_text("const ", mut out, mut used)
-            }
-            texts.write_label("void *v", child, mut out, mut used)
-        }
-        if has_length(form) {
-            texts.write_label(", i64 n", child, mut out, mut used)
-        }
-        child = tree.nodes.rows[child].next
-    }
-    if facts.declarations.rows[function].kind != types.type_none {
-        if count > 0 {
-            output.write_text(", ", mut out, mut used)
-        }
-        output.write_text("void *result_", mut out, mut used)
-    } else if count == 0 {
-        output.write_text("void", mut out, mut used)
-    }
-    output.write_text(")", mut out, mut used)
 }
 
 // The check of an address that C passes for a parameter, the memory with this number.
@@ -475,6 +436,10 @@ fn write_call(
             texts.write_label("), n", child, mut out, mut used)
             output.write_text("}", mut out, mut used)
         } else {
+            if form == form_place {
+                // The types of both sides have the same layout (27.5).
+                output.write_text("(void *)", mut out, mut used)
+            }
             texts.write_label("v", child, mut out, mut used)
         }
         output.write_text(";\n", mut out, mut used)
@@ -498,12 +463,10 @@ fn write_call(
         texts.write_label("    if (status == 0) {\n      chd_open_world(v", block, mut out, mut used)
         texts.write_label(", &chd_types[", i32(result), mut out, mut used)
         texts.write_label("], n", block, mut out, mut used)
-        texts.write_label(");\n      *(void **)result_ = v", block, mut out, mut used)
+        texts.write_label(");\n      *result_ = (void *)v", block, mut out, mut used)
         output.write_text(";\n    }\n", mut out, mut used)
     } else if result != types.type_none {
-        output.write_text("    if (status == 0) *(", mut out, mut used)
-        texts.write_type(facts, result, mut out, mut used)
-        output.write_text(" *)result_ = c.result;\n", mut out, mut used)
+        output.write_text("    if (status == 0) *result_ = c.result;\n", mut out, mut used)
     }
     child = first
     for tree.nodes.rows[child].kind == parser.node_param {

@@ -1,0 +1,54 @@
+// What a start and a call do with memory of C that is not right, and the handles of worlds of several starts (35.6, 35.7).
+struct Pair {
+    a: i64
+    b: u16
+    // Headers of C can have a macro with this name.
+    sa_handler: u8
+}
+
+struct World {
+    pairs: Pool[Pair]
+    handle: [1]Handle[Pair]
+    frame: i64
+}
+
+export "memory_start"
+
+export "memory_open" fn open(storage: mut Arena, pairs: i64) -> World {
+    return World{pairs: alloc_pool(mut storage, pairs), handle: zeroed(), frame: 0}
+}
+
+export "memory_add" fn add(world: mut World, a: i64) -> i64 {
+    world.handle[0] = insert(mut world.pairs, Pair{a: a, b: 7, sa_handler: 1})
+    return world.pairs.rows.len
+}
+
+// The entry of one world for the handle of the other one.
+export "memory_crossed" fn crossed(world: ref World, other: ref World) -> i64 {
+    if get(world.pairs, other.handle[0]) is Some(pair) {
+        return pair.a
+    }
+    return -1
+}
+
+export "memory_arena" fn in_arena(bytes: i64) -> i64 {
+    arena a(bytes) {
+        let all: []u8 = alloc_zeroed(mut a, bytes)
+        return all.len
+    }
+}
+
+export "memory_take" fn take(pairs: mut []Pair, numbers: ref []i32, table: ref [2][3]u16, text: ref str) -> i64 {
+    for i in 0..pairs.len {
+        pairs[i].a += 1
+    }
+    return pairs.len + numbers.len + text.len + i64(table[1][2])
+}
+
+// Opens a world with two others at hand, and stops for 3 pairs.
+export "memory_third" fn third(storage: mut Arena, one: mut World, other: mut World, pairs: i64) -> World {
+    one.frame += 1
+    other.frame += 1
+    assert(pairs != 3)
+    return World{pairs: alloc_pool(mut storage, pairs), handle: [other.handle[0]], frame: one.frame}
+}

@@ -4,8 +4,6 @@ import output
 import runtime
 
 pub fn write_head(out: mut []u8, used: mut i64) {
-    runtime.line("#define _GNU_SOURCE", mut out, mut used)
-    runtime.line("#define _DARWIN_C_SOURCE", mut out, mut used)
     runtime.line("#include <pthread.h>", mut out, mut used)
     runtime.line("#include <signal.h>", mut out, mut used)
     runtime.line("#include <sys/mman.h>", mut out, mut used)

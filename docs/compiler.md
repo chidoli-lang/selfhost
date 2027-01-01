@@ -99,7 +99,7 @@ Only what writes a place turns the line into a file and a line in it. So "the or
 rows everywhere, and no later pass has a loop over files.
 
 **Each file is read twice**, once alone in step 2 and once in step 4. A call gets its memory from the work block,
-and nothing in it lives on to the next call. A struct with pools that C keeps (35.5) would save the second time. But
+and nothing in it lives on to the next call. A struct with pools that C keeps (35.3) would save the second time. But
 its pools need their size when the first file is known, for files that may follow. What it costs is in the
 [log](../log/9-compiles-itself.md#speed-and-memory).
 
@@ -261,14 +261,18 @@ compiler, which `out/compile` never sees. The work is split:
 - `out/compile` decides which functions to inline ([`src/inlining.chi`](../src/inlining.chi)), and writes the C **once**. Each head
   begins with `CHD_INSIDE` or `CHD_FUNCTION`, whose meaning depends on the macro `CHD_ATTEMPT`, and has the cost in a comment.
 - [`cc.sh`](../cc.sh) starts the C compiler, with the attempts of 11.8 one after the other, reads the frames with
-  [`frames.awk`](../frames.awk), and takes the first attempt in which every function passes.
+  [`frames.awk`](../frames.awk), and takes the first attempt in which every function passes. Each function that is not put into others needs a
+  report, or the build fails: a C compiler that says nothing about its frames has shown nothing. What the C of an export
+  needs for itself may have 16 KiB together, the start too, and with the constants 48 KiB (35.10). All functions of the
+  runtime together may have 16 KiB, which is stricter than the 32 KiB with the C library that 35.10 allows.
 - Without `CHD_ATTEMPT` every function is `noinline`. So who builds the C alone, without a check, gets the slow and safe form.
 
 The host program could start the C compiler too. But then it would need the flags, a place for files and a way to find the
 compiler, and all tests that build the C differently would need another way in.
 
-Two things differ from 11.8. The functions that call no other one are looked at in the order of their declarations, not of their
-names in C. That changes at most which of them is chosen. And a function without a report passes: it is part of the others, or nothing calls it.
+The choice begins in the order of the names in C, as 11.8 says. These are the names of 23.15, such as `chdu_m__f`. The C here has the
+number of the file in place of `m`, so the names are compared and not the C. Which function is chosen changes nothing that a program
+does.
 
 An address, a slice, a string or a number that is a parameter is copied into a `const` local at the start of its function, as 14.7
 says. Else clang reads it from the struct again in each round of a loop, because it cannot know that nobody changes it.
@@ -287,12 +291,14 @@ next call begins with an empty one. This is why a stop needs no work.
 
 - A world stands at the start of the block of C. Before its fields there is a head of 32 bytes: a mark, the
   type as an address in this library, the address of the block and its length. Closing clears it. So a world that was moved,
-  closed, overwritten by another one or that belongs to another library is recognized by a comparison (35.5).
+  closed, overwritten by another one or that belongs to another library is recognized by a comparison (35.7).
 - A function that opens a world does not return it. It gets the address of the block and writes the struct there itself,
   as its last act, so no large struct is copied twice.
-- The header is written by [`src/header.chi`](../src/header.chi) from the same tables of types. The C of the library does
-  not use it: the types there have their own names, and addresses come as `void *`. 27.5 asks that the header fits the
-  functions, and for a C compiler these are the same calls.
+- The header is written by [`src/header.chi`](../src/header.chi) from the same tables of types. The same functions write the
+  structs and the parameters into the C of the library, so the exports have the types that their callers see (27.5), and
+  C asks for that (C11 6.5.2.2). The structs stand before the other headers of C: one of them can have a macro with the name
+  of a field. Inside of the library each type has a second struct with the same layout and its own names, and an address
+  changes its type where the call is made.
 
 Not taken over is the form of 35.10 for few parameters, which come in registers. It only makes calls faster.
 

@@ -6,6 +6,7 @@ import modules
 import output
 import parser
 import program
+import texts
 import types
 
 // Enough for the header of a source of this length. The most is for a field or a parameter with a
@@ -30,8 +31,35 @@ pub fn write_header(
     output.write_text("#define CHIDOLI_HEADER", mut out, mut used)
     write_guard(source, tokens, tree, facts, mut out, mut used)
     output.write_text("#include <stdbool.h>\n#include <stdint.h>\n", mut out, mut used)
-    let count = facts.files.rows[0].end
-    for i in 0..count {
+    write_structs(source, parts, tokens, tree, facts, mut done, mut out, mut used)
+    for i in 0..facts.files.rows[0].end {
+        let kind = tree.nodes.rows[facts.declarations.rows[i].node].kind
+        if kind == parser.node_start {
+            output.write_text("int32_t ", mut out, mut used)
+            exports.write_name(source, tokens, tree, facts, i, mut out, mut used)
+            output.write_text("(void *memory, int64_t memory_len_, int64_t stack);\n", mut out, mut used)
+        } else if kind == parser.node_export {
+            output.write_text("int32_t ", mut out, mut used)
+            exports.write_name(source, tokens, tree, facts, i, mut out, mut used)
+            write_parameters(source, parts, tokens, tree, facts, i, true, mut out, mut used)
+            output.write_text(";\n", mut out, mut used)
+        }
+    }
+    output.write_text("#endif\n", mut out, mut used)
+}
+
+// All structs that C and the library know both.
+pub fn write_structs(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    done: mut []bool,
+    out: mut []u8,
+    used: mut i64,
+) {
+    for i in 0..facts.files.rows[0].end {
         if program.is_exported(tree, facts, i) {
             var child = tree.nodes.rows[facts.declarations.rows[i].node].child
             for tree.nodes.rows[child].kind == parser.node_param {
@@ -42,17 +70,6 @@ pub fn write_header(
             write_struct(source, parts, tokens, tree, facts, result, mut done, mut out, mut used)
         }
     }
-    for i in 0..count {
-        let kind = tree.nodes.rows[facts.declarations.rows[i].node].kind
-        if kind == parser.node_start {
-            output.write_text("int32_t ", mut out, mut used)
-            exports.write_name(source, tokens, tree, facts, i, mut out, mut used)
-            output.write_text("(void *memory, int64_t memory_len_, int64_t stack);\n", mut out, mut used)
-        } else if kind == parser.node_export {
-            write_function(source, parts, tokens, tree, facts, i, mut out, mut used)
-        }
-    }
-    output.write_text("#endif\n", mut out, mut used)
 }
 
 // Two libraries have different guards. Without exports there is one name for all.
@@ -238,19 +255,19 @@ fn write_lengths(facts: ref program.Facts, t: types.Type, out: mut []u8, used: m
     }
 }
 
-// The line of an exported function.
-fn write_function(
+// The parameters of an exported function in C. In the C of the library they have other names, `v<row>` and `n<row>`, which are
+// no names of its own. The types are the same: C asks for that (C11 6.5.2.2).
+pub fn write_parameters(
     source: ref []u8,
     parts: ref []modules.Module,
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
+    is_header: bool,
     out: mut []u8,
     used: mut i64,
 ) {
-    output.write_text("int32_t ", mut out, mut used)
-    exports.write_name(source, tokens, tree, facts, function, mut out, mut used)
     output.write_text("(", mut out, mut used)
     var count = 0
     var child = tree.nodes.rows[facts.declarations.rows[function].node].child
@@ -259,7 +276,7 @@ fn write_function(
             output.write_text(", ", mut out, mut used)
         }
         count += 1
-        write_parameter(source, parts, tokens, tree, facts, child, mut out, mut used)
+        write_parameter(source, parts, tokens, tree, facts, child, is_header, mut out, mut used)
         child = tree.nodes.rows[child].next
     }
     let result = facts.declarations.rows[function].kind
@@ -277,7 +294,7 @@ fn write_function(
     } else if count == 0 {
         output.write_text("void", mut out, mut used)
     }
-    output.write_text(");\n", mut out, mut used)
+    output.write_text(")", mut out, mut used)
 }
 
 fn write_parameter(
@@ -287,15 +304,15 @@ fn write_parameter(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     parameter: i32,
+    is_header: bool,
     out: mut []u8,
     used: mut i64,
 ) {
-    let name = tokens.rows[tree.nodes.rows[parameter].name]
     let kind = facts.nodes.rows[parameter].kind
     if not program.has_mode(tokens, tree, parameter) {
         write_base(source, parts, tokens, tree, facts, kind, mut out, mut used)
         output.write_text(" ", mut out, mut used)
-        write_word(source, name, mut out, mut used)
+        write_name(source, tokens, tree, parameter, is_header, mut out, mut used)
         return
     }
     if program.mode_of(tokens, tree, parameter) == lexer.kind_ref {
@@ -318,16 +335,35 @@ fn write_parameter(
     }
     if types.is_array(facts.types, types.base_of(facts.types, target)) {
         output.write_text(" (*", mut out, mut used)
-        write_word(source, name, mut out, mut used)
+        write_name(source, tokens, tree, parameter, is_header, mut out, mut used)
         output.write_text(")", mut out, mut used)
         write_lengths(facts, target, mut out, mut used)
     } else {
         output.write_text(" *", mut out, mut used)
-        write_word(source, name, mut out, mut used)
+        write_name(source, tokens, tree, parameter, is_header, mut out, mut used)
     }
-    if several {
+    if several and not is_header {
+        texts.write_label(", int64_t n", parameter, mut out, mut used)
+    } else if several {
+        let name = tokens.rows[tree.nodes.rows[parameter].name]
         output.write_text(", int64_t ", mut out, mut used)
         output.write_source(source, i64(name.start), i64(name.start + name.length), mut out, mut used)
         output.write_text("_len_", mut out, mut used)
+    }
+}
+
+fn write_name(
+    source: ref []u8,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    parameter: i32,
+    is_header: bool,
+    out: mut []u8,
+    used: mut i64,
+) {
+    if is_header {
+        write_word(source, tokens.rows[tree.nodes.rows[parameter].name], mut out, mut used)
+    } else {
+        texts.write_label("v", parameter, mut out, mut used)
     }
 }

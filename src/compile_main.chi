@@ -131,6 +131,9 @@ export "compile_text_bytes" fn text_bytes(length: i64, path_length: i64, count: 
     if purpose == i32(program.for_header) {
         return header.capacity(length)
     }
+    if purpose == i32(program.for_library) {
+        return header.capacity(length) + emit.capacity(length, path_length, count)
+    }
     return emit.capacity(length, path_length, count)
 }
 
@@ -250,8 +253,9 @@ fn compile(
     if purpose == program.for_check {
         return 0
     }
+    // For each type, whether its struct for C is written.
+    var done: []bool = alloc_zeroed(mut work, types.capacity(length))
     if purpose == program.for_header {
-        var done: []bool = alloc_zeroed(mut work, types.capacity(length))
         header.write_header(source, parts, tokens, tree, facts, mut done, mut out, mut used)
         return 0
     }
@@ -262,7 +266,7 @@ fn compile(
     }
     inlining.choose(source, parts, tokens, tree, mut facts, mut calls)
     program.find_lines(source, parts, mut facts)
-    emit.write_program(source, path, parts, tokens, tree, facts, around.sorted, mut out, mut used)
+    emit.write_program(source, path, parts, tokens, tree, facts, around.sorted, mut done, mut out, mut used)
     return 0
 }
 

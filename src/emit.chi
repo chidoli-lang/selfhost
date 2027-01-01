@@ -27,6 +27,7 @@
 import calls
 import check
 import data
+import header
 import lexer
 import modules
 import output
@@ -89,11 +90,19 @@ pub fn write_program(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     sorted: ref Pool[i32],
+    done: mut []bool,
     out: mut []u8,
     used: mut i64,
 ) {
     let library = facts.purpose == program.for_library
+    runtime.line("#define _GNU_SOURCE", mut out, mut used)
+    runtime.line("#define _DARWIN_C_SOURCE", mut out, mut used)
     if library {
+        // Before the other headers of C: a field can have a name that is a macro in them, and must keep it, since C asks
+        // for the same names in the types of both sides (27.5).
+        runtime.line("#include <stdbool.h>", mut out, mut used)
+        runtime.line("#include <stdint.h>", mut out, mut used)
+        header.write_structs(source, parts, tokens, tree, facts, mut done, mut out, mut used)
         calls.write_head(mut out, mut used)
     } else {
         process.write_head(mut out, mut used)
@@ -122,7 +131,7 @@ pub fn write_program(
         }
     }
     if library {
-        calls.write_tail(source, tokens, tree, facts, mut out, mut used)
+        calls.write_tail(source, parts, tokens, tree, facts, mut out, mut used)
     } else {
         let main_row = program.declared_in(facts, 0, symbols.name_main)
         process.write_tail(facts.declarations.rows[main_row].cost, mut out, mut used)

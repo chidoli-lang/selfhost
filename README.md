@@ -53,7 +53,8 @@ compare them with the official compiler:
 | `test/library.sh` | Libraries: the header, and what a C program sees that calls each exported function with right and wrong arguments |
 | `test/exports.sh` | Libraries: the errors and the header, and that the C can be built, for the test files and grids |
 | `test/self.sh` | Not with the official compiler: the three stages of the compiler that compiles itself. `--run` gives another script the programs of stage 2 |
-| `test/attempts.sh` | Not with the official compiler: that `cc.sh` takes the right attempt of 11.8 |
+| `test/attempts.sh` | Not with the official compiler: which functions 11.8 puts into others, that `cc.sh` takes the right attempt, and that it takes none without a check |
+| `test/usage.sh` | That what is no source file, such as a pipe, is refused and ends the compiler |
 | `test/compile_stack.sh` | Not with the official compiler: the real frame of each function in the C with its cost, so that a program never ends by a crash |
 | `test/writes.sh` | Not with the official compiler: how many writes `print` needs, and that short ones lose nothing |
 
