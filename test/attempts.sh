@@ -85,8 +85,11 @@ awk -v module="$temp/rule/in_module.chi" '
         make("out_tokens_100", even(43)); caller("tokens_4100", 100, repeat(" + out_tokens_100(1)", 41))
         make("in_tokens_full", even(43)); make("out_tokens_more", odd(0))
         caller("tokens_4013", 100, repeat(" + in_tokens_full(1)", 40) " + out_tokens_more(1)")
-        make("in_tokens_a_large", odd(50)); make("in_tokens_b_100", even(43))
-        caller("tokens_large", 100, " + in_tokens_a_large(1)" repeat(" + in_tokens_b_100(1)", 40))
+        make("in_tokens_part", even(43)); make("in_tokens_part_50", even(18)); make("out_tokens_rest_51", odd(19))
+        caller("tokens_4001", 100, repeat(" + in_tokens_part(1)", 39) " + in_tokens_part_50(1) + out_tokens_rest_51(1)")
+        # Before the small ones and after them.
+        make("in_tokens_a_large", odd(50)); make("in_tokens_b_100", even(43)); make("in_tokens_c_large", odd(50))
+        caller("tokens_large", 100, " + in_tokens_a_large(1)" repeat(" + in_tokens_b_100(1)", 40) " + in_tokens_c_large(1)")
 
         # These callers have 1080, so room for 3240 more, and each of the two functions adds 1960.
         make("in_need_1", array(120))

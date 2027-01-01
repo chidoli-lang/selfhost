@@ -237,10 +237,11 @@ pub fn check_parameter(
         }
         return
     }
-    // What a declaration gives is no primitive type, whatever is wrong with it (17.2). An array is none either.
+    // What a declaration gives is no primitive type, whatever is wrong with it (17.2). A type with brackets is unknown as
+    // a whole if one in them is.
     let node = tree.nodes[written]
     let given = facts.nodes[written].declared != parser.nothing and node.child == parser.nothing
-    let other = kind == types.type_unknown and (given or node.kind == parser.node_array_type)
+    let other = kind == types.type_unknown and given
     let mode = program.mode_of(tree, parameter)
     if other and not program.has_mode(tree, parameter) or not takes(facts, mode, kind) {
         state.report(mut s, 4020, first)
@@ -250,8 +251,7 @@ pub fn check_parameter(
 pub fn check_result(tree: ref parser.Tree, facts: ref program.Facts, written: i32, result: types.Type, s: mut state.State) {
     let opens = types.class_of(facts.types, result) == types.class_managed
     let other = types.is_known(result) and not types.is_primitive(result) and not opens
-    // An array is no world, whatever is in it.
-    if other or tree.nodes[written].kind == parser.node_array_type {
+    if other {
         state.report(mut s, 4020, tree.nodes[written].first)
     }
 }
