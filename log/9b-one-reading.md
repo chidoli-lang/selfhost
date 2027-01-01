@@ -70,7 +70,7 @@ None. With E4039 the compiler was right to ask: the arm now has a comment that s
 - One module too many, with another error before it, after it, on its line, or in a file before or after it.
 - 4 MB of comments in a head, 4 MB in an imported file, at the limit of 12.6 and one byte over it.
 
-`test/usage.sh` has 32 more programs, with a pipe, a folder or a file without permission before or after a file with an error. They
+`test/usage.sh` has 33 more programs, with a pipe, a folder or a file without permission before or after a file with an error. They
 compare the exit code, the error, and the name of the file that cannot be read. The old compiler passes them too, so nothing of this changed.
 
 Wrong versions of the new code were built, each with one change:
@@ -142,4 +142,23 @@ less were needed, but it was not faster (131 and 129 ms, on a busy machine), so 
 
 - A directory that cannot be read, and an error in the middle of a file: no test makes them.
 - A file that changes while the compiler runs. It is opened once, as before.
-- A program with an error opens more files than before, because all are looked for first. How much time this costs was not measured.
+- A program with an error opens more files than before, because all are looked for first, and its work block is as large as the text
+  of all of them needs. How much time and memory this costs was not measured.
+
+## Independent checks
+
+Written by the session that checks the steps, not by the author.
+
+| What | Number | Different |
+| --- | --- | --- |
+| Random programs of several modules and random libraries with their C callers | about 2,850 | 4, all the known place of E4030 in [step 9](9-compiles-itself.md#findings-about-the-specification-and-the-official-compiler) |
+| Random programs of up to five modules with broken heads, missing modules and files that cannot be read, by the reviewer | 3,060 | 0 |
+| All scripts of the README on Linux x86-64, natively, with Clang 21 and GCC 15.2 and with sanitizers | 57 runs | 0 |
+| On macOS, the longer checks that the author did not repeat | all files | 0 |
+
+Another agent reviewed the code and found no defect in the compiler. It found a wrong number in this log, a test that did not test
+what it was meant for (`folder2` in `test/usage.sh`), and the memory that "Not tested" did not name. All three are repaired. It also
+ran a directory that cannot be read: the answer is right, but there is still no test for it in the repository.
+
+**A break of the rules, without effect.** One command of the author also tried to list files outside its folder. It was stopped before it
+gave any output, and the author reported it itself.

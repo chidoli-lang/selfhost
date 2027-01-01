@@ -95,7 +95,7 @@ first 1 wrong_byte.chi "import wrong_byte"
 first 1 wrong_syntax.chi "import wants_pipe" "import wrong_syntax"
 first 2 pipe.chi "import wants_pipe" "import wants_gone"
 first 2 folder.chi "import wants_pipe" "import folder" "import wrong_syntax"
-first 1 too_large.chi "import too_large" "import folder2"
+first 1 too_large.chi "import too_large" "import folder"
 first 1 too_large.chi "import too_large"
 chmod 600 closed.chi
 echo "usage: differ $differ"
