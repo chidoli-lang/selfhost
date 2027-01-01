@@ -106,6 +106,26 @@ expect() {
     fi
 }
 ./cc.sh "$temp/a.c" -o "$temp/first" || exit 1
+# An exported function that only gives a number keeps its frame, so the first attempt is right.
+cat > "$temp/number.chi" << 'END'
+export "number_start"
+export "number_seven" fn seven() -> i64 {
+    return 7
+}
+fn inner(n: i64) -> i64 {
+    return n + 1
+}
+export "number_next" fn next(n: i64) -> i64 {
+    let twice = n * 2
+    return inner(twice) * 3 - twice
+}
+END
+"${COMPILE:-out/compile}" --library "$temp/number.chi" > "$temp/number.c" || exit 1
+./cc.sh --library --attempt "$temp/attempt" "$temp/number.c" -o "$temp/number.o"
+if [ "$(head -n 1 "$temp/attempt")" = 1 ]; then echo "as expected: exports"; else
+    echo "DIFFERS exports: $(cat "$temp/attempt")"
+    failed=1
+fi
 expect 1 outer ""
 # The frame of `outer` alone has 2,400 bytes, and with `inner` in it 4,000.
 expect 2 outer 800

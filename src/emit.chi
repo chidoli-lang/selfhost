@@ -214,13 +214,14 @@ fn write_head(
     out: mut []u8,
     used: mut i64,
 ) {
-    // The runtime knows the cost of those that it calls, so they stay alone.
+    // The runtime knows the cost of those that it calls, so they stay alone. `used`, because clang removes the call of one
+    // that only gives a number, and then there is no report of its frame.
     if facts.declarations.rows[function].inlined {
         output.write_text("CHD_INSIDE ", mut out, mut used)
     } else if program.can_be_inlined(tree, facts, function) {
         output.write_text("CHD_FUNCTION ", mut out, mut used)
     } else {
-        output.write_text("static __attribute__((noinline)) ", mut out, mut used)
+        output.write_text("static __attribute__((noinline, used)) ", mut out, mut used)
     }
     let result = facts.declarations.rows[function].kind
     let opens = program.opens_world(tree, facts, function)
