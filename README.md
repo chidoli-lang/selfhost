@@ -24,7 +24,7 @@ size in Chidoli, and two detours are proposed as changes of the language.
 The second goal is a [compiler](docs/compiler.md) for the part of the language that `src/` itself uses. It **compiles its
 own source**: `test/self.sh` builds the lexer, the parser, the formatter and the compiler with it, and they write the same bytes
 as those that the official compiler builds. It compiles programs and libraries of several modules. What it does not know it reports
-as `unsupported`.
+as `unsupported`. Step 10, the last one, [judges](log/10-judgement.md) this goal. The compiler in Go stays the official one.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for

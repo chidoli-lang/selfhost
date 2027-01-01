@@ -3,7 +3,7 @@
 The second goal is a compiler written in Chidoli that compiles the programs in
 `src/`, itself included. Everything it needs beyond the [first
 goal](design.md) is new: names, types, the rules for initialization, copies and
-borrows, and writing C. At the end the experiment stops and is judged again.
+borrows, and writing C. All steps are done, and the result is [judged](../log/10-judgement.md).
 
 It is still an experiment. It does not replace the official compiler, and its
 result is no decision about that.
@@ -33,7 +33,7 @@ step that brings what they protect, not a step of their own.
 | After 8 | Section 37 of v0.6.0: `drop f(x)`, `Result[E]`, `Ok` alone, `?` without a value, `if e is Some(x) {`. Not with what is not taken in: attempts (37.6), type parameters (37.1), resources; with modules in step 9 |
 | 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. The sections "Several files", "What the program does" and "Functions that become parts of others" say what was decided at the start. |
 | After 9 | The mark `@noalloc` (29), also before an exported function. Before an external function it stays `unsupported`, as that is |
-| 10 | A judgement |
+| 10 | [A judgement](../log/10-judgement.md) |
 
 Not taken in: generic functions and types, maps, lanes, vectors and the functions of
 section 22, columns, resources, external functions, `clock_ns`, saves, bytes, attempts, recording and
