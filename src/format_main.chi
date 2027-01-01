@@ -15,31 +15,39 @@ export "format_work_bytes" fn work_bytes(length: i64) -> i64 {
     return length + 8 + lexer.table_bytes(length) + parser.table_bytes(length) + layout.mark_bytes(length)
 }
 
-// The size of the text: a layout over the limit of a source is an error, so no text
+// The block for the text: a layout over the limit of a source is an error, so no text
 // is longer.
 export "format_text_bytes" fn text_bytes() -> i64 {
-    return lexer.max_source
+    return lexer.max_source + output.text_head
 }
 
-// Writes the text and gives its length. `failed` is 1 if the text is an error.
-export "format_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64 {
-    var used = 0
-    failed = 0
+// The text, in a block of `block` bytes that C gives.
+export "format_open" fn open(storage: mut Arena, block: i64) -> output.Text {
+    return output.Text{bytes: alloc_list(mut storage, block - output.text_head)}
+}
+
+export "format_take" fn take(text: ref output.Text, start: i64, to: mut []u8) -> i64 {
+    return output.take(text, start, mut to)
+}
+
+// Writes the text, and gives 1 if it is an error, or 0.
+export "format_run" fn run(source: ref []u8, text: mut output.Text) -> i32 {
     arena work(work_bytes(source.len)) {
-        match format(source, mut work, mut out) {
-            Ok(length) {
-                used = length
+        match format(source, mut work, mut text.bytes) {
+            Ok {
+                return 0
             }
             Err(fault) {
-                failed = 1
-                output.write_fault(source, fault, mut out, mut used)
+                // A layout that is too long is there in part.
+                clear(mut text.bytes)
+                output.write_fault(source, fault, mut text.bytes)
+                return 1
             }
         }
     }
-    return used
 }
 
-fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer.Fault] {
+fn format(source: ref []u8, work: mut Arena, out: mut List[u8]) -> Result[lexer.Fault] {
     var tree = parser.Tree{
         source: alloc_zeroed(mut work, source.len),
         tokens: alloc_list(mut work, lexer.token_capacity(source.len)),

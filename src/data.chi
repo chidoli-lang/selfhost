@@ -15,73 +15,73 @@ import values
 // Each type must come after those in it. They were not finished in this order: a field with a handle is checked
 // a second time and can have another type then. But a type is always deeper than those in it (5.6), so this
 // writes them by their depth.
-pub fn write_types(facts: ref program.Facts, out: mut []u8, used: mut i64) {
+pub fn write_types(facts: ref program.Facts, out: mut List[u8]) {
     var left = facts.finished.len
     var depth: i32 = 0
     for left > 0 and depth <= types.max_depth {
         for i in 0..facts.finished.len {
             let t = facts.finished[i]
             if facts.types[i32(t)].depth == depth {
-                define_type(facts, t, mut out, mut used)
+                define_type(facts, t, mut out)
                 left -= 1
             }
         }
         depth += 1
     }
-    output.write_text("\n", mut out, mut used)
+    output.write_text("\n", mut out)
 }
 
 // The size and the alignment that the compiler has computed with must be those of C.
-fn define_type(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
+fn define_type(facts: ref program.Facts, t: types.Type, out: mut List[u8]) {
     let row = facts.types[i32(t)]
-    output.write_text("typedef struct {", mut out, mut used)
+    output.write_text("typedef struct {", mut out)
     if row.form == types.form_struct {
         for field in row.first..row.first + row.length {
-            output.write_text(" ", mut out, mut used)
-            texts.write_type(facts, facts.fields[field].kind, mut out, mut used)
-            texts.write_label(" f", field, mut out, mut used)
-            output.write_text(";", mut out, mut used)
+            output.write_text(" ", mut out)
+            texts.write_type(facts, facts.fields[field].kind, mut out)
+            texts.write_label(" f", field, mut out)
+            output.write_text(";", mut out)
         }
     } else if row.form != types.form_array {
-        write_cases(facts, t, mut out, mut used)
+        write_cases(facts, t, mut out)
     } else if row.length == 0 {
-        output.write_text(" char unused;", mut out, mut used)
+        output.write_text(" char unused;", mut out)
     } else {
-        output.write_text(" ", mut out, mut used)
-        texts.write_type(facts, row.element, mut out, mut used)
-        texts.write_label(" e[", row.length, mut out, mut used)
-        output.write_text("];", mut out, mut used)
+        output.write_text(" ", mut out)
+        texts.write_type(facts, row.element, mut out)
+        texts.write_label(" e[", row.length, mut out)
+        output.write_text("];", mut out)
     }
-    texts.write_label(" } y", i32(t), mut out, mut used)
-    texts.write_label(";\n_Static_assert(sizeof(y", i32(t), mut out, mut used)
-    texts.write_label(") == ", row.size, mut out, mut used)
-    texts.write_label(" && _Alignof(y", i32(t), mut out, mut used)
-    texts.write_label(") == ", row.alignment, mut out, mut used)
-    output.write_text(", \"layout\");\n", mut out, mut used)
+    texts.write_label(" } y", i32(t), mut out)
+    texts.write_label(";\n_Static_assert(sizeof(y", i32(t), mut out)
+    texts.write_label(") == ", row.size, mut out)
+    texts.write_label(" && _Alignof(y", i32(t), mut out)
+    texts.write_label(") == ", row.alignment, mut out)
+    output.write_text(", \"layout\");\n", mut out)
 }
 
 // The tag, and the payloads of a union, an `Option` or a `Result`, if it has any (14.3).
-fn write_cases(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
-    output.write_text(" u32 tag;", mut out, mut used)
+fn write_cases(facts: ref program.Facts, t: types.Type, out: mut List[u8]) {
+    output.write_text(" u32 tag;", mut out)
     var some = false
     for i in 0..types.case_count(facts.types, t) {
         let kind = types.payload_of(facts.types, facts.fields, t, i)
         if kind != types.type_none {
             if not some {
-                output.write_text(" union {", mut out, mut used)
+                output.write_text(" union {", mut out)
             }
             some = true
-            output.write_text(" ", mut out, mut used)
-            texts.write_type(facts, kind, mut out, mut used)
-            texts.write_label(" e", i, mut out, mut used)
+            output.write_text(" ", mut out)
+            texts.write_type(facts, kind, mut out)
+            texts.write_label(" e", i, mut out)
             if texts.is_wrapped(facts, kind) {
-                output.write_text("[1]", mut out, mut used)
+                output.write_text("[1]", mut out)
             }
-            output.write_text(";", mut out, mut used)
+            output.write_text(";", mut out)
         }
     }
     if some {
-        output.write_text(" } u;", mut out, mut used)
+        output.write_text(" } u;", mut out)
     }
 }
 
@@ -91,31 +91,30 @@ pub fn write_constants(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     sorted: ref []i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     for i in 0..sorted.len {
         let node = facts.declarations[sorted[i]].node
         if tree.nodes[node].kind == parser.node_const {
-            write_constant(tree, facts, node, mut out, mut used)
+            write_constant(tree, facts, node, mut out)
         }
     }
-    output.write_text("\nstatic __attribute__((noinline)) void chd_constants(void) {\n", mut out, mut used)
+    output.write_text("\nstatic __attribute__((noinline)) void chd_constants(void) {\n", mut out)
     for i in 0..sorted.len {
         let node = facts.declarations[sorted[i]].node
         if tree.nodes[node].kind == parser.node_const {
             let value = program.inside(tree, program.initializer(tree, node))
             if not is_flat(tree, facts, value) and not is_zeroed(facts, value) {
-                output.write_text("  ", mut out, mut used)
-                texts.write_type(facts, facts.nodes[value].kind, mut out, mut used)
-                texts.write_label(" *d", value, mut out, mut used)
-                texts.write_label(" = &g", node, mut out, mut used)
-                output.write_text(";\n", mut out, mut used)
-                fill(tree, facts, value, mut out, mut used)
+                output.write_text("  ", mut out)
+                texts.write_type(facts, facts.nodes[value].kind, mut out)
+                texts.write_label(" *d", value, mut out)
+                texts.write_label(" = &g", node, mut out)
+                output.write_text(";\n", mut out)
+                fill(tree, facts, value, mut out)
             }
         }
     }
-    output.write_text("}\n\n", mut out, mut used)
+    output.write_text("}\n\n", mut out)
 }
 
 // Whether the value is a number, or an array or a struct made only of numbers. What has a case is
@@ -144,25 +143,24 @@ fn write_constant(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let value = program.inside(tree, program.initializer(tree, node))
     let flat = is_flat(tree, facts, value)
     if flat {
-        output.write_text("static const ", mut out, mut used)
+        output.write_text("static const ", mut out)
     } else {
-        output.write_text("static ", mut out, mut used)
+        output.write_text("static ", mut out)
     }
-    texts.write_type(facts, facts.nodes[node].kind, mut out, mut used)
-    texts.write_label(" g", node, mut out, mut used)
+    texts.write_type(facts, facts.nodes[node].kind, mut out)
+    texts.write_label(" g", node, mut out)
     if flat and types.is_scalar(facts.types, facts.nodes[node].kind) {
-        output.write_text(" = ", mut out, mut used)
-        write_number(tree, facts, value, mut out, mut used)
+        output.write_text(" = ", mut out)
+        write_number(tree, facts, value, mut out)
     } else if flat {
-        write_parts(tree, facts, value, mut out, mut used)
+        write_parts(tree, facts, value, mut out)
     }
-    output.write_text(";\n", mut out, mut used)
+    output.write_text(";\n", mut out)
 }
 
 // The value of a part of a constant that is a number or a `bool`.
@@ -170,18 +168,17 @@ fn write_number(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let fact = facts.nodes[node]
     let kind = types.base_of(facts.types, fact.kind)
     if fact.plain or not fact.constant {
         // As it is written. constants.chi leaves out some of these.
-        values.write_literal(tree, facts, program.inside(tree, node), mut out, mut used)
+        values.write_literal(tree, facts, program.inside(tree, node), mut out)
     } else if types.is_float(kind) {
-        texts.write_float(fact.number, kind, mut out, mut used)
+        texts.write_float(fact.number, kind, mut out)
     } else {
-        texts.write_integer(fact.whole, kind, mut out, mut used)
+        texts.write_integer(fact.whole, kind, mut out)
     }
 }
 
@@ -191,24 +188,23 @@ fn write_parts(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     value: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text(" = {", mut out, mut used)
+    output.write_text(" = {", mut out)
     for node in program.first_part(tree, value)..value + 1 {
         let here = tree.nodes[node]
         if here.kind == parser.node_array and here.child == parser.nothing {
             // The one byte of a `[0]T`.
-            output.write_text("0, ", mut out, mut used)
+            output.write_text("0, ", mut out)
         } else if here.kind != parser.node_init and types.is_scalar(facts.types, facts.nodes[node].kind) {
             let parent = tree.nodes[here.parent].kind
             if node != value and (parent == parser.node_array or parent == parser.node_init) {
-                write_number(tree, facts, node, mut out, mut used)
-                output.write_text(", ", mut out, mut used)
+                write_number(tree, facts, node, mut out)
+                output.write_text(", ", mut out)
             }
         }
     }
-    output.write_text("}", mut out, mut used)
+    output.write_text("}", mut out)
 }
 
 // Fills the constant with this value. Each array, struct and union in it is made where it belongs: `d<row>`
@@ -217,16 +213,15 @@ fn fill(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     root: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     var node = root
     var entering = true
     for {
         if entering {
-            let part = fill_numbers(tree, facts, node, mut out, mut used)
+            let part = fill_numbers(tree, facts, node, mut out)
             if part != parser.nothing {
-                write_address(tree, facts, node, part, parser.nothing, mut out, mut used)
+                write_address(tree, facts, node, part, parser.nothing, mut out)
                 node = value_of(tree, part)
                 continue
             }
@@ -245,11 +240,11 @@ fn fill(
         let whole = tree.nodes[part].parent
         let next = next_with_parts(tree, facts, tree.nodes[part].next)
         if facts.nodes[whole].id == symbols.name_filled and tree.nodes[whole].kind == parser.node_call {
-            write_copies(facts, whole, mut out, mut used)
+            write_copies(facts, whole, mut out)
         }
         entering = next != parser.nothing
         if entering {
-            write_address(tree, facts, whole, next, node, mut out, mut used)
+            write_address(tree, facts, whole, next, node, mut out)
             node = value_of(tree, next)
         } else {
             node = whole
@@ -279,23 +274,22 @@ fn fill_numbers(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) -> i32 {
     let here = tree.nodes[node]
     let fact = facts.nodes[node]
     let number = values.case_of(tree, facts, node)
     if number != parser.nothing {
-        texts.write_label("  d", node, mut out, mut used)
-        texts.write_label("->tag = ", number, mut out, mut used)
-        output.write_text(";\n", mut out, mut used)
+        texts.write_label("  d", node, mut out)
+        texts.write_label("->tag = ", number, mut out)
+        output.write_text(";\n", mut out)
         if here.child != parser.nothing and types.is_scalar(facts.types, facts.nodes[here.child].kind) {
-            texts.write_label("  d", node, mut out, mut used)
-            output.write_text("->", mut out, mut used)
-            texts.write_payload(facts, fact.kind, number, mut out, mut used)
-            output.write_text(" = ", mut out, mut used)
-            write_number(tree, facts, here.child, mut out, mut used)
-            output.write_text(";\n", mut out, mut used)
+            texts.write_label("  d", node, mut out)
+            output.write_text("->", mut out)
+            texts.write_payload(facts, fact.kind, number, mut out)
+            output.write_text(" = ", mut out)
+            write_number(tree, facts, here.child, mut out)
+            output.write_text(";\n", mut out)
             return parser.nothing
         }
         return here.child
@@ -307,9 +301,9 @@ fn fill_numbers(
         if copied {
             name = program.inside(tree, here.child)
         }
-        texts.write_label("  *d", node, mut out, mut used)
-        texts.write_label(" = g", facts.nodes[name].symbol, mut out, mut used)
-        output.write_text(";\n", mut out, mut used)
+        texts.write_label("  *d", node, mut out)
+        texts.write_label(" = g", facts.nodes[name].symbol, mut out)
+        output.write_text(";\n", mut out)
         return parser.nothing
     }
     if here.kind == parser.node_call {
@@ -319,27 +313,27 @@ fn fill_numbers(
         if not types.is_scalar(facts.types, facts.nodes[here.child].kind) {
             return here.child
         }
-        write_loop(facts, node, 0, mut out, mut used)
-        write_number(tree, facts, here.child, mut out, mut used)
-        output.write_text(";\n", mut out, mut used)
+        write_loop(facts, node, 0, mut out)
+        write_number(tree, facts, here.child, mut out)
+        output.write_text(";\n", mut out)
         return parser.nothing
     }
     var part = here.child
     var row = 0
     for part != parser.nothing {
         if types.is_scalar(facts.types, facts.nodes[part].kind) {
-            texts.write_label("  (*d", node, mut out, mut used)
-            output.write_text(")", mut out, mut used)
+            texts.write_label("  (*d", node, mut out)
+            output.write_text(")", mut out)
             var value = part
             if here.kind == parser.node_array {
-                texts.write_element(row, mut out, mut used)
+                texts.write_element(row, mut out)
             } else {
-                texts.write_label(".f", facts.nodes[part].symbol, mut out, mut used)
+                texts.write_label(".f", facts.nodes[part].symbol, mut out)
                 value = tree.nodes[part].child
             }
-            output.write_text(" = ", mut out, mut used)
-            write_number(tree, facts, value, mut out, mut used)
-            output.write_text(";\n", mut out, mut used)
+            output.write_text(" = ", mut out)
+            write_number(tree, facts, value, mut out)
+            output.write_text(";\n", mut out)
         }
         row += 1
         part = tree.nodes[part].next
@@ -348,19 +342,19 @@ fn fill_numbers(
 }
 
 // The start of a loop that sets all elements from `first` on.
-fn write_loop(facts: ref program.Facts, node: i32, first: i64, out: mut []u8, used: mut i64) {
-    output.write_text("  for (i64 i = ", mut out, mut used)
-    output.write_number(first, mut out, mut used)
-    texts.write_label("; i < ", facts.types[i32(facts.nodes[node].kind)].length, mut out, mut used)
-    texts.write_label("; i++) d", node, mut out, mut used)
-    output.write_text("->e[i] = ", mut out, mut used)
+fn write_loop(facts: ref program.Facts, node: i32, first: i64, out: mut List[u8]) {
+    output.write_text("  for (i64 i = ", mut out)
+    output.write_number(first, mut out)
+    texts.write_label("; i < ", facts.types[i32(facts.nodes[node].kind)].length, mut out)
+    texts.write_label("; i++) d", node, mut out)
+    output.write_text("->e[i] = ", mut out)
 }
 
 // `filled` with an array or a struct: the first element is done.
-fn write_copies(facts: ref program.Facts, node: i32, out: mut []u8, used: mut i64) {
-    write_loop(facts, node, 1, mut out, mut used)
-    texts.write_label("d", node, mut out, mut used)
-    output.write_text("->e[0];\n", mut out, mut used)
+fn write_copies(facts: ref program.Facts, node: i32, out: mut List[u8]) {
+    write_loop(facts, node, 1, mut out)
+    texts.write_label("d", node, mut out)
+    output.write_text("->e[0];\n", mut out)
 }
 
 // Declares the address of a part of `whole`. `before` is the part before it, or `nothing`: all
@@ -371,30 +365,29 @@ fn write_address(
     whole: i32,
     part: i32,
     before: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text("  ", mut out, mut used)
-    texts.write_type(facts, facts.nodes[part].kind, mut out, mut used)
-    texts.write_label(" *d", value_of(tree, part), mut out, mut used)
+    output.write_text("  ", mut out)
+    texts.write_type(facts, facts.nodes[part].kind, mut out)
+    texts.write_label(" *d", value_of(tree, part), mut out)
     if tree.nodes[part].kind == parser.node_init {
-        texts.write_label(" = &d", whole, mut out, mut used)
-        texts.write_label("->f", facts.nodes[part].symbol, mut out, mut used)
-        output.write_text(";\n", mut out, mut used)
+        texts.write_label(" = &d", whole, mut out)
+        texts.write_label("->f", facts.nodes[part].symbol, mut out)
+        output.write_text(";\n", mut out)
         return
     }
     let number = values.case_of(tree, facts, whole)
     if number != parser.nothing {
-        texts.write_label(" = &d", whole, mut out, mut used)
-        output.write_text("->", mut out, mut used)
-        texts.write_payload(facts, facts.nodes[whole].kind, number, mut out, mut used)
-        output.write_text(";\n", mut out, mut used)
+        texts.write_label(" = &d", whole, mut out)
+        output.write_text("->", mut out)
+        texts.write_payload(facts, facts.nodes[whole].kind, number, mut out)
+        output.write_text(";\n", mut out)
     } else if before == parser.nothing {
-        texts.write_label(" = d", whole, mut out, mut used)
-        output.write_text("->e;\n", mut out, mut used)
+        texts.write_label(" = d", whole, mut out)
+        output.write_text("->e;\n", mut out)
     } else {
-        texts.write_label(" = d", before, mut out, mut used)
-        output.write_text(" + 1;\n", mut out, mut used)
+        texts.write_label(" = d", before, mut out)
+        output.write_text(" + 1;\n", mut out)
     }
 }
 
@@ -407,19 +400,18 @@ pub fn write_literals(
     facts: ref program.Facts,
     first: i32,
     end: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     for node in first..end {
         let kind = tree.nodes[node].kind
         if kind == parser.node_string {
-            write_string(tree.source, tree.tokens[tree.nodes[node].first], node, mut out, mut used)
+            write_string(tree.source, tree.tokens[tree.nodes[node].first], node, mut out)
         } else if values.is_aggregate(kind) and facts.nodes[node].plain and not is_inner(tree, facts, node) {
-            output.write_text("static const ", mut out, mut used)
-            texts.write_type(facts, facts.nodes[node].kind, mut out, mut used)
-            texts.write_label(" c", node, mut out, mut used)
-            write_parts(tree, facts, node, mut out, mut used)
-            output.write_text(";\n", mut out, mut used)
+            output.write_text("static const ", mut out)
+            texts.write_type(facts, facts.nodes[node].kind, mut out)
+            texts.write_label(" c", node, mut out)
+            write_parts(tree, facts, node, mut out)
+            output.write_text(";\n", mut out)
         }
     }
 }
@@ -432,9 +424,9 @@ fn is_inner(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool 
     return values.is_aggregate(tree.nodes[parent].kind) and facts.nodes[parent].plain
 }
 
-fn write_string(source: ref []u8, token: lexer.Token, node: i32, out: mut []u8, used: mut i64) {
-    texts.write_label("static const chd_str s", node, mut out, mut used)
-    output.write_text(" = {(const u8 *)\"", mut out, mut used)
+fn write_string(source: ref []u8, token: lexer.Token, node: i32, out: mut List[u8]) {
+    texts.write_label("static const chd_str s", node, mut out)
+    output.write_text(" = {(const u8 *)\"", mut out)
     let end = i64(token.start) + i64(token.length) - 1
     var at = i64(token.start) + 1
     var count = 0
@@ -445,7 +437,7 @@ fn write_string(source: ref []u8, token: lexer.Token, node: i32, out: mut []u8, 
             for source[at] != '}' {
                 at += 1
             }
-            count += write_character(numbers.base_16_value(source, start, at), mut out, mut used)
+            count += write_character(numbers.base_16_value(source, start, at), mut out)
             at += 1
         } else {
             var b = source[at]
@@ -453,27 +445,27 @@ fn write_string(source: ref []u8, token: lexer.Token, node: i32, out: mut []u8, 
                 at += 1
                 b = numbers.escaped(source[at])
             }
-            texts.write_byte(b, mut out, mut used)
+            texts.write_byte(b, mut out)
             count += 1
             at += 1
         }
     }
-    output.write_text("\", ", mut out, mut used)
-    output.write_number(count, mut out, mut used)
-    output.write_text("};\n", mut out, mut used)
+    output.write_text("\", ", mut out)
+    output.write_number(count, mut out)
+    output.write_text("};\n", mut out)
 }
 
 // Writes a character as UTF-8 and gives the number of its bytes.
-fn write_character(c: u32, out: mut []u8, used: mut i64) -> i64 {
+fn write_character(c: u32, out: mut List[u8]) -> i64 {
     if c < 128 {
-        texts.write_byte(u8(c), mut out, mut used)
+        texts.write_byte(u8(c), mut out)
         return 1
     }
     let more: i64 = select(c < 2048, 1, select(c < 65536, 2, 3))
     let first: u32 = select(more == 1, 192, select(more == 2, 224, 240))
-    texts.write_byte(u8(first + (c >> u64(6 * more))), mut out, mut used)
+    texts.write_byte(u8(first + (c >> u64(6 * more))), mut out)
     for i in 0..more {
-        texts.write_byte(u8(128 + (c >> u64(6 * (more - 1 - i)) & 63)), mut out, mut used)
+        texts.write_byte(u8(128 + (c >> u64(6 * (more - 1 - i)) & 63)), mut out)
     }
     return more + 1
 }

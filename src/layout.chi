@@ -36,8 +36,6 @@ struct Bracket {
 
 // Where the output is. Lines are those of the source.
 struct State {
-    // Bytes written so far.
-    used: i64
     // Whether the output does not fit into the limit.
     full: bool
     // The line of the last token or comment, or 0.
@@ -71,18 +69,17 @@ pub fn mark_bytes(length: i64) -> i64 {
     return lexer.token_capacity(length) * 5 + 16
 }
 
-// Writes the layout of a source without errors and gives its length. `out` has
-// `lexer.max_source` bytes: a longer layout is an error (16.3).
+// Writes the layout of a source without errors. `out` is empty and has room for `lexer.max_source` bytes: a longer
+// layout is an error (16.3).
 pub fn write(
     tree: ref parser.Tree,
     work: mut Arena,
-    out: mut []u8,
-) -> Result[i64, lexer.Fault] {
+    out: mut List[u8],
+) -> Result[lexer.Fault] {
     var marks: []Mark = alloc_zeroed(mut work, tree.tokens.len)
     mark_nodes(tree, mut marks)
     mark_lists(tree, mut marks)
     var s = State{
-        used: 0,
         full: false,
         line: 0,
         previous: parser.nothing,
@@ -107,13 +104,13 @@ pub fn write(
         }
     }
     write_comments(tree, tree.source.len, 0, mut out, mut s)
-    if s.used > 0 {
+    if out.len > 0 {
         write_bytes("\n", mut out, mut s)
     }
     if s.full {
         return Err(lexer.Fault{code: 9001, at: 0})
     }
-    return Ok(s.used)
+    return Ok
 }
 
 // Marks.
@@ -213,7 +210,7 @@ fn write_token(
     tree: ref parser.Tree,
     marks: ref []Mark,
     row: i32,
-    out: mut []u8,
+    out: mut List[u8],
     s: mut State,
 ) {
     let token = tree.tokens[row]
@@ -352,7 +349,7 @@ fn write_comments(
     tree: ref parser.Tree,
     end: i64,
     indent: i32,
-    out: mut []u8,
+    out: mut List[u8],
     s: mut State,
 ) {
     for s.comment < tree.comments.len and not s.full {
@@ -375,7 +372,7 @@ fn write_comments(
     }
 }
 
-fn write_comment(source: ref []u8, start: i64, end: i64, out: mut []u8, s: mut State) {
+fn write_comment(source: ref []u8, start: i64, end: i64, out: mut List[u8], s: mut State) {
     let text = start + 2
     var last = end
     for last > text and source[last - 1] == ' ' {
@@ -391,8 +388,8 @@ fn write_comment(source: ref []u8, start: i64, end: i64, out: mut []u8, s: mut S
 // Output.
 //
 // Goes to a new line, for what is in `line` of the source.
-fn begin_line(line: i32, indent: i32, out: mut []u8, s: mut State) {
-    if s.used > 0 {
+fn begin_line(line: i32, indent: i32, out: mut List[u8], s: mut State) {
+    if out.len > 0 {
         write_bytes("\n", mut out, mut s)
         if s.owed or s.allowed and line > s.line + 1 {
             write_bytes("\n", mut out, mut s)
@@ -408,18 +405,18 @@ fn begin_line(line: i32, indent: i32, out: mut []u8, s: mut State) {
     }
 }
 
-fn write_bytes(text: ref str, out: mut []u8, s: mut State) {
-    if s.full or s.used + text.len > lexer.max_source {
+fn write_bytes(text: ref str, out: mut List[u8], s: mut State) {
+    if s.full or out.len + text.len > lexer.max_source {
         s.full = true
         return
     }
-    output.write_text(text, mut out, mut s.used)
+    output.write_text(text, mut out)
 }
 
-fn write_part(source: ref []u8, start: i64, end: i64, out: mut []u8, s: mut State) {
-    if s.full or s.used + end - start > lexer.max_source {
+fn write_part(source: ref []u8, start: i64, end: i64, out: mut List[u8], s: mut State) {
+    if s.full or out.len + end - start > lexer.max_source {
         s.full = true
         return
     }
-    output.write_source(source, start, end, mut out, mut s.used)
+    output.write_source(source, start, end, mut out)
 }

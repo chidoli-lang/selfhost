@@ -230,8 +230,8 @@ pub fn is_main(text: ref []u8, name: lexer.Token, path: ref []u8) -> bool {
 }
 
 // The name of the file of a module, if it is not the main one.
-pub fn write_file(text: ref []u8, file: Module, out: mut []u8, used: mut i64) {
+pub fn write_file(text: ref []u8, file: Module, out: mut List[u8]) {
     let start = i64(file.name)
-    output.write_source(text, start, start + i64(file.name_length), mut out, mut used)
-    output.write_text(".chi", mut out, mut used)
+    output.write_source(text, start, start + i64(file.name_length), mut out)
+    output.write_text(".chi", mut out)
 }

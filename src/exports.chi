@@ -149,15 +149,13 @@ pub fn write_name(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     declaration: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let token = symbol_of(tree, facts.declarations[declaration].node)
     let end = i64(token.start) + i64(token.length) - 1
     var at = i64(token.start) + 1
     for at < end {
-        out[used] = next_byte(tree.source, mut at)
-        used += 1
+        append(mut out, next_byte(tree.source, mut at))
     }
 }
 

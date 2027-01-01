@@ -6,44 +6,44 @@ import program
 import types
 
 // A letter and the row of a node, a type, a field or a declaration.
-pub fn write_label(letter: ref str, row: i32, out: mut []u8, used: mut i64) {
-    output.write_text(letter, mut out, mut used)
-    output.write_number(i64(row), mut out, mut used)
+pub fn write_label(letter: ref str, row: i32, out: mut List[u8]) {
+    output.write_text(letter, mut out)
+    output.write_number(i64(row), mut out)
 }
 
 // The names of the primitive types in the runtime are those of the language. A distinct type is its
 // base type.
-pub fn write_type(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
+pub fn write_type(facts: ref program.Facts, t: types.Type, out: mut List[u8]) {
     let kind = types.base_of(facts.types, t)
     let form = facts.types[i32(kind)].form
     if kind == types.type_none {
-        output.write_text("void", mut out, mut used)
+        output.write_text("void", mut out)
     } else if kind == types.type_bool {
-        output.write_text("bool", mut out, mut used)
+        output.write_text("bool", mut out)
     } else if kind == types.type_str {
-        output.write_text("chd_str", mut out, mut used)
+        output.write_text("chd_str", mut out)
     } else if form == types.form_slice {
         // These are the same for all elements.
-        output.write_text("chd_slice", mut out, mut used)
+        output.write_text("chd_slice", mut out)
     } else if form == types.form_list {
-        output.write_text("chd_list", mut out, mut used)
+        output.write_text("chd_list", mut out)
     } else if form == types.form_pool {
-        output.write_text("chd_pool", mut out, mut used)
+        output.write_text("chd_pool", mut out)
     } else if form == types.form_handle {
-        output.write_text("chd_handle", mut out, mut used)
+        output.write_text("chd_handle", mut out)
     } else if form == types.form_arena {
-        output.write_text("chd_arena", mut out, mut used)
+        output.write_text("chd_arena", mut out)
     } else if not types.is_primitive(kind) {
-        write_label("y", i32(kind), mut out, mut used)
+        write_label("y", i32(kind), mut out)
     } else {
         if types.is_signed(kind) {
-            output.write_text("i", mut out, mut used)
+            output.write_text("i", mut out)
         } else if types.is_unsigned(kind) {
-            output.write_text("u", mut out, mut used)
+            output.write_text("u", mut out)
         } else {
-            output.write_text("f", mut out, mut used)
+            output.write_text("f", mut out)
         }
-        output.write_number(types.size_of(facts.types, kind) * 8, mut out, mut used)
+        output.write_number(types.size_of(facts.types, kind) * 8, mut out)
     }
 }
 
@@ -54,14 +54,13 @@ pub fn write_declaration(
     kind: types.Type,
     letter: ref str,
     row: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text(before, mut out, mut used)
-    write_type(facts, kind, mut out, mut used)
-    output.write_text(" ", mut out, mut used)
-    write_label(letter, row, mut out, mut used)
-    output.write_text(";\n", mut out, mut used)
+    output.write_text(before, mut out)
+    write_type(facts, kind, mut out)
+    output.write_text(" ", mut out)
+    write_label(letter, row, mut out)
+    output.write_text(";\n", mut out)
 }
 
 // The name of a function in C. The number of a module is shorter than its name, and as different.
@@ -69,25 +68,24 @@ pub fn write_function_name(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let name = tree.tokens[tree.nodes[facts.declarations[function].node].name]
     let file = facts.declarations[function].file
-    output.write_text("chdu_", mut out, mut used)
+    output.write_text("chdu_", mut out)
     if file > 0 {
-        output.write_number(i64(file), mut out, mut used)
-        output.write_text("__", mut out, mut used)
+        output.write_number(i64(file), mut out)
+        output.write_text("__", mut out)
     }
-    output.write_source(tree.source, i64(name.start), i64(name.start + name.length), mut out, mut used)
+    output.write_source(tree.source, i64(name.start), i64(name.start + name.length), mut out)
 }
 
 // The member of a union for the payload of this case. One that is a struct in C is an array with one
 // element.
-pub fn write_payload(facts: ref program.Facts, t: types.Type, number: i32, out: mut []u8, used: mut i64) {
-    write_label("u.e", number, mut out, mut used)
+pub fn write_payload(facts: ref program.Facts, t: types.Type, number: i32, out: mut List[u8]) {
+    write_label("u.e", number, mut out)
     if is_wrapped(facts, types.payload_of(facts.types, facts.fields, t, number)) {
-        output.write_text("[0]", mut out, mut used)
+        output.write_text("[0]", mut out)
     }
 }
 
@@ -98,63 +96,62 @@ pub fn is_wrapped(facts: ref program.Facts, kind: types.Type) -> bool {
 }
 
 // The step to an element of an array.
-pub fn write_element(row: i64, out: mut []u8, used: mut i64) {
-    output.write_text(".e[", mut out, mut used)
-    output.write_number(row, mut out, mut used)
-    output.write_text("]", mut out, mut used)
+pub fn write_element(row: i64, out: mut List[u8]) {
+    output.write_text(".e[", mut out)
+    output.write_number(row, mut out)
+    output.write_text("]", mut out)
 }
 
 // A byte in a C string (14.12).
-pub fn write_byte(b: u8, out: mut []u8, used: mut i64) {
+pub fn write_byte(b: u8, out: mut List[u8]) {
     if b < ' ' or b > '~' or b == '?' or b == '\\' or b == '"' {
-        output.write_text("\\", mut out, mut used)
-        output.write_number(i64(b / 64), mut out, mut used)
-        output.write_number(i64(b / 8 % 8), mut out, mut used)
-        output.write_number(i64(b % 8), mut out, mut used)
+        output.write_text("\\", mut out)
+        output.write_number(i64(b / 64), mut out)
+        output.write_number(i64(b / 8 % 8), mut out)
+        output.write_number(i64(b % 8), mut out)
         return
     }
-    out[used] = b
-    used += 1
+    append(mut out, b)
 }
 
 // A number of an integer type, or of `bool`: its bits, those of an `i64` for a signed type.
-pub fn write_integer(bits: u64, kind: types.Type, out: mut []u8, used: mut i64) {
+pub fn write_integer(bits: u64, kind: types.Type, out: mut List[u8]) {
     if not types.is_signed(kind) {
         // `write_number` has no u64.
         if bits >= 10 {
-            output.write_number(i64(bits / 10), mut out, mut used)
+            output.write_number(i64(bits / 10), mut out)
         }
-        output.write_number(i64(bits % 10), mut out, mut used)
+        output.write_number(i64(bits % 10), mut out)
         if kind != types.type_bool {
-            output.write_text("ull", mut out, mut used)
+            output.write_text("ull", mut out)
         }
     } else if bits >> 63 == 0 {
-        output.write_number(i64(bits), mut out, mut used)
-        output.write_text("ll", mut out, mut used)
+        output.write_number(i64(bits), mut out)
+        output.write_text("ll", mut out)
     } else {
         // C has no number for the smallest one, so all are written as 1 less than another one.
-        output.write_text("(-", mut out, mut used)
-        output.write_number(i64(~bits), mut out, mut used)
-        output.write_text("ll - 1)", mut out, mut used)
+        output.write_text("(-", mut out)
+        output.write_number(i64(~bits), mut out)
+        output.write_text("ll - 1)", mut out)
     }
 }
 
 // A number of a float type, exactly: a whole number times a power of 2, which C can write
 // in base 16.
-pub fn write_float(value: f64, kind: types.Type, out: mut []u8, used: mut i64) {
+pub fn write_float(value: f64, kind: types.Type, out: mut List[u8]) {
     if value != value {
-        output.write_text("NAN", mut out, mut used)
+        output.write_text("NAN", mut out)
         return
     }
     let negative = value < 0.0 or 1.0 / value < 0.0
     var rest = select(negative, -value, value)
     if negative {
-        output.write_text("(-", mut out, mut used)
+        output.write_text("(-", mut out)
     }
     if rest == 0.0 {
-        output.write_text("0.0", mut out, mut used)
+        output.write_text("0.0", mut out)
     } else if rest > 1.7976931348623157e308 {
-        output.write_text("INFINITY", mut out, mut used)
+        output.write_text("INFINITY", mut out)
     } else {
         var power = 0
         for rest < 4503599627370496.0 {
@@ -171,31 +168,30 @@ pub fn write_float(value: f64, kind: types.Type, out: mut []u8, used: mut i64) {
             whole >>= 1
             power += 1
         }
-        output.write_text("0x", mut out, mut used)
-        write_base_16(whole, mut out, mut used)
-        output.write_text("p", mut out, mut used)
+        output.write_text("0x", mut out)
+        write_base_16(whole, mut out)
+        output.write_text("p", mut out)
         if power < 0 {
-            output.write_text("-", mut out, mut used)
+            output.write_text("-", mut out)
         }
-        output.write_number(select(power < 0, -power, power), mut out, mut used)
+        output.write_number(select(power < 0, -power, power), mut out)
     }
     if kind == types.type_f32 and rest > 0.0 and value - value == 0.0 {
-        output.write_text("f", mut out, mut used)
+        output.write_text("f", mut out)
     }
     if negative {
-        output.write_text(")", mut out, mut used)
+        output.write_text(")", mut out)
     }
 }
 
-fn write_base_16(value: i64, out: mut []u8, used: mut i64) {
+fn write_base_16(value: i64, out: mut List[u8]) {
     var shift: i64 = 60
     var begun = false
     for shift >= 0 {
         let digit = u8(value >> u64(shift) & 15)
         begun = begun or digit != 0
         if begun {
-            out[used] = select(digit < 10, '0' + digit, 'a' + digit % 10)
-            used += 1
+            append(mut out, select(digit < 10, '0' + digit, 'a' + digit % 10))
         }
         shift -= 4
     }

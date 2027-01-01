@@ -24,25 +24,24 @@ pub fn write_call(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let id = facts.nodes[node].id
     if id == symbols.name_append {
-        write_append(tree, facts, node, mut out, mut used)
+        write_append(tree, facts, node, mut out)
     } else if id == symbols.name_clear {
-        output.write_text("  ", mut out, mut used)
+        output.write_text("  ", mut out)
         let place = program.passed(tree, tree.nodes[node].child)
-        values.write_value(tree, facts, place, mut out, mut used)
-        output.write_text(".len = 0;\n", mut out, mut used)
+        values.write_value(tree, facts, place, mut out)
+        output.write_text(".len = 0;\n", mut out)
     } else if id == symbols.name_insert {
-        write_insert(tree, facts, node, mut out, mut used)
+        write_insert(tree, facts, node, mut out)
     } else if library.is_of_pool(id) and id != symbols.name_handle_at {
-        write_find(tree, facts, node, mut out, mut used)
+        write_find(tree, facts, node, mut out)
     } else {
-        write_simple(tree, facts, node, mut out, mut used)
+        write_simple(tree, facts, node, mut out)
         if id == symbols.name_alloc_filled {
-            write_filling(tree, facts, node, mut out, mut used)
+            write_filling(tree, facts, node, mut out)
         }
     }
 }
@@ -53,59 +52,56 @@ fn write_begin(
     facts: ref program.Facts,
     node: i32,
     before: ref str,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text(before, mut out, mut used)
+    output.write_text(before, mut out)
     let place = program.passed(tree, tree.nodes[node].child)
-    values.write_value(tree, facts, place, mut out, mut used)
-    output.write_text("; ", mut out, mut used)
+    values.write_value(tree, facts, place, mut out)
+    output.write_text("; ", mut out)
 }
 
 // `((T *)`, before an address of elements.
-fn write_cast(facts: ref program.Facts, element: types.Type, out: mut []u8, used: mut i64) {
-    output.write_text("((", mut out, mut used)
-    texts.write_type(facts, element, mut out, mut used)
-    output.write_text(" *)", mut out, mut used)
+fn write_cast(facts: ref program.Facts, element: types.Type, out: mut List[u8]) {
+    output.write_text("((", mut out)
+    texts.write_type(facts, element, mut out)
+    output.write_text(" *)", mut out)
 }
 
 fn write_append(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let list = tree.nodes[node].child
     let kind = facts.nodes[program.passed(tree, list)].kind
-    write_begin(tree, facts, node, "  { chd_list *q = &", mut out, mut used)
-    output.write_text("i64 r = chd_append(q", mut out, mut used)
-    values.write_position(tree, facts, tree.nodes[node].name, mut out, mut used)
-    output.write_text("; ", mut out, mut used)
-    write_cast(facts, facts.types[i32(kind)].element, mut out, mut used)
-    output.write_text("q->p)[r]", mut out, mut used)
-    values.write_set(tree, facts, tree.nodes[list].next, mut out, mut used)
-    output.write_text("  }\n", mut out, mut used)
+    write_begin(tree, facts, node, "  { chd_list *q = &", mut out)
+    output.write_text("i64 r = chd_append(q", mut out)
+    values.write_position(tree, facts, tree.nodes[node].name, mut out)
+    output.write_text("; ", mut out)
+    write_cast(facts, facts.types[i32(kind)].element, mut out)
+    output.write_text("q->p)[r]", mut out)
+    values.write_set(tree, facts, tree.nodes[list].next, mut out)
+    output.write_text("  }\n", mut out)
 }
 
 fn write_insert(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let pool = tree.nodes[node].child
     let kind = facts.nodes[program.passed(tree, pool)].kind
-    write_begin(tree, facts, node, "  { chd_pool *q = &", mut out, mut used)
-    values.write_result(tree, facts, node, mut out, mut used)
-    output.write_text(" = chd_insert(q", mut out, mut used)
-    values.write_position(tree, facts, tree.nodes[node].name, mut out, mut used)
-    output.write_text("; ", mut out, mut used)
-    write_cast(facts, facts.types[i32(kind)].element, mut out, mut used)
-    output.write_text("q->rows)[q->len - 1]", mut out, mut used)
-    values.write_set(tree, facts, tree.nodes[pool].next, mut out, mut used)
-    output.write_text("  }\n", mut out, mut used)
+    write_begin(tree, facts, node, "  { chd_pool *q = &", mut out)
+    values.write_result(tree, facts, node, mut out)
+    output.write_text(" = chd_insert(q", mut out)
+    values.write_position(tree, facts, tree.nodes[node].name, mut out)
+    output.write_text("; ", mut out)
+    write_cast(facts, facts.types[i32(kind)].element, mut out)
+    output.write_text("q->rows)[q->len - 1]", mut out)
+    values.write_set(tree, facts, tree.nodes[pool].next, mut out)
+    output.write_text("  }\n", mut out)
 }
 
 // `get`, `set` and `remove`: `None` for a stale handle, otherwise `Some` of the element.
@@ -113,44 +109,43 @@ fn write_find(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let id = facts.nodes[node].id
     let kind = facts.nodes[node].kind
     let element = facts.types[i32(kind)].element
     let handle = tree.nodes[tree.nodes[node].child].next
     if id == symbols.name_get {
-        write_begin(tree, facts, node, "  { const chd_pool *q = &", mut out, mut used)
+        write_begin(tree, facts, node, "  { const chd_pool *q = &", mut out)
     } else {
-        write_begin(tree, facts, node, "  { chd_pool *q = &", mut out, mut used)
+        write_begin(tree, facts, node, "  { chd_pool *q = &", mut out)
     }
-    output.write_text("i64 r = chd_find(q, ", mut out, mut used)
-    values.write_value(tree, facts, handle, mut out, mut used)
-    output.write_text("); ", mut out, mut used)
-    values.write_result(tree, facts, node, mut out, mut used)
-    texts.write_label(".tag = r < 0 ? ", types.case_none, mut out, mut used)
-    texts.write_label(" : ", types.case_some, mut out, mut used)
-    output.write_text("; if (r >= 0) { ", mut out, mut used)
-    values.write_result(tree, facts, node, mut out, mut used)
-    output.write_text(".", mut out, mut used)
-    texts.write_payload(facts, kind, types.case_some, mut out, mut used)
-    output.write_text(" = ", mut out, mut used)
-    write_cast(facts, element, mut out, mut used)
-    output.write_text("q->rows)[r]; ", mut out, mut used)
+    output.write_text("i64 r = chd_find(q, ", mut out)
+    values.write_value(tree, facts, handle, mut out)
+    output.write_text("); ", mut out)
+    values.write_result(tree, facts, node, mut out)
+    texts.write_label(".tag = r < 0 ? ", types.case_none, mut out)
+    texts.write_label(" : ", types.case_some, mut out)
+    output.write_text("; if (r >= 0) { ", mut out)
+    values.write_result(tree, facts, node, mut out)
+    output.write_text(".", mut out)
+    texts.write_payload(facts, kind, types.case_some, mut out)
+    output.write_text(" = ", mut out)
+    write_cast(facts, element, mut out)
+    output.write_text("q->rows)[r]; ", mut out)
     if id == symbols.name_set {
-        write_cast(facts, element, mut out, mut used)
-        output.write_text("q->rows)[r]", mut out, mut used)
-        values.write_set(tree, facts, tree.nodes[handle].next, mut out, mut used)
+        write_cast(facts, element, mut out)
+        output.write_text("q->rows)[r]", mut out)
+        values.write_set(tree, facts, tree.nodes[handle].next, mut out)
     } else if id == symbols.name_remove {
         // The last row goes to the place that is free now.
-        output.write_text("i64 last = chd_remove(q, r); if (last != r) ", mut out, mut used)
-        write_cast(facts, element, mut out, mut used)
-        output.write_text("q->rows)[r] = ", mut out, mut used)
-        write_cast(facts, element, mut out, mut used)
-        output.write_text("q->rows)[last]; ", mut out, mut used)
+        output.write_text("i64 last = chd_remove(q, r); if (last != r) ", mut out)
+        write_cast(facts, element, mut out)
+        output.write_text("q->rows)[r] = ", mut out)
+        write_cast(facts, element, mut out)
+        output.write_text("q->rows)[last]; ", mut out)
     }
-    output.write_text("} }\n", mut out, mut used)
+    output.write_text("} }\n", mut out)
 }
 
 // The others are one function of the runtime, with the name that they have in the language. It gets the
@@ -159,44 +154,43 @@ fn write_simple(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let here = tree.nodes[node]
     let fact = facts.nodes[node]
     let name = tree.tokens[here.name]
-    output.write_text("  ", mut out, mut used)
-    values.write_result(tree, facts, node, mut out, mut used)
-    output.write_text(" = chd_", mut out, mut used)
-    output.write_source(tree.source, i64(name.start), i64(name.start + name.length), mut out, mut used)
-    output.write_text("(", mut out, mut used)
+    output.write_text("  ", mut out)
+    values.write_result(tree, facts, node, mut out)
+    output.write_text(" = chd_", mut out)
+    output.write_source(tree.source, i64(name.start), i64(name.start + name.length), mut out)
+    output.write_text("(", mut out)
     let first = program.passed(tree, here.child)
     if fact.id == symbols.name_is_utf8 {
-        values.write_slice(tree, facts, first, mut out, mut used)
-        output.write_text(");\n", mut out, mut used)
+        values.write_slice(tree, facts, first, mut out)
+        output.write_text(");\n", mut out)
         return
     }
-    output.write_text("&", mut out, mut used)
-    values.write_value(tree, facts, first, mut out, mut used)
-    output.write_text(", ", mut out, mut used)
+    output.write_text("&", mut out)
+    values.write_value(tree, facts, first, mut out)
+    output.write_text(", ", mut out)
     let second = tree.nodes[here.child].next
     if fact.id == symbols.name_copy_string {
-        values.write_slice(tree, facts, second, mut out, mut used)
+        values.write_slice(tree, facts, second, mut out)
     } else {
-        values.write_value(tree, facts, second, mut out, mut used)
+        values.write_value(tree, facts, second, mut out)
     }
     if library.allocates(fact.id) {
         let element = facts.types[i32(fact.kind)].element
-        output.write_text(", sizeof(", mut out, mut used)
-        texts.write_type(facts, element, mut out, mut used)
+        output.write_text(", sizeof(", mut out)
+        texts.write_type(facts, element, mut out)
         if fact.id != symbols.name_alloc_pool {
-            output.write_text("), _Alignof(", mut out, mut used)
-            texts.write_type(facts, element, mut out, mut used)
+            output.write_text("), _Alignof(", mut out)
+            texts.write_type(facts, element, mut out)
         }
-        output.write_text(")", mut out, mut used)
+        output.write_text(")", mut out)
     }
-    values.write_position(tree, facts, here.name, mut out, mut used)
-    output.write_text(";\n", mut out, mut used)
+    values.write_position(tree, facts, here.name, mut out)
+    output.write_text(";\n", mut out)
 }
 
 // The elements of an `alloc_filled` get their value.
@@ -204,15 +198,14 @@ fn write_filling(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text("  for (i64 i = 0; i < ", mut out, mut used)
-    values.write_result(tree, facts, node, mut out, mut used)
-    output.write_text(".len; i++) ", mut out, mut used)
-    write_cast(facts, facts.types[i32(facts.nodes[node].kind)].element, mut out, mut used)
-    values.write_result(tree, facts, node, mut out, mut used)
-    output.write_text(".p)[i]", mut out, mut used)
+    output.write_text("  for (i64 i = 0; i < ", mut out)
+    values.write_result(tree, facts, node, mut out)
+    output.write_text(".len; i++) ", mut out)
+    write_cast(facts, facts.types[i32(facts.nodes[node].kind)].element, mut out)
+    values.write_result(tree, facts, node, mut out)
+    output.write_text(".p)[i]", mut out)
     let count = tree.nodes[tree.nodes[node].child].next
-    values.write_set(tree, facts, tree.nodes[count].next, mut out, mut used)
+    values.write_set(tree, facts, tree.nodes[count].next, mut out)
 }
