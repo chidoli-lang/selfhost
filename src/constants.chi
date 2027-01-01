@@ -51,7 +51,6 @@ fn bits_of(value: i64) -> u64 {
 // `facts` has the types of all parts, without an error.
 pub fn evaluate(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: mut program.Facts,
     root: i32,
@@ -79,7 +78,7 @@ pub fn evaluate(
             facts.nodes[node].whole = value.whole
             facts.nodes[node].number = value.number
         } else if types.is_scalar(facts.types, facts.nodes[node].kind) {
-            let value = value_of(source, tokens, tree, facts, node)
+            let value = value_of(source, tree, facts, node)
             if value.stops {
                 state.report(mut s, 7001, here.name)
                 return false
@@ -90,9 +89,9 @@ pub fn evaluate(
         // Where the left operand decides `and` or `or`, the right one is not evaluated.
         var next = node + 1
         let parent = here.parent
-        if node != root and tree.nodes[parent].child == node and program.is_logic(tokens, tree.nodes[parent]) {
+        if node != root and tree.nodes[parent].child == node and program.is_logic(tree, tree.nodes[parent]) {
             let value = facts.nodes[node].whole
-            let is_or = tokens[tree.nodes[parent].name].kind == lexer.kind_or
+            let is_or = tree.tokens[tree.nodes[parent].name].kind == lexer.kind_or
             if (value == 1) == is_or {
                 let end = tree.nodes[node].next
                 facts.nodes[end].whole = value
@@ -113,14 +112,13 @@ fn is_part(tree: ref parser.Tree, node: i32) -> bool {
 
 fn value_of(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
 ) -> Value {
     let here = tree.nodes[node]
     let kind = types.base_of(facts.types, facts.nodes[node].kind)
-    let token = tokens[here.first]
+    let token = tree.tokens[here.first]
     if here.kind == parser.node_int {
         return whole(numbers.integer_value(source, token))
     }
@@ -142,12 +140,12 @@ fn value_of(
     }
     let left = value_at(facts, here.child)
     if here.kind == parser.node_unary {
-        return unary_value(tokens, tree, here, kind, left)
+        return unary_value(tree, here, kind, left)
     }
     if here.kind == parser.node_binary {
         let right = value_at(facts, tree.nodes[here.child].next)
         let operands = types.base_of(facts.types, facts.nodes[here.child].kind)
-        return binary_value(tokens[here.name].kind, operands, left, right)
+        return binary_value(tree.tokens[here.name].kind, operands, left, right)
     }
     let from = types.base_of(facts.types, facts.nodes[here.child].kind)
     if here.kind == parser.node_paren or from == kind {
@@ -163,13 +161,12 @@ fn value_at(facts: ref program.Facts, node: i32) -> Value {
 }
 
 fn unary_value(
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     here: parser.Node,
     kind: types.Type,
     operand: Value,
 ) -> Value {
-    let operator = tokens[here.name].kind
+    let operator = tree.tokens[here.name].kind
     if operator == lexer.kind_not {
         return truth(operand.whole == 0)
     }
@@ -180,7 +177,7 @@ fn unary_value(
     if types.is_float(kind) {
         return number(-operand.number)
     }
-    if program.is_folded(tokens, tree, here.child) {
+    if program.is_folded(tree, here.child) {
         return whole(wrapping_neg(operand.whole))
     }
     return integer_operation(lexer.kind_minus, kind, whole(0), operand)

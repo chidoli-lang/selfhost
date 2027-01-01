@@ -38,14 +38,14 @@ pub struct Missing {
 }
 
 // The first place in the program that uses something not taken in.
-pub fn first_missing(tokens: ref []lexer.Token, tree: ref parser.Tree, facts: ref program.Facts) -> Missing {
+pub fn first_missing(tree: ref parser.Tree, facts: ref program.Facts) -> Missing {
     var found = Missing{feature: feature_none, token: 0}
     for i in 0..tree.nodes.len {
         let node = tree.nodes[i]
         var here = Missing{feature: of_node(node.kind), token: node.first}
         if node.kind == parser.node_param {
             here.token = node.name + 2
-            let moved = tokens[here.token].kind == lexer.kind_move
+            let moved = tree.tokens[here.token].kind == lexer.kind_move
             here.feature = select(moved, feature_resource, feature_none)
         } else if has_known_name(node.kind) {
             here.feature = of_name(facts.nodes[i].id)

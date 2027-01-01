@@ -9,7 +9,6 @@ import types
 // Whether an assignment or a function may change this place (7.3, 6.20, 8.3). `sign` is the operator
 // of the assignment, or `mut`. A name with an error is no error of the place.
 pub fn can_change(
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     place: i32,
@@ -43,7 +42,7 @@ pub fn can_change(
         return initializes and program.initializer(tree, declaration) == parser.nothing
     }
     if kind == parser.node_param {
-        return program.mode_of(tokens, tree, declaration) == lexer.kind_mut
+        return program.mode_of(tree, declaration) == lexer.kind_mut
     }
     return kind == parser.node_var or kind == parser.node_arena
 }

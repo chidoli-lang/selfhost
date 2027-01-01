@@ -111,7 +111,6 @@ fn declare_parts(tree: ref parser.Tree, facts: mut program.Facts, row: i32) {
 // as doubtful. The errors are kept in the declarations.
 pub fn check_all(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: mut symbols.Names,
     facts: mut program.Facts,
@@ -141,14 +140,14 @@ pub fn check_all(
             types.set_managed(mut facts.types, facts.declarations[row].kind, managed)
         }
         if exports.is_export(tree.nodes[node].kind) {
-            exports.check(source, tokens, tree, mut facts, mut s)
+            exports.check(source, tree, mut facts, mut s)
         }
         if facts.nodes[node].id != parser.nothing {
             // A start line has none.
             check_name(tree, names, facts, mut s)
         }
         if tree.nodes[node].kind == parser.node_distinct {
-            check_distinct(source, tokens, tree, names, mut facts, mut s)
+            check_distinct(source, tree, names, mut facts, mut s)
         }
         facts.declarations[row].fault = s.fault
     }
@@ -162,7 +161,7 @@ pub fn check_all(
             var unused = state.begin(facts, row, doubt)
             let child = tree.nodes[declared.node].child
             if child != program.initializer(tree, declared.node) {
-                let kind = find_type(source, tokens, tree, names, mut facts, child, at_value, false, mut unused)
+                let kind = find_type(source, tree, names, mut facts, child, at_value, false, mut unused)
                 facts.nodes[declared.node].kind = kind
             }
         }
@@ -171,7 +170,7 @@ pub fn check_all(
         if circular and program.has_parts(program.sort_of(tree, facts, row)) {
             // The same for a constant that is checked before a struct or a union that it uses: of a field
             // only a length can need the constants of the cycle.
-            find_parts(source, tokens, tree, names, mut facts, row, doubt)
+            find_parts(source, tree, names, mut facts, row, doubt)
         }
     }
     if circular {
@@ -181,11 +180,11 @@ pub fn check_all(
         let row = sorted[i]
         var s = state.begin(facts, row, doubt)
         if program.has_parts(program.sort_of(tree, facts, row)) {
-            check_parts(source, tokens, tree, names, mut facts, mut s)
+            check_parts(source, tree, names, mut facts, mut s)
         } else {
-            check_constant(source, tokens, tree, names, mut facts, mut s)
+            check_constant(source, tree, names, mut facts, mut s)
             if facts.declarations[row].needed {
-                evaluate(source, tokens, tree, mut facts, mut s)
+                evaluate(source, tree, mut facts, mut s)
             }
         }
         facts.declarations[row].fault = s.fault
@@ -194,7 +193,7 @@ pub fn check_all(
         let row = sorted[i]
         if program.has_parts(program.sort_of(tree, facts, row)) {
             var s = state.begin(facts, row, doubt)
-            check_elements(source, tokens, tree, names, mut facts, mut s)
+            check_elements(source, tree, names, mut facts, mut s)
             facts.declarations[row].fault = s.fault
         }
     }
@@ -202,7 +201,7 @@ pub fn check_all(
     for row in 0..count {
         if program.sort_of(tree, facts, row) == parser.node_fn {
             var s = state.begin(facts, row, doubt)
-            check_head(source, tokens, tree, mut names, mut facts, mut s)
+            check_head(source, tree, mut names, mut facts, mut s)
             facts.declarations[row].fault = s.fault
         }
     }
@@ -215,7 +214,7 @@ pub fn check_all(
         let constant = program.sort_of(tree, facts, row) == parser.node_const
         if constant and before and not facts.declarations[row].needed {
             var s = state.begin(facts, row, doubt)
-            evaluate(source, tokens, tree, mut facts, mut s)
+            evaluate(source, tree, mut facts, mut s)
             facts.declarations[row].fault = s.fault
         }
     }
@@ -224,7 +223,6 @@ pub fn check_all(
 // Finds the types of the fields or cases before they are checked. It reports nothing.
 fn find_parts(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -240,7 +238,7 @@ fn find_parts(
         let field = tree.nodes[child]
         let part = facts.nodes[child].symbol
         if part != parser.nothing and field.child != parser.nothing {
-            let kind = find_type(source, tokens, tree, names, mut facts, field.child, position, true, mut unused)
+            let kind = find_type(source, tree, names, mut facts, field.child, position, true, mut unused)
             facts.fields[part].kind = kind
         }
         child = field.next
@@ -272,7 +270,6 @@ fn is_managed(tree: ref parser.Tree, facts: ref program.Facts, node: i32, s: ref
 // perhaps not finished before: `struct Node { next: Handle[[2]Node] }`.
 fn check_elements(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -285,7 +282,7 @@ fn check_elements(
         if field.child != parser.nothing and row != parser.nothing and names_elements(tree, facts, field.child) {
             s.outside = true
             let position = select(field.kind == parser.node_case, at_value, at_field)
-            let kind = check_type(source, tokens, tree, names, mut facts, field.child, position, mut s)
+            let kind = check_type(source, tree, names, mut facts, field.child, position, mut s)
             facts.fields[row].kind = kind
         }
         child = field.next
@@ -363,7 +360,6 @@ fn check_import(facts: ref program.Facts, token: i32, s: mut state.State) {
 // 5.15. The base type is a primitive one.
 fn check_distinct(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -380,7 +376,7 @@ fn check_distinct(
             state.report(mut s, 4020, tree.nodes[child].first)
         }
         // The types in brackets have errors of their own, also after a doubtful `Option`.
-        base = check_type(source, tokens, tree, names, mut facts, child, at_local, mut s)
+        base = check_type(source, tree, names, mut facts, child, at_local, mut s)
         // What a declaration gives is no primitive type, whatever is wrong with it (17.2).
         let given = facts.nodes[child].declared != parser.nothing
         if s.errors > before {
@@ -398,7 +394,6 @@ fn check_distinct(
 // The fields of a struct or the cases of a union.
 fn check_parts(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -427,7 +422,7 @@ fn check_parts(
         if field.child != parser.nothing {
             s.outside = true
             let position = select(is_union, at_value, at_field)
-            kind = check_type(source, tokens, tree, names, mut facts, field.child, position, mut s)
+            kind = check_type(source, tree, names, mut facts, field.child, position, mut s)
             check_visible(facts, here, kind, tree.nodes[field.child].first, mut s)
         }
         if row != parser.nothing {
@@ -454,7 +449,6 @@ fn check_parts(
 
 fn check_constant(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -467,7 +461,7 @@ fn check_constant(
     var kind = types.type_none
     if here.child != value {
         s.outside = true
-        kind = check_type(source, tokens, tree, names, mut facts, here.child, at_value, mut s)
+        kind = check_type(source, tree, names, mut facts, here.child, at_value, mut s)
         // The value may name the constant itself.
         facts.nodes[declared.node].kind = kind
     }
@@ -477,7 +471,7 @@ fn check_constant(
     } else {
         s.constant = true
         let wish = expressions.wish_for(kind)
-        expressions.check_expression(source, tokens, tree, names, mut facts, value, wish, mut s)
+        expressions.check_expression(source, tree, names, mut facts, value, wish, mut s)
         s.constant = false
         if kind == types.type_none {
             // In a cycle, nothing needs a type that is not written (6.10).
@@ -503,7 +497,6 @@ fn check_constant(
 // Finds the value of a constant whose expression has no error.
 fn evaluate(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: mut program.Facts,
     s: mut state.State,
@@ -513,7 +506,7 @@ fn evaluate(
         return
     }
     let value = program.initializer(tree, node)
-    if constants.evaluate(source, tokens, tree, mut facts, value, mut s) {
+    if constants.evaluate(source, tree, mut facts, value, mut s) {
         let fact = facts.nodes[value]
         facts.nodes[node].whole = fact.whole
         facts.nodes[node].number = fact.number
@@ -542,7 +535,6 @@ fn find_too_large(tree: ref parser.Tree, facts: ref program.Facts) -> i32 {
 // its errors can be the one that is reported (13.3); this is the order of the official compiler.
 fn check_head(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: mut symbols.Names,
     facts: mut program.Facts,
@@ -557,18 +549,18 @@ fn check_head(
     unbind_parameters(tree, mut names, facts, node)
     if exported and written != parser.nothing {
         // Whether a parameter can be an arena depends on it (35.3).
-        result = check_type(source, tokens, tree, names, mut facts, written, at_exported, mut s)
+        result = check_type(source, tree, names, mut facts, written, at_exported, mut s)
         exports.check_result(tree, facts, written, result, mut s)
     }
     var count: i32 = 0
     var child = tree.nodes[node].child
     for tree.nodes[child].kind == parser.node_param {
-        let mode = program.mode_of(tokens, tree, child)
+        let mode = program.mode_of(tree, child)
         let position = select(mode == lexer.kind_ref, at_local, select(mode == lexer.kind_mut, at_mut, at_passed))
-        let kind = check_type(source, tokens, tree, names, mut facts, tree.nodes[child].child, position, mut s)
+        let kind = check_type(source, tree, names, mut facts, tree.nodes[child].child, position, mut s)
         facts.nodes[child].kind = kind
         if exported {
-            exports.check_parameter(tokens, tree, facts, child, result, mut s)
+            exports.check_parameter(tree, facts, child, result, mut s)
             if types.has_unknown(facts.types, kind) {
                 // It is not known whether C can have it, so nothing else is said about it.
                 facts.nodes[child].kind = types.type_unknown
@@ -580,10 +572,10 @@ fn check_head(
         child = tree.nodes[child].next
     }
     if not exported and written != parser.nothing {
-        result = check_type(source, tokens, tree, names, mut facts, written, at_passed, mut s)
+        result = check_type(source, tree, names, mut facts, written, at_passed, mut s)
     }
     if exported {
-        exports.check_block(tokens, tree, facts, written, result, mut s)
+        exports.check_block(tree, facts, written, result, mut s)
     }
     if written != parser.nothing {
         check_visible(facts, tree.nodes[node], result, tree.nodes[written].first, mut s)
@@ -666,7 +658,6 @@ fn named_type(
 // done without calls: each one after those in it.
 pub fn check_type(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -674,13 +665,12 @@ pub fn check_type(
     position: Position,
     s: mut state.State,
 ) -> types.Type {
-    return find_type(source, tokens, tree, names, mut facts, node, position, true, mut s)
+    return find_type(source, tree, names, mut facts, node, position, true, mut s)
 }
 
 // `with_lengths` is whether the lengths in it are found too. Without them they are unknown.
 fn find_type(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -698,7 +688,7 @@ fn find_type(
         if here.kind == parser.node_array_type {
             var length = types.unknown
             if with_lengths {
-                length = check_length(source, tokens, tree, names, mut facts, here.child, mut s)
+                length = check_length(source, tree, names, mut facts, here.child, mut s)
             }
             kind = array_type(tree, mut facts, here, length, mut s)
             if s.exported and at == node and length == 0 and not types.is_known(kind) {
@@ -838,7 +828,6 @@ fn bracket_type(
 // The length of an array (5.3), or `unknown`.
 fn check_length(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
@@ -849,7 +838,7 @@ fn check_length(
     s.constant = true
     s.length = true
     let wish = expressions.no_type(program.role_operand)
-    expressions.check_expression(source, tokens, tree, names, mut facts, node, wish, mut s)
+    expressions.check_expression(source, tree, names, mut facts, node, wish, mut s)
     s.constant = false
     s.length = false
     if not expressions.has_type(facts, node) {
@@ -859,7 +848,7 @@ fn check_length(
         if s.errors > before {
             return types.unknown
         }
-        let known = constants.evaluate(source, tokens, tree, mut facts, node, mut s)
+        let known = constants.evaluate(source, tree, mut facts, node, mut s)
         if not known {
             return types.unknown
         }
@@ -869,6 +858,6 @@ fn check_length(
             return i32(value)
         }
     }
-    state.report(mut s, 4010, state.anchor(tokens, tree, node))
+    state.report(mut s, 4010, state.anchor(tree, node))
     return types.unknown
 }

@@ -42,12 +42,11 @@ pub fn read(
     text: ref []u8,
     modules: mut []Module,
     row: i64,
-    found: mut lexer.Tokens,
     tree: mut parser.Tree,
     work: mut Arena,
 ) -> Result[lexer.Fault] {
     let file = modules[row]
-    let first_token = found.tokens.len
+    let first_token = tree.tokens.len
     var most = lexer.Most{bytes: lexer.max_source - file.start, tokens: lexer.max_tokens}
     for i in 0..row {
         most.tokens -= i64(modules[i].tokens)
@@ -67,10 +66,10 @@ pub fn read(
         for i in 0..file.length {
             source[i] = text[file.start + i]
         }
-        let count = lexer.scan(source, most, mut found)?
+        let count = lexer.scan(source, most, mut tree.tokens, mut tree.comments)?
         modules[row].tokens = i32(count)
         tree.state = parser.start(i32(first_token), file.length)
-        result = parser.parse(source, mut found.tokens, mut tree, mut work)
+        result = parser.parse(source, mut tree, mut work)
     }
     // The parser stops at its error, so this import stands before it.
     if file.excess > 0 {
@@ -78,9 +77,9 @@ pub fn read(
     }
     // From now on the places are those among all files.
     let lines = modules[row].lines
-    for i in first_token..found.tokens.len {
-        found.tokens[i].start += i32(file.start)
-        found.tokens[i].line += lines
+    for i in first_token..tree.tokens.len {
+        tree.tokens[i].start += i32(file.start)
+        tree.tokens[i].line += lines
     }
     return result
 }
@@ -116,7 +115,6 @@ pub fn read_head(
     text: ref []u8,
     start: i64,
     length: i64,
-    found: mut lexer.Tokens,
     tree: mut parser.Tree,
     work: mut Arena,
 ) -> Result[lexer.Fault] {
@@ -124,10 +122,10 @@ pub fn read_head(
     for i in 0..length {
         source[i] = text[start + i]
     }
-    drop lexer.scan(source, lexer.one_file, mut found)?
-    let result = parser.parse(source, mut found.tokens, mut tree, mut work)
-    for i in 0..found.tokens.len {
-        found.tokens[i].start += i32(start)
+    drop lexer.scan(source, lexer.one_file, mut tree.tokens, mut tree.comments)?
+    let result = parser.parse(source, mut tree, mut work)
+    for i in 0..tree.tokens.len {
+        tree.tokens[i].start += i32(start)
     }
     return result
 }
@@ -175,7 +173,6 @@ pub fn find_wanted(
     text: ref []u8,
     path: ref []u8,
     row: i64,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     modules: mut []Module,
     count: mut i64,
@@ -185,7 +182,7 @@ pub fn find_wanted(
     for i in 0..tree.nodes.len {
         let node = tree.nodes[i]
         if node.kind == parser.node_import {
-            let token = tokens[node.name]
+            let token = tree.tokens[node.name]
             let id = symbols.number_of(text, token, mut names)
             let known = is_main(text, token, path) or names.list[id].file != parser.nothing
             if not known and is_looked_for(names, id) {

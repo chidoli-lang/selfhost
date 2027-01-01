@@ -40,17 +40,15 @@ export "format_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> 
 }
 
 fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer.Fault] {
-    var found = lexer.Tokens{
+    var tree = parser.Tree{
         tokens: alloc_list(mut work, lexer.token_capacity(source.len)),
         comments: alloc_list(mut work, lexer.comment_capacity(source.len)),
-    }
-    var tree = parser.Tree{
         nodes: alloc_list(mut work, parser.node_capacity(source.len)),
         first: parser.nothing,
         last: parser.nothing,
         state: parser.start(0, source.len),
     }
-    drop lexer.scan(source, lexer.one_file, mut found)?
-    parser.parse(source, mut found.tokens, mut tree, mut work)?
-    return layout.write(source, found, tree, mut work, mut out)
+    drop lexer.scan(source, lexer.one_file, mut tree.tokens, mut tree.comments)?
+    parser.parse(source, mut tree, mut work)?
+    return layout.write(source, tree, mut work, mut out)
 }

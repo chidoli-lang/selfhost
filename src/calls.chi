@@ -37,7 +37,6 @@ pub fn write_budget(out: mut []u8, used: mut i64) {
 pub fn write_tail(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     out: mut []u8,
@@ -167,14 +166,14 @@ pub fn write_tail(
         if program.is_exported(tree, facts, i) {
             let cost = facts.declarations[i].cost
             largest = select(cost > largest, cost, largest)
-            write_export(source, parts, tokens, tree, facts, i, mut out, mut used)
+            write_export(source, parts, tree, facts, i, mut out, mut used)
         }
     }
     output.write_text("\n/* What the C of this library and the C library need besides the frames of 11.8. */\n", mut out, mut used)
     output.write_text("#define CHD_RESERVE 65536\n#define CHD_LARGEST_COST ", mut out, mut used)
     output.write_number(largest, mut out, mut used)
     output.write_text("\n\nint32_t chd_start(void *memory, int64_t length, int64_t stack)", mut out, mut used)
-    write_symbol(source, tokens, tree, facts, facts.first_start, mut out, mut used)
+    write_symbol(source, tree, facts, facts.first_start, mut out, mut used)
     runtime.line("static __attribute__((noinline)) i32 chd_start_with(void *memory, i64 length, i64 stack) {", mut out, mut used)
     runtime.line("  uintptr_t at = (uintptr_t)memory;", mut out, mut used)
     runtime.line("  if (length < 0 || length > CHD_MOST || at > UINTPTR_MAX - (uintptr_t)length) return -4;", mut out, mut used)
@@ -197,7 +196,6 @@ pub fn write_tail(
 
 fn write_symbol(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     declaration: i32,
@@ -205,7 +203,7 @@ fn write_symbol(
     used: mut i64,
 ) {
     output.write_text(" CHD_SYMBOL(\"", mut out, mut used)
-    exports.write_name(source, tokens, tree, facts, declaration, mut out, mut used)
+    exports.write_name(source, tree, facts, declaration, mut out, mut used)
     output.write_text("\");\n", mut out, mut used)
 }
 
@@ -248,15 +246,14 @@ fn has_length(form: Form) -> bool {
 }
 
 // A primitive type can have a mode too. Then it is an address.
-fn passed_as(tokens: ref []lexer.Token, tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> Form {
+fn passed_as(tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> Form {
     let form = form_of(facts, parameter)
-    return select(form == form_value and program.has_mode(tokens, tree, parameter), form_place, form)
+    return select(form == form_value and program.has_mode(tree, parameter), form_place, form)
 }
 
 fn write_export(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -264,12 +261,12 @@ fn write_export(
     used: mut i64,
 ) {
     write_context(tree, facts, function, mut out, mut used)
-    write_body(source, tokens, tree, facts, function, mut out, mut used)
+    write_body(source, tree, facts, function, mut out, mut used)
     texts.write_label("int32_t chd_export_", function, mut out, mut used)
-    header.write_parameters(source, parts, tokens, tree, facts, function, false, mut out, mut used)
-    write_symbol(source, tokens, tree, facts, function, mut out, mut used)
+    header.write_parameters(source, parts, tree, facts, function, false, mut out, mut used)
+    write_symbol(source, tree, facts, function, mut out, mut used)
     texts.write_label("int32_t chd_export_", function, mut out, mut used)
-    header.write_parameters(source, parts, tokens, tree, facts, function, false, mut out, mut used)
+    header.write_parameters(source, parts, tree, facts, function, false, mut out, mut used)
     output.write_text(" {\n  if (chd_begin()) return -1;\n", mut out, mut used)
     texts.write_label("  struct c", function, mut out, mut used)
     output.write_text(" c;\n  chd_memory m[", mut out, mut used)
@@ -280,8 +277,8 @@ fn write_export(
     var count: i32 = 0
     var child = tree.nodes[facts.declarations[function].node].child
     for tree.nodes[child].kind == parser.node_param {
-        if passed_as(tokens, tree, facts, child) != form_value {
-            write_check(tokens, tree, facts, function, child, count, mut out, mut used)
+        if passed_as(tree, facts, child) != form_value {
+            write_check(tree, facts, function, child, count, mut out, mut used)
             count += 1
         }
         child = tree.nodes[child].next
@@ -300,7 +297,7 @@ fn write_export(
     }
     texts.write_label("  if (status == 0) status = chd_check_apart(m, ", count, mut out, mut used)
     output.write_text(");\n  if (status == 0) {\n", mut out, mut used)
-    write_call(tokens, tree, facts, function, mut out, mut used)
+    write_call(tree, facts, function, mut out, mut used)
     output.write_text("  }\n  return chd_finish(status);\n}\n", mut out, mut used)
 }
 
@@ -325,7 +322,6 @@ fn write_context(tree: ref parser.Tree, facts: ref program.Facts, function: i32,
 
 fn write_body(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -339,7 +335,7 @@ fn write_body(
     if facts.declarations[function].kind != types.type_none and not opens {
         output.write_text("c->result = ", mut out, mut used)
     }
-    texts.write_function_name(source, tokens, tree, facts, function, mut out, mut used)
+    texts.write_function_name(source, tree, facts, function, mut out, mut used)
     output.write_text("(", mut out, mut used)
     if facts.declarations[function].parameters > 0 {
         output.write_text("&c->p", mut out, mut used)
@@ -352,7 +348,6 @@ fn write_body(
 
 // The check of an address that C passes for a parameter, the memory with this number.
 fn write_check(
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -361,7 +356,7 @@ fn write_check(
     out: mut []u8,
     used: mut i64,
 ) {
-    let form = passed_as(tokens, tree, facts, parameter)
+    let form = passed_as(tree, facts, parameter)
     let kind = facts.nodes[parameter].kind
     output.write_text("  if (status == 0) status = chd_check", mut out, mut used)
     if form == form_text {
@@ -396,7 +391,7 @@ fn write_check(
         output.write_number(i64(facts.types[i32(whole)].alignment), mut out, mut used)
     }
     if form == form_place or form == form_slice or form == form_world {
-        if program.mode_of(tokens, tree, parameter) == lexer.kind_mut {
+        if program.mode_of(tree, parameter) == lexer.kind_mut {
             output.write_text(", true", mut out, mut used)
         } else {
             output.write_text(", false", mut out, mut used)
@@ -407,7 +402,6 @@ fn write_check(
 
 // The call, after all checks.
 fn write_call(
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -420,7 +414,7 @@ fn write_call(
     var block = parser.nothing
     var child = first
     for tree.nodes[child].kind == parser.node_param {
-        let form = passed_as(tokens, tree, facts, child)
+        let form = passed_as(tree, facts, child)
         texts.write_label("    c.p.v", child, mut out, mut used)
         output.write_text(" = ", mut out, mut used)
         if form == form_block {
@@ -470,8 +464,8 @@ fn write_call(
     }
     child = first
     for tree.nodes[child].kind == parser.node_param {
-        let changes = program.mode_of(tokens, tree, child) == lexer.kind_mut
-        if changes and passed_as(tokens, tree, facts, child) == form_world {
+        let changes = program.mode_of(tree, child) == lexer.kind_mut
+        if changes and passed_as(tree, facts, child) == form_world {
             texts.write_label("    if (status != 0) chd_close(v", child, mut out, mut used)
             output.write_text(");\n", mut out, mut used)
         }

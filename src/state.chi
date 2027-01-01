@@ -201,9 +201,9 @@ pub fn unbind(names: mut symbols.Names, facts: ref program.Facts, node: i32) {
 }
 
 // The first token of an expression that is no `(` (13.3).
-pub fn anchor(tokens: ref []lexer.Token, tree: ref parser.Tree, node: i32) -> i32 {
+pub fn anchor(tree: ref parser.Tree, node: i32) -> i32 {
     var token = tree.nodes[node].first
-    for tokens[token].kind == lexer.kind_open_paren {
+    for tree.tokens[token].kind == lexer.kind_open_paren {
         token += 1
     }
     return token

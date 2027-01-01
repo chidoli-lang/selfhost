@@ -1,6 +1,5 @@
 // Small pieces of the C: types, names with a number, and numbers.
 
-import lexer
 import output
 import parser
 import program
@@ -68,14 +67,13 @@ pub fn write_declaration(
 // The name of a function in C. The number of a module is shorter than its name, and as different.
 pub fn write_function_name(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
     out: mut []u8,
     used: mut i64,
 ) {
-    let name = tokens[tree.nodes[facts.declarations[function].node].name]
+    let name = tree.tokens[tree.nodes[facts.declarations[function].node].name]
     let file = facts.declarations[function].file
     output.write_text("chdu_", mut out, mut used)
     if file > 0 {

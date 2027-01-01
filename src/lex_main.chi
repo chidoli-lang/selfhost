@@ -22,13 +22,11 @@ export "lex_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64
     var used = 0
     failed = 0
     arena work(lexer.table_bytes(source.len)) {
-        var found = lexer.Tokens{
-            tokens: alloc_list(mut work, lexer.token_capacity(source.len)),
-            comments: alloc_list(mut work, lexer.comment_capacity(source.len)),
-        }
-        match lexer.scan(source, lexer.one_file, mut found) {
+        var tokens: List[lexer.Token] = alloc_list(mut work, lexer.token_capacity(source.len))
+        var comments: List[lexer.Comment] = alloc_list(mut work, lexer.comment_capacity(source.len))
+        match lexer.scan(source, lexer.one_file, mut tokens, mut comments) {
             Ok(count) {
-                write_items(found, mut out, mut used)
+                write_items(tokens, comments, mut out, mut used)
             }
             Err(fault) {
                 failed = 1
@@ -41,19 +39,19 @@ export "lex_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64
 
 // Tokens and comments together, in the order of the source. A terminator goes
 // before a comment that starts at the same place.
-fn write_items(found: ref lexer.Tokens, out: mut []u8, used: mut i64) {
+fn write_items(tokens: ref []lexer.Token, comments: ref []lexer.Comment, out: mut []u8, used: mut i64) {
     var next = 0
-    for i in 0..found.tokens.len {
-        let token = found.tokens[i]
-        for next < found.comments.len and found.comments[next].start < token.start {
-            write_comment(found.comments[next], mut out, mut used)
+    for i in 0..tokens.len {
+        let token = tokens[i]
+        for next < comments.len and comments[next].start < token.start {
+            write_comment(comments[next], mut out, mut used)
             next += 1
         }
         write_place(token.start, token.length, mut out, mut used)
         write_kind(token.kind, mut out, mut used)
     }
-    for next < found.comments.len {
-        write_comment(found.comments[next], mut out, mut used)
+    for next < comments.len {
+        write_comment(comments[next], mut out, mut used)
         next += 1
     }
 }

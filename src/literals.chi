@@ -33,7 +33,6 @@ pub fn takes_unary(operator: lexer.Kind, base: types.Type) -> bool {
 // it, each operand before its operator, so no walk is needed.
 pub fn type_literal(
     source: ref []u8,
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: mut program.Facts,
     root: i32,
@@ -56,15 +55,15 @@ pub fn type_literal(
         var token = here.first
         var bad = false
         if here.child == parser.nothing {
-            let folded = program.is_folded(tokens, tree, node)
-            code = literal_fault(source, tokens[token], base, folded)
+            let folded = program.is_folded(tree, node)
+            code = literal_fault(source, tree.tokens[token], base, folded)
             if folded {
                 token -= 1
             }
         } else {
             let next = tree.nodes[here.child].next
             bad = facts.nodes[here.child].bad or next != parser.nothing and facts.nodes[next].bad
-            if not bad and here.kind != parser.node_paren and not operates(tokens, tree, facts, node, base) {
+            if not bad and here.kind != parser.node_paren and not operates(tree, facts, node, base) {
                 code = 4002
                 token = here.name
             }
@@ -90,14 +89,13 @@ pub fn type_literal(
 
 // Whether the operator of a part of a literal expression has operands with this base type.
 fn operates(
-    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
     base: types.Type,
 ) -> bool {
     let here = tree.nodes[node]
-    let operator = tokens[here.name].kind
+    let operator = tree.tokens[here.name].kind
     if here.kind == parser.node_binary {
         return takes(facts.types, operator, base)
     }
