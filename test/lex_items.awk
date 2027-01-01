@@ -38,7 +38,7 @@ BEGIN {
     advance()
     number = "^([0-9][0-9_]*|0x[0-9a-fA-F_]+|0b[01_]+)$"
     float = "^[0-9][0-9_]*[.][0-9][0-9_]*([eE][-+]?[0-9][0-9_]*)?$"
-    words = "^(fn|struct|let|var|if|else|for|in|break|continue|return|and|or|not|true|false|ref|mut|arena|match|type|distinct|defer|union|extern|soa|resource|move|import|pub|export)$"
+    words = "^(fn|struct|let|var|if|else|for|in|break|continue|return|and|or|not|true|false|ref|mut|arena|match|type|distinct|defer|union|extern|soa|resource|move|import|pub|export|drop|is)$"
     never = "^(enum|module|while|loop|do|switch|case|null|nil|self|impl|trait|const|static)$"
     symbols = "^([-+*/%&|^~<>=(){},:.?]|[[]|[]]|<<|>>|==|!=|<=|>=|[-+*/%&|^]=|<<=|>>=|[.][.]|->)$"
 }

@@ -1,0 +1,178 @@
+// `Result[E]`, `Ok` alone and `?` without a value (37.3, 37.4), with the order of what happens.
+struct Pair {
+    r: Result[f64]
+    n: u8
+}
+
+union Step {
+    Done(Result[u8])
+    Next(Pair)
+    Stop
+}
+
+type Meters = distinct f64
+
+let good: Result[bool] = Ok
+
+let bad: Result[bool] = Err(true)
+
+let table: [4]Result[u8] = [Ok, Err(7), (Ok), Err(0)]
+
+let start: Pair = Pair{r: Err(0.25), n: 3}
+
+fn say(text: ref str) {
+    print(text)
+}
+
+fn note(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn check(n: i64) -> Result[bool] {
+    if n < 0 {
+        return Err(n < -5)
+    }
+    return Ok
+}
+
+fn length(n: i64) -> Result[Meters] {
+    if n == 3 {
+        return Err(1.5)
+    }
+    return Ok
+}
+
+fn show(r: Result[bool]) {
+    match r {
+        Err(e) {
+            print(e)
+        }
+        Ok {
+            print("ok")
+        }
+    }
+}
+
+fn each(n: i64) -> Result[bool] {
+    defer say("left each")
+    for i in 0..3 {
+        defer say("left the loop")
+        arena a(64) {
+            var l: List[i64] = alloc_list(mut a, 2)
+            append(mut l, note(n - i))
+            defer clear(mut l)
+            check(l[0])?
+        }
+        print("after")
+    }
+    return check(n - 10)
+}
+
+fn other(n: i64) -> Result[[2]i64, bool] {
+    check(n)?
+    return Ok([n, n])
+}
+
+fn show_step(s: ref Step) {
+    match s {
+        Step.Done(r) {
+            match r {
+                Ok {
+                    print("done")
+                }
+                Err(e) {
+                    print(e)
+                }
+            }
+        }
+        Step.Next(pair) {
+            print(pair.n)
+            match pair.r {
+                Ok {}
+                Err(e) {
+                    print(e)
+                }
+            }
+        }
+        Step.Stop {}
+    }
+}
+
+fn walk(n: i64) -> Result[Meters] {
+    length(note(n))?
+    length(note(n + 1))?
+    return select(n == 0, Ok, Err(2.5))
+}
+
+fn main() {
+    show(good)
+    show(bad)
+    show(each(5))
+    show(each(12))
+    show(each(1))
+    show(each(-9))
+    for i in 0..4 {
+        match table[i] {
+            Ok {
+                print(i)
+            }
+            Err(e) {
+                print(e)
+            }
+        }
+    }
+    for n in -1..1 {
+        match other(n * 6) {
+            Ok(pair) {
+                print(pair[1])
+            }
+            Err(e) {
+                print(e)
+            }
+        }
+    }
+    var zero: Pair = zeroed()
+    match zero.r {
+        Ok {
+            print("zero")
+        }
+        Err(e) {
+            print(e)
+        }
+    }
+    zero.r = Err(0.75)
+    show_step(Step.Next(zero))
+    show_step(Step.Next(start))
+    show_step(Step.Done(Ok))
+    show_step(Step.Done(table[1]))
+    show_step(zeroed())
+    var results: [3]Result[bool] = filled(bad)
+    results[1] = Ok
+    results[2] = check(note(-3))
+    for i in 0..3 {
+        show(results[i])
+    }
+    show(zeroed())
+    for n in 0..4 {
+        match walk(n) {
+            Ok {
+                print("walked")
+            }
+            Err(far) {
+                print(f64(far))
+            }
+        }
+    }
+    let nested: Result[Result[bool]] = Err(Ok)
+    match nested {
+        Ok {}
+        Err(inner) {
+            show(inner)
+        }
+    }
+    let within: Option[Result[bool]] = Some(Err(false))
+    if within is Some(inner) {
+        show(inner)
+    }
+}

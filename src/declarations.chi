@@ -731,10 +731,13 @@ fn bracket_type(
         state.report_role(meaning, here.name, mut s)
         return types.type_unknown
     }
-    let element = facts.nodes.rows[here.child].kind
+    var element = facts.nodes.rows[here.child].kind
     var failure = types.type_none
     if id == symbols.name_result {
-        failure = facts.nodes.rows[tree.nodes.rows[here.child].next].kind
+        // With one type in the brackets, it is that of the error (37.3).
+        let second = tree.nodes.rows[here.child].next
+        failure = facts.nodes.rows[select(second == parser.nothing, here.child, second)].kind
+        element = select(second == parser.nothing, types.type_none, element)
     }
     let kind = expressions.with_brackets(mut facts, element, failure, here.first, mut s)
     if not s.outside or not types.is_known(kind) {

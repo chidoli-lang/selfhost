@@ -137,8 +137,8 @@ fn passed_on(wish: Wish) -> Wish {
     return Wish{kind: wish.kind, required: wish.required, second: false, role: program.role_operand}
 }
 
-// The type `Option[element]`, or `Result[element, failure]` if there is a `failure`. An error of 5.6
-// is at this token.
+// The type `Option[element]`, or `Result[element, failure]` if there is a `failure`. That can be without
+// an `element`. An error of 5.6 is at this token.
 pub fn with_brackets(
     facts: mut program.Facts,
     element: types.Type,
@@ -146,7 +146,8 @@ pub fn with_brackets(
     token: i32,
     s: mut state.State,
 ) -> types.Type {
-    if not types.is_known(element) or failure == types.type_unknown {
+    let of_error = element == types.type_none and failure != types.type_none
+    if not of_error and not types.is_known(element) or failure == types.type_unknown {
         return types.type_unknown
     }
     var made = types.Made{kind: types.type_unknown, fits: true}
@@ -460,7 +461,7 @@ fn is_function_of_language(meaning: state.Meaning, id: i32) -> bool {
     return meaning == state.means_built_in and id != symbols.name_none
 }
 
-// Whether a call is a statement, or that of a `defer`.
+// Whether a call, with its `?` or without, is a statement, or that of a `defer`.
 fn is_statement(tree: ref parser.Tree, call: parser.Node) -> bool {
     let around = tree.nodes.rows[call.parent].kind
     return around == parser.node_block or around == parser.node_defer
@@ -536,7 +537,7 @@ fn enter_built_in(
         }
         var both = passed_on(wish)
         both.role = program.role_used
-        let first = expect_pair(tree, mut facts, tree.nodes.rows[here.child].next, both)
+        drop expect_pair(tree, mut facts, tree.nodes.rows[here.child].next, both)
     } else if id == symbols.name_wrapping_neg {
         expect(tree, mut facts, here.child, passed_on(wish))
     } else if id == symbols.name_wrapping_shl {
@@ -674,8 +675,12 @@ fn enter_brackets(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s:
         return here.child
     }
     let row = facts.types.rows[i32(wanted)]
-    if row.form != select(of_option, types.form_option, types.form_result) {
-        state.report(mut s, 4001, here.name)
+    let right = row.form == select(of_option, types.form_option, types.form_result)
+    // A `Result[E]` has no value for `Ok(x)` or `ok_or` (37.3).
+    let takes_value = row.element != types.type_none or id == symbols.name_err
+    if not right or not takes_value {
+        let shape = right and id == symbols.name_ok
+        state.report(mut s, select(shape, 4007, 4001), here.name)
         facts.nodes.rows[node].bad = true
         return here.child
     }
@@ -1033,12 +1038,11 @@ fn leave(
         // A call that is wrong itself, or whose function has an error, checks no argument (13.3).
         let right = here.kind == parser.node_mut and not facts.nodes.rows[here.parent].bad
         let changed = right and role == program.role_mut
-        let id = facts.nodes.rows[here.child].id
-        // The only name that is right and no place. Without a type it has an error, or has nothing to
+        // Such a name is right and no place. Without a type it has an error, or has nothing to
         // do with the parameter.
-        let is_none = id == symbols.name_none and state.meaning_of(tree, names, facts, id, s) == state.means_built_in
-        let wrong_none = is_none and types.is_known(part.wanted) and not part.failed
-        if changed and (wrong_none or not is_none and not places.can_change(tokens, tree, facts, here.child, lexer.kind_mut)) {
+        let is_case = names_case(tree, names, facts, here.child, s)
+        let wrong_case = is_case and types.is_known(part.wanted) and not part.failed
+        if changed and (wrong_case or not is_case and not places.can_change(tokens, tree, facts, here.child, lexer.kind_mut)) {
             state.report(mut s, 5003, state.anchor(tokens, tree, here.child))
         }
         return
@@ -1063,7 +1067,7 @@ fn leave(
         passed = id >= symbols.name_select and id < symbols.name_checked_end and id != symbols.name_copy
     } else if here.kind == parser.node_name {
         kind = name_type(tree, names, mut facts, node, here.name, mut s)
-        passed = facts.nodes.rows[node].id == symbols.name_none
+        passed = names_case(tree, names, facts, node, s)
     } else if here.kind == parser.node_byte {
         kind = types.type_u8
     } else if here.kind == parser.node_bool {
@@ -1290,6 +1294,15 @@ fn check_use(
     }
 }
 
+// Whether a name is `None` or `Ok`, which are values without anything after them.
+fn names_case(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, node: i32, s: ref state.State) -> bool {
+    let id = facts.nodes.rows[node].id
+    if tree.nodes.rows[node].kind != parser.node_name or id != symbols.name_none and id != symbols.name_ok {
+        return false
+    }
+    return state.meaning_of(tree, names, facts, id, s) == state.means_built_in
+}
+
 fn name_type(
     tree: ref parser.Tree,
     names: ref symbols.Names,
@@ -1301,8 +1314,8 @@ fn name_type(
     let id = facts.nodes.rows[node].id
     let meaning = state.meaning_of(tree, names, facts, id, s)
     facts.nodes.rows[node].symbol = parser.nothing
-    if id == symbols.name_none and meaning == state.means_built_in {
-        return none_type(facts, node, token, mut s)
+    if names_case(tree, names, facts, node, s) {
+        return empty_case_type(facts, node, token, mut s)
     }
     var declaration = names.list.rows[id].local
     if meaning == state.means_local and s.constant {
@@ -1320,21 +1333,30 @@ fn name_type(
     return facts.nodes.rows[declaration].kind
 }
 
-// `None` takes the expected type (5.14).
-fn none_type(facts: ref program.Facts, node: i32, token: i32, s: mut state.State) -> types.Type {
+// `None` and `Ok` take the expected type (5.14, 37.3).
+fn empty_case_type(facts: ref program.Facts, node: i32, token: i32, s: mut state.State) -> types.Type {
     let wanted = facts.nodes.rows[node].wanted
     if wanted == types.type_none {
         state.report(mut s, 4009, token)
         return types.type_unknown
     }
-    if types.is_known(wanted) and facts.types.rows[i32(wanted)].form != types.form_option {
+    if not types.is_known(wanted) {
+        return wanted
+    }
+    let of_option = facts.nodes.rows[node].id == symbols.name_none
+    let row = facts.types.rows[i32(wanted)]
+    if row.form != select(of_option, types.form_option, types.form_result) {
         state.report(mut s, 4001, token)
+        return types.type_unknown
+    }
+    if not of_option and row.element != types.type_none {
+        state.report(mut s, 4007, token)
         return types.type_unknown
     }
     return wanted
 }
 
-// The type of `e?` (7.11).
+// The type of `e?` (7.11, 37.4), or none for a statement whose `?` leaves no value.
 fn try_type(
     tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
@@ -1365,6 +1387,10 @@ fn try_type(
             state.report(mut s, 4028, here.last)
             return types.type_unknown
         }
+    }
+    if row.element == types.type_none and not is_statement(tree, here) {
+        state.report(mut s, 4017, here.last)
+        return types.type_unknown
     }
     return row.element
 }

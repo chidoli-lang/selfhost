@@ -51,7 +51,7 @@ pub fn find(tree: ref parser.Tree, names: ref symbols.Names, facts: mut program.
             open: false,
             loops: false,
         }
-        let h = insert(mut order.marks, mark)
+        drop insert(mut order.marks, mark)
     }
     mark_handled(tree, mut facts)
     walk_all(tree, names, mut facts, mut order, false)
@@ -116,8 +116,7 @@ fn walk(
     var at = start
     open(tree, facts, mut order, at, parser.nothing, mut top, mut count)
     for {
-        let needed = next_needed(tree, names, facts, mut order, at, types_only)
-        if needed != parser.nothing {
+        if next_needed(tree, names, facts, mut order, at, types_only) is Some(needed) {
             if needed == at {
                 order.marks.rows[at].loops = true
             }
@@ -193,7 +192,7 @@ fn close(
             facts.declarations.rows[row].cycle = first
         }
         if not types_only {
-            let h = insert(mut order.sorted, row)
+            drop insert(mut order.sorted, row)
         }
         if row == root {
             return
@@ -201,7 +200,7 @@ fn close(
     }
 }
 
-// The next constant, struct or union that this one names, or `nothing`.
+// The next constant, struct or union that this one names.
 fn next_needed(
     tree: ref parser.Tree,
     names: ref symbols.Names,
@@ -209,7 +208,7 @@ fn next_needed(
     order: mut Order,
     row: i32,
     types_only: bool,
-) -> i32 {
+) -> Option[i32] {
     let is_const = program.sort_of(tree, facts, row) == parser.node_const
     let end = facts.declarations.rows[row].node
     for order.marks.rows[row].next < end {
@@ -243,12 +242,12 @@ fn next_needed(
                     uses = sort == select(makes_union, parser.node_union, parser.node_struct)
                 }
                 if uses {
-                    return needed
+                    return Some(needed)
                 }
             }
         }
     }
-    return parser.nothing
+    return None
 }
 
 // Marks the constants whose value the length of an array needs, also through others. One with an

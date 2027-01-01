@@ -336,6 +336,15 @@ stored() {
             print "    l[i] = copy(c[n % 3])"
             print "    if n % 2 == 0 {\n        clear(mut l)\n        append(mut l, copy(a))\n    }"
             print "    return copy(d)\n}"
+        } else if (shape == "lost") {
+            print "fn large(n: i64, b: ref " array ") -> Result[" array "] {"
+            print "    if n % 2 == 0 {\n        drop half(n + 1, b)?\n    }"
+            print "    let o: Option[" array "] = Some(copy(b))\n    drop part(n, b)"
+            print "    if copy(o) is Some(x) {\n        large(n + 1, x)?\n        if part(n, x) is None {\n            return Ok\n        }\n    }"
+            print "    if part(n + 2, b) is Some(y) {\n        large(n + 1, y)?\n        if copy(o) is None {\n            return Err(copy(y))\n        }\n    }"
+            print "    large(n + 2, b)?\n    return Ok\n}"
+            print "fn half(n: i64, b: ref " array ") -> Result[" array ", " array "] {\n    large(n + 1, b)?\n    return Ok(copy(b))\n}"
+            print "fn part(n: i64, b: ref " array ") -> Option[" array "] {\n    return Some(copy(b))\n}"
         } else if (shape == "arenas") {
             print "fn large(n: i64, b: ref " array ") -> Option[" array "] {"
             print "    arena a(n % 3) {"
@@ -365,7 +374,7 @@ stored() {
         else if (shape == "lists") {
             print "        var l: List[" array "] = alloc_list(mut a, 9)\n        append(mut l, filled(" one "))"
             print "        var s: [][3]" array " = alloc_zeroed(mut a, 9)\n        let x = large(0, mut l, mut s, filled(" one "))"
-        } else if (shape == "arenas") print "        let x = large(0, filled(" one "))"
+        } else if (shape == "arenas" || shape == "lost") print "        let x = large(0, filled(" one "))"
         else {
             print "        var p: Pool[" array "] = alloc_pool(mut a, 9)\n        let h = insert(mut p, filled(" one "))"
             print "        let x = large(0, [" one "], mut p, mut w, \"t\", mut a)"
@@ -375,7 +384,7 @@ stored() {
 }
 for type in bool u8 i32 f64; do
     for length in 1 3 100 5000 200000; do
-        for shape in pools lists arenas borrow; do stored $type $length $shape; done
+        for shape in pools lists arenas borrow lost; do stored $type $length $shape; done
     done
 done
 # Many handles, lengths and rows that are all needed at the same time.

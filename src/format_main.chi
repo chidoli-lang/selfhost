@@ -49,7 +49,7 @@ fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer
         first: parser.nothing,
         state: parser.start(source.len),
     }
-    let count = lexer.scan(source, mut found)?
-    let nodes = parser.parse(source, mut found.tokens, mut tree, mut work)?
+    lexer.scan(source, mut found)?
+    parser.parse(source, mut found.tokens, mut tree, mut work)?
     return layout.write(source, found, tree, mut work, mut out)
 }

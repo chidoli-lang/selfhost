@@ -192,7 +192,7 @@ pub fn pool_bytes(length: i64) -> i64 {
 // names, `main`, `len` and `rows`.
 pub fn begin(names: mut Names, length: i64) {
     for i in 0..head_capacity(length) {
-        let h = insert(mut names.heads, parser.nothing)
+        drop insert(mut names.heads, parser.nothing)
     }
     // A string cannot be stored, so there can be no array of these words. Their order
     // is that of the constants above.
@@ -218,13 +218,13 @@ fn add_words(names: mut Names, text: ref str) {
     for i in 0..text.len {
         if text[i] != ' ' {
             hash = lexer.hash_step(hash, text[i])
-            let h = insert(mut names.words, text[i])
+            drop insert(mut names.words, text[i])
         } else {
             let end = i32(names.words.rows.len)
             // The names of types and of cases are no names for a field (4.1).
             let snake = names.words.rows[start] >= 'a'
             let head = head_of(names, hash)
-            let row = add_name(mut names, head, start, end - start, snake, not snake)
+            drop add_name(mut names, head, start, end - start, snake, not snake)
             hash = lexer.hash_start
             start = end
         }
@@ -249,7 +249,7 @@ fn add_name(names: mut Names, head: i64, start: i32, length: i32, snake: bool, p
         pascal: pascal,
         doubtful: false,
     }
-    let h = insert(mut names.list, name)
+    drop insert(mut names.list, name)
     names.heads.rows[head] = row
     return row
 }

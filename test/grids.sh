@@ -9,23 +9,7 @@
 set -eu
 folder=$1
 
-# functions <name> <number in one program> <file with what stands before them>
-# reads one function in each line, with `\n` for the ends of its lines and `#` for its number.
-functions() {
-    awk -v folder="$folder" -v name="$1" -v most="$2" -v before="$3" '
-        BEGIN { while ((getline line < before) > 0) head = head line "\n" }
-        {
-            if (count % most == 0) {
-                if (file != "") close(file)
-                file = folder "/grid_" name "_" count / most ".chi"
-                printf "%sfn main() {}\n", head > file
-            }
-            gsub(/#/, count % most)
-            gsub(/\\n/, "\n")
-            print > file
-            count++
-        }'
-}
+functions() { test/functions.sh "$folder" "$@"; }
 
 cat > "$folder/before" << 'END'
 struct Bad {

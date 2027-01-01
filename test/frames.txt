@@ -70,3 +70,19 @@
 888|defer fp(mut w.p)
 891|assert(is_utf8([3]))
 920|fs(([1, 2]))
+912|drop get(p, h)
+908|drop insert(mut p, t)
+912|drop remove(mut p, h)
+936|drop remove(mut w.p, handle_at(p, 0))
+896|drop fh(h)
+908|drop handle_at(p, 0)
+893|drop is_utf8([1, 2])
+924|if get(p, h) is Some(x) {\nprint(x.a)\n}
+920|if get(p, h) is None {\nprint(1)\n}
+977|if remove(mut p, h) is Some(x) {\nlet z: [3]u8 = [1, 2, 3]\n}\nif get(p, h) is Some(y) {}
+992|let k: Option[[3]i64] = None\nif copy(k) is Some(x) {}
+968|let k: Option[[3]i64] = None\nif copy(k) is None {}
+924|let k: Option[u8] = None\nif s[0] == 1 {\nlet a: u8 = 1\n} else if k is Some(x) {}
+888|let k: Result[u8] = Ok
+912|let k: Result[f64] = Err(0.5)
+948|let k: [3]Result[i32] = [Ok, Err(1), Ok]

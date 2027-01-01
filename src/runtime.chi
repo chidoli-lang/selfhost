@@ -401,7 +401,9 @@ pub fn write_head(out: mut []u8, used: mut i64) {
     line("static __attribute__((noinline)) chd_str chd_copy_string(chd_arena *a, chd_slice s, i32 line, i32 column) {", mut out, mut used)
     line("  if (!chd_is_utf8(s)) chd_stop(\"R0505\", line, column, \"bytes are not valid UTF-8\");", mut out, mut used)
     line("  chd_slice t = chd_take(a, s.len, 1, 1, line, column);", mut out, mut used)
-    line("  if (t.len > 0) memcpy(t.p, s.p, (size_t)t.len);", mut out, mut used)
+    // Only an empty text can have no address. The C says so itself: a compiler that sees such a text here
+    // does not know that `t` is empty then too, and may warn of a copy from a null pointer.
+    line("  if (s.len > 0 && s.p != NULL) memcpy(t.p, s.p, (size_t)s.len);", mut out, mut used)
     line("  return (chd_str){t.p, t.len};", mut out, mut used)
     line("}", mut out, mut used)
     line("/* Before a call of a function with this cost. */", mut out, mut used)

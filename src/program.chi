@@ -208,7 +208,7 @@ pub fn begin(
             fact.literal = left.literal and right.literal and is_arithmetic(tokens.rows[node.name].kind)
             fact.float = left.float or right.float
         }
-        let h = insert(mut facts.nodes, fact)
+        drop insert(mut facts.nodes, fact)
     }
     find_declarations(tree, mut facts)
 }
@@ -337,10 +337,10 @@ pub fn first_part(tree: ref parser.Tree, expression: i32) -> i32 {
 
 // Finds where each line begins. `column_of` can be asked after this.
 pub fn find_lines(source: ref []u8, facts: mut Facts) {
-    let first = insert(mut facts.lines, 0)
+    drop insert(mut facts.lines, 0)
     for i in 0..source.len {
         if source[i] == '\n' {
-            let h = insert(mut facts.lines, i32(i + 1))
+            drop insert(mut facts.lines, i32(i + 1))
         }
     }
 }
@@ -365,7 +365,7 @@ fn find_declarations(tree: ref parser.Tree, facts: mut Facts) {
             cycle: parser.nothing,
             needed: false,
         }
-        let h = insert(mut facts.declarations, made)
+        drop insert(mut facts.declarations, made)
         first = node + 1
         node = tree.nodes.rows[node].next
     }

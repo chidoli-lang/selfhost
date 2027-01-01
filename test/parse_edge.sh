@@ -127,6 +127,11 @@ pub fn f[T](a: ref b.T, c: mut soa [4][]List[T],) -> Map[u8, i32] {
         Some(v) {}
         b.S.C {}
     }
+    drop b.f(1)?
+    f(1)?
+    if move x is Some(v) {
+        drop f(mut a)
+    } else if (a and b) is b.S.C {}
     return
 }
 struct S {
@@ -187,7 +192,7 @@ function change(    kind, i, j, t) {
 }
 BEGIN {
     srand(seed)
-    size = split("import struct union fn extern export pub type distinct resource let var if else for in arena match defer break continue return ref mut move soa and or not true false @noalloc None Some List Map Pool a b A B x 1 0.5 \"s\" \047c\047 ( ) [ ] { } , : . .. -> ? = += == < + - * / & | ^ ~ << >>", words, " ")
+    size = split("import struct union fn extern export pub type distinct resource let var if else for in arena match defer break continue return ref mut move soa and or not true false @noalloc None Some Ok drop is List Map Result Pool a b A B x 1 0.5 \"s\" \047c\047 ( ) [ ] { } , : . .. -> ? = += == < + - * / & | ^ ~ << >>", words, " ")
     while ((getline line < (folder "/sources")) > 0) sources[++total] = line
     for (n = 0; n < files; ) {
         name = sources[pick(total)]
@@ -202,7 +207,7 @@ BEGIN {
     }
     # As many short files of random pieces, in a function and at top level.
     # With "|" as a string, split would take an LF for a separator too.
-    number = split("a|a.b|a[0]|f(1)|b.f(a)|a.b()|B{a: 1}|A.B|A.B(1)|b.A.B|A|(a)|[1, 2]|1|\"s\"|not|-|+|==|<|and|?|=|+=|(|)|[|]|{|}|{}|{\n|\n|\n|\n}|,|:|.|..|->|let a|var a|let|if|if a {|else|} else {|for|for a in|for {|in|arena m(1) {|match|match a {|A.B(a) {}|None {}|defer|defer f(|break|continue|return|move|mut|ref|move a|mut a.b|f(mut|f(move|fn|fn f(|fn f() {|a: i32|: List[i32]|: [2]|: soa|pub|@noalloc|@noalloc\n|import b\n|struct A {\n|union A {\n|type A = distinct|extern \"a\"|export \"a\"|resource A", pieces, /[|]/)
+    number = split("a|a.b|a[0]|f(1)|b.f(a)|a.b()|B{a: 1}|A.B|A.B(1)|b.A.B|A|(a)|[1, 2]|1|\"s\"|not|-|+|==|<|and|?|=|+=|(|)|[|]|{|}|{}|{\n|\n|\n|\n}|,|:|.|..|->|let a|var a|let|if|if a {|else|} else {|for|for a in|for {|in|arena m(1) {|match|match a {|A.B(a) {}|None {}|defer|defer f(|break|continue|return|move|mut|ref|move a|mut a.b|f(mut|f(move|fn|fn f(|fn f() {|a: i32|: List[i32]|: [2]|: soa|pub|@noalloc|@noalloc\n|import b\n|struct A {\n|union A {\n|type A = distinct|drop|drop f(1)|drop f(|f(a)?|if a is|if move a is|is|is None|is Some(a)|is None {}|Ok|: Result[|: Result[a]|extern \"a\"|export \"a\"|resource A", pieces, /[|]/)
     for (n = 0; n < files; n++) {
         out = folder "/random_pieces_" n ".chi"
         inside = pick(3) > 1
@@ -223,6 +228,6 @@ status=$?
 if [ $status -ne 0 ]; then
     # The inputs are gone after this, so keep them for a look.
     mkdir -p out/edge
-    cp "$edge"/*.chi out/edge/
+    cp -R "$edge" out/edge/
 fi
 exit $status

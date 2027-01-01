@@ -270,26 +270,17 @@ fn integer_operation(operator: lexer.Kind, kind: types.Type, a: Value, b: Value)
         if operator == lexer.kind_percent and signed(a.whole) == smallest and signed(b.whole) == -1 {
             return stop
         }
-        match signed_result(operator, signed(a.whole), signed(b.whole)) {
-            Some(result) {
-                return in_range(kind, result)
-            }
-            None {
-                return stop
-            }
+        if signed_result(operator, signed(a.whole), signed(b.whole)) is Some(result) {
+            return in_range(kind, result)
         }
+        return stop
     }
-    match unsigned_result(operator, a.whole, b.whole) {
-        Some(result) {
-            if result > types.largest(kind) {
-                return stop
-            }
+    if unsigned_result(operator, a.whole, b.whole) is Some(result) {
+        if result <= types.largest(kind) {
             return whole(result)
         }
-        None {
-            return stop
-        }
     }
+    return stop
 }
 
 fn signed_result(operator: lexer.Kind, a: i64, b: i64) -> Option[i64] {

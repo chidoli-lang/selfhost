@@ -7,8 +7,8 @@
 # programs has one error at most (13.3). Where both accept a program, its output, exit code and
 # stop must be the same. A program named long_* is only accepted by both: its C is too long to
 # build. A program written by hand that gives only E3006, only E2006 or more than 20 errors is a
-# difference too: a part of it would not be tested. The programs in test/programs and those of test/stops.txt
-# run a second time with sanitizers.
+# difference too: a part of it would not be tested. The programs in test/programs, those of test/stops.txt
+# and grid_run_* run a second time with sanitizers.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
 set -u
@@ -40,7 +40,7 @@ if [ "${1:-}" = --part ]; then
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
     case $file in
-    */stops_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
+    */stops_* | */grid_run_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
     esac
     case $file in
     test/programs/* | */small_* | */grid_*)
@@ -48,6 +48,10 @@ if [ "${1:-}" = --part ]; then
         # after the 20th, a part of what they are for is not tested.
         case $codes in
         "E3006 " | "E2006 ") problem="only $codes: it does not test its subject" ;;
+        esac
+        # An error of phases 1 to 3 hides those of all other functions.
+        case "$file $codes" in
+        */grid_*" E1"* | */grid_*" E2"* | */grid_*" E5008"*) problem="an error in the syntax: $codes" ;;
         esac
         if grep -q '^more' "$part/want"; then problem="more errors than are reported"; fi
         ;;
@@ -70,7 +74,7 @@ if [ "${1:-}" = --part ]; then
         compared=a
         # What sanitizers see is not always seen in a result: a pointer that is not aligned, for example.
         case $file in
-        test/programs/* | */stops_*)
+        test/programs/* | */stops_* | */grid_run_*)
             # shellcheck disable=SC2086
             if $EDGE_CC $EDGE_FLAGS -g -fsanitize=undefined,address,float-cast-overflow -fno-sanitize-recover=all \
                 "$part/a.c" -o "$part/sanitized" -lm 2> "$part/message"; then
@@ -93,8 +97,8 @@ if [ "${1:-}" = --part ]; then
     fi
     rm -rf "${part:?}"
     if [ -n "$problem" ]; then
-        echo "DIFFERS $(basename "$file"): $problem" | tr '\n' ' '
-        echo
+        # In one piece, since others write their lines at the same time.
+        printf '%s\n' "$(echo "DIFFERS $(basename "$file"): $problem" | tr '\n' ' ')"
     elif [ $long = yes ]; then
         echo "both accept it"
     elif [ $got -eq 0 ]; then
@@ -121,6 +125,15 @@ trap 'rm -rf "${EDGE_TEMP:?}"' EXIT
 edge=$EDGE_TEMP/made
 mkdir "$edge"
 
+# new <name>: a program of this name, with standard input as its text. A second one with a name would replace the
+# first one without a word, so the generators here and in the scripts for the grids note each name that they
+# meet again in the file `twice`.
+new() {
+    if [ -e "$edge/$1.chi" ]; then echo "$1" >> "$edge/twice"; fi
+    cat > "$edge/$1.chi"
+}
+fresh=$(cat test/fresh.awk) || exit 1
+
 # repeat <text> <times>: `\n` in the text is an LF, `#` the number of the time.
 repeat() {
     awk -v text="$1" -v times="$2" 'BEGIN {
@@ -130,7 +143,7 @@ repeat() {
 }
 # body <name>: a file with standard input as the statements of a function.
 body() {
-    { echo 'fn main() {'; cat; echo '}'; } > "$edge/$1.chi"
+    { echo 'fn main() {'; cat; echo '}'; } | new "$1"
 }
 
 # Chains of operators, short for a program that is run, long for one with an error at the
@@ -165,12 +178,12 @@ body() {
 # Many functions, names, parameters and errors.
 { echo 'fn f0(n: i64) -> i64 {'; echo '    return n'; echo '}'
   awk 'BEGIN { for (i = 1; i < 3000; i++) printf "fn f%d(n: i64) -> i64 {\n    return f%d(n + 1)\n}\n", i, i - 1 }'
-  echo 'fn main() {'; echo '    print(f2999(0))'; echo '}'; } > "$edge/functions.chi"
+  echo 'fn main() {'; echo '    print(f2999(0))'; echo '}'; } | new functions
 for n in 20 21 22 60000; do
-    { echo 'fn main() {'; echo '}'; repeat 'fn f#() {\n    print(x)\n}\n' $n; } > "$edge/errors_$n.chi"
+    { echo 'fn main() {'; echo '}'; repeat 'fn f#() {\n    print(x)\n}\n' $n; } | new "errors_$n"
 done
 { printf 'fn f('; repeat 'a#: u8, ' 3000; echo ') -> u8 {'; echo '    return a2999'; echo '}'
-  echo 'fn main() {'; printf '    print(f('; repeat '7, ' 3000; echo '))'; echo '}'; } > "$edge/parameters.chi"
+  echo 'fn main() {'; printf '    print(f('; repeat '7, ' 3000; echo '))'; echo '}'; } | new parameters
 # Close to 1,000,000 tokens, with the statements that give the longest C.
 { printf '    var a: u64 = 1\n    a = a'; repeat ' + a' 499980; echo; } | body long_plus
 { printf '    var a: u64 = 1\n    a = a'; repeat ' + 18446744073709551615' 130000; echo; } | body long_literals
@@ -182,23 +195,23 @@ done
 { repeat 'var a#: u8\n' 160000; } | body long_variables
 { repeat '    main()\n' 249990; } | body long_calls
 { printf 'fn f(a: u8) -> u8 {\nreturn a\n}\nfn main() {\nlet a = '; repeat 'f(' 250; printf 1; repeat ')' 250
-  repeat '\nassert(f(1) == f(f(f(1))))' 47000; printf '\n}\n'; } > "$edge/long_nested_calls.chi"
-{ repeat 'fn g#(a: u8) {}\n' 83000; echo 'fn main() {}'; } > "$edge/long_functions.chi"
-{ repeat 'fn g#() {}\n' 124000; echo 'fn main() {}'; } > "$edge/long_functions_empty.chi"
+  repeat '\nassert(f(1) == f(f(f(1))))' 47000; printf '\n}\n'; } | new long_nested_calls
+{ repeat 'fn g#(a: u8) {}\n' 83000; echo 'fn main() {}'; } | new long_functions
+{ repeat 'fn g#() {}\n' 124000; echo 'fn main() {}'; } | new long_functions_empty
 # The stack budget: how deep the same function can go with other frames (11.3). The count is
 # printed before the call that stops.
 for frame in '' 'let a: u8 = 1' 'var a = (n + 1) * 2 - n' 'let a = f32(n) * 0.5 < 3.0 and n > 2 or n < -(5)' \
     'for i in 0..1 {\n        var b = i\n        b += -7\n    }'; do
     name=budget_$(printf %s "$frame" | cksum | cut -d ' ' -f 1)
     { printf 'fn f(n: i64) {\n    %b\n' "$frame"; echo '    if n % 100 == 0 {'; echo '        print(n)'; echo '    }'
-      echo '    f(n + 1)'; echo '}'; echo 'fn main() {'; echo '    f(0)'; echo '}'; } > "$edge/$name.chi"
+      echo '    f(n + 1)'; echo '}'; echo 'fn main() {'; echo '    f(0)'; echo '}'; } | new "$name"
 done
 # Two of them near the end tell the cost to the byte.
 for n in 0 1 2 3 4 5 6 7 8 9; do
     { echo 'fn f(n: i64) -> i64 {'; echo '    if n == 0 {'; echo '        return 0'; echo '    }'
       echo '    return 1 + f(n - 1)'; echo '}'; echo 'fn g(n: i64) {'
       repeat '    let a#: u8 = 1\n' "$n"; echo '    print(n)'; echo '    g(n + 1)'; echo '}'
-      echo 'fn main() {'; echo '    print(f(200000))'; echo '    g(0)'; echo '}'; } > "$edge/bytes_$n.chi"
+      echo 'fn main() {'; echo '    print(f(200000))'; echo '    g(0)'; echo '}'; } | new "bytes_$n"
 done
 
 # Types inside each other, up to the 1,000 of 12.6, and one more; also in the other order.
@@ -209,12 +222,12 @@ done
 for order in structs structs_reverse; do
     { cat "$EDGE_TEMP/$order"; printf 'fn f(x: S998) -> S998 {\n    return copy(x)\n}\nfn main() {\n    var x: S998 = zeroed()\n    x'
       repeat .a 999; printf '[1] = 5\n    var y = f(copy(x))\n    y'; repeat .a 999; printf '[0] = 6\n    print(x'
-      repeat .a 999; printf '[0])\n    print(y'; repeat .a 999; printf '[1])\n}\n'; } > "$edge/${order}_1000.chi"
+      repeat .a 999; printf '[0])\n    print(y'; repeat .a 999; printf '[1])\n}\n'; } | new "${order}_1000"
 done
-{ cat "$EDGE_TEMP/structs"; printf 'struct T {\n    a: S998\n}\nfn main() {}\n'; } > "$edge/structs_1001.chi"
-{ cat "$EDGE_TEMP/structs"; printf 'fn f(a: ref [1]S998) {}\nfn main() {}\n'; } > "$edge/structs_array_1001.chi"
+{ cat "$EDGE_TEMP/structs"; printf 'struct T {\n    a: S998\n}\nfn main() {}\n'; } | new structs_1001
+{ cat "$EDGE_TEMP/structs"; printf 'fn f(a: ref [1]S998) {}\nfn main() {}\n'; } | new structs_array_1001
 { awk 'BEGIN { for (i = 0; i < 59999; i++) printf "struct S%d {\n    a: S%d\n}\n", i, i + 1 }'
-  printf 'struct S59999 {\n    a: S0\n}\nfn main() {}\n'; } > "$edge/structs_cycle.chi"
+  printf 'struct S59999 {\n    a: S0\n}\nfn main() {}\n'; } | new structs_cycle
 { echo '    let i = 0'; printf '    var a: '; repeat '[1]' 240; echo 'i32 = zeroed()'
   repeat "    a$(repeat '[i]' 240) += 1\n" 20; printf '    print(a'; repeat '[i]' 240; echo ')'; } | body indexes_240
 { printf '    var a: '; repeat '[2]' 22; echo 'i32 = zeroed()'; printf '    a'; repeat '[1]' 22; echo ' = 5'
@@ -222,55 +235,55 @@ done
 { echo '    let v: i32 = 3'; printf '    let a: '; repeat '[1]' 200; printf 'i32 = '; repeat '[' 200; printf v; repeat ']' 200
   printf '\n    print(a'; repeat '[0]' 200; echo ')'; } | body literals_200
 { printf 'let a: '; repeat '[2]' 14; printf 'i32 = '; repeat 'filled(' 14; printf 7; repeat ')' 14
-  printf '\nfn main() {\n    print(a'; repeat '[1]' 14; printf ')\n}\n'; } > "$edge/constant_nested.chi"
+  printf '\nfn main() {\n    print(a'; repeat '[1]' 14; printf ')\n}\n'; } | new constant_nested
 # Arrays of 16 MiB, and one byte more; constants of 64 MiB, and one byte more.
 printf '%s\n' 'fn sum(b: ref [16777216]u8) -> i64 {' '    var n = 0' '    for i in 0..b.len {' '        n += i64(b[i])' \
     '    }' '    return n' '}' 'fn main() {' '    var a: [16777216]u8 = filled(7)' '    a[16777215] = 9' \
-    '    print(sum(a))' '}' > "$edge/array_16m.chi"
+    '    print(sum(a))' '}' | new array_16m
 echo '    var a: [16777217]u8 = filled(7)' | body array_16m_wrong
 printf '%s\n' 'fn f(x: ref [16777216]u8) -> [16777216]u8 {' '    return copy(x)' '}' 'fn main() {' '    let a = f(zeroed())' \
-    '    print(a[3])' '    let b = f(a)' '    print(b[3])' '}' > "$edge/array_16m_returned.chi"
+    '    print(a[3])' '    let b = f(a)' '    print(b[3])' '}' | new array_16m_returned
 for more in '' 'let e = true'; do
     printf '%s\n' 'let a: [16777216]u8 = filled(3)' 'let b: [16777216]u8 = copy(a)' 'let c: [16777216]u8 = copy(b)' \
         'let d: [16777216]u8 = zeroed()' "$more" 'fn main() {' '    print(c[16777215])' '    print(d[1])' '}' \
-        > "$edge/constants_64m${more:+_wrong}.chi"
+        | new "constants_64m${more:+_wrong}"
 done
 # Many constants, that need each other in both orders and in a circle.
 awk 'BEGIN { print "let c0 = 1"; for (i = 1; i < 100000; i++) printf "let c%d = c%d + 1\n", i, i - 1
-    print "fn main() {\n    print(c99999)\n}" }' > "$edge/constants_100000.chi"
+    print "fn main() {\n    print(c99999)\n}" }' | new constants_100000
 awk 'BEGIN { for (i = 99999; i > 0; i--) printf "let c%d = c%d + 1\n", i, i - 1
-    print "let c0 = 1\nfn main() {\n    print(c99999)\n}" }' > "$edge/constants_100000_reverse.chi"
+    print "let c0 = 1\nfn main() {\n    print(c99999)\n}" }' | new constants_100000_reverse
 awk 'BEGIN { for (i = 0; i < 99999; i++) printf "let c%d = c%d + 1\n", i, i + 1
-    print "let c99999 = c0 + 1\nfn main() {}" }' > "$edge/constants_cycle.chi"
+    print "let c99999 = c0 + 1\nfn main() {}" }' | new constants_cycle
 # Many fields, elements, types and places.
 { echo 'struct S {'; repeat '    f#: u8\n' 65536; printf '}\nfn main() {\n    var s: S = zeroed()\n    s.f65535 = 4\n    print(s.f65535)\n}\n'
-} > "$edge/fields_65536.chi"
+} | new fields_65536
 { echo 'struct S {'; repeat '    f#: u8\n' 20000; printf '}\nfn main() {\n    let v: u8 = 3\n    let s = S{f0: v'
-  awk 'BEGIN { for (i = 1; i < 20000; i++) printf ", f%d: v", i }'; printf '}\n    print(s.f19999)\n}\n'; } > "$edge/fields_literal.chi"
+  awk 'BEGIN { for (i = 1; i < 20000; i++) printf ", f%d: v", i }'; printf '}\n    print(s.f19999)\n}\n'; } | new fields_literal
 { printf 'let s: [65536]f64 = ['; repeat '#.5, ' 65535; printf '0.25]\nfn main() {\n    print(s[65534])\n    print(s[65535])\n}\n'
-} > "$edge/elements_65536.chi"
+} | new elements_65536
 { printf '    let s: [65537]i32 = ['; repeat '#, ' 65536; echo '0]'; } | body elements_65537
 { echo '    let v = 3'; printf '    let s: [30000]i64 = ['; repeat 'v, ' 29999; echo 'v + 1]'; echo '    print(s[29999])'; } | body elements_values
-{ awk 'BEGIN { for (i = 1; i < 30000; i++) printf "fn g%d(a: ref [%d]i32) {}\n", i, i }'; echo 'fn main() {}'; } > "$edge/array_types.chi"
+{ awk 'BEGIN { for (i = 1; i < 30000; i++) printf "fn g%d(a: ref [%d]i32) {}\n", i, i }'; echo 'fn main() {}'; } | new array_types
 { awk 'BEGIN { for (i = 1; i < 4000; i++) printf "let c%d: [%d][1][2][3]u8 = zeroed()\n", i, i }'
-  printf 'fn main() {\n    print(c3999[3998][0][1][2])\n}\n'; } > "$edge/array_types_nested.chi"
+  printf 'fn main() {\n    print(c3999[3998][0][1][2])\n}\n'; } | new array_types_nested
 { printf '    print("'; repeat 'a\\n\\u{1F600}?' 100000; echo '")'; } | body string_long
 # Close to 1,000,000 tokens, or with many borrows in one call.
 { printf 'fn f(a: mut i32, b: mut i32) {}\nfn main() {\n    var a: i32 = 0\n    var b: i32 = 0\n'
-  repeat '    f(mut a, mut b)\n' 110000; echo '}'; } > "$edge/long_mut.chi"
+  repeat '    f(mut a, mut b)\n' 110000; echo '}'; } | new long_mut
 { echo 'struct P {'; repeat '    f#: i32\n' 30000; printf '}\nfn f(z: mut i32'; repeat ', a#: mut i32' 30000
   printf ') {}\nfn main() {\n    var p: P = zeroed()\n    var z: i32 = 0\n    f(mut z'; repeat ', mut p.f#' 30000; printf ')\n}\n'
-} > "$edge/long_mut_fields.chi"
-sed 's/mut p.f29999)/mut p.f7)/' "$edge/long_mut_fields.chi" > "$edge/mut_fields_wrong.chi"
+} | new long_mut_fields
+sed 's/mut p.f29999)/mut p.f7)/' "$edge/long_mut_fields.chi" | new mut_fields_wrong
 { printf '    let i = 0\n    var a: [1][1][1][1]i64 = zeroed()\n'; repeat '    a[i][i][i][i] = a[i][i][i][i]\n' 37000; } | body long_indexes
 { printf 'struct P {\n    x: i64\n    y: [2]i64\n}\nfn main() {\n    let v = 1\n    var p: P = zeroed()\n'
-  repeat '    p = P{x: v, y: [v, v]}\n' 50000; echo '}'; } > "$edge/long_structs.chi"
+  repeat '    p = P{x: v, y: [v, v]}\n' 50000; echo '}'; } | new long_structs
 { printf '    var p: [2]i64 = zeroed()\n    var q: [2]i64 = zeroed()\n'; repeat '    p = copy(q)\n    q = filled(1)\n' 71000; } | body long_copies
-{ repeat 'let c#: [1][1]f64 = [[-1.0e-300]]\n' 47000; echo 'fn main() {}'; } > "$edge/long_constants.chi"
-{ repeat 'let a#: [1]f64 = filled(0.1)\nlet b#: [2][1]f64 = filled(copy(a#))\n' 28000; echo 'fn main() {}'; } > "$edge/long_constants_made.chi"
+{ repeat 'let c#: [1][1]f64 = [[-1.0e-300]]\n' 47000; echo 'fn main() {}'; } | new long_constants
+{ repeat 'let a#: [1]f64 = filled(0.1)\nlet b#: [2][1]f64 = filled(copy(a#))\n' 28000; echo 'fn main() {}'; } | new long_constants_made
 { echo '    let s = "a"'; repeat '    print(s[0])\n    print("")\n' 83000; } | body long_strings
-{ repeat 'struct S# {\n    a: u8\n}\n' 90000; echo 'fn main() {}'; } > "$edge/long_struct_types.chi"
-{ repeat 'type T# = distinct u8\n' 150000; echo 'fn main() {}'; } > "$edge/long_distinct_types.chi"
+{ repeat 'struct S# {\n    a: u8\n}\n' 90000; echo 'fn main() {}'; } | new long_struct_types
+{ repeat 'type T# = distinct u8\n' 150000; echo 'fn main() {}'; } | new long_distinct_types
 
 # Many cases and arms: each arm calls, and leaves in its own way.
 arms() {
@@ -294,7 +307,7 @@ arms() {
         print "        }\n        show(n)\n    }\n    return n\n}\nfn main() {"
         for (i = 0; i < 25; i++) printf "    print(f(U.C%d%s, %d))\n", i, i % 3 ? "(" i ")" : "", i % 3
         printf "    print(f(U.C%d%s, 1))\n}\n", n - 1, (n - 1) % 3 ? "(1)" : ""
-    }' > "$edge/$1.chi"
+    }' | new "$1"
 }
 arms arms_1000 1000 plain
 arms arms_defer_1000 1000 defer
@@ -304,44 +317,51 @@ arms arms_defer_1000 1000 defer
   repeat '    defer show(#)\n    n += o?\n    if n == # {\n        return Some(n)\n    }\n' 1000
   echo '    return None'; echo '}'; echo 'fn main() {'
   printf '    match f(Some(1)) {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n    match f(None) {\n        Some(x) {}\n        None {}\n    }\n}\n'
-} > "$edge/defers_1000.chi"
+} | new defers_1000
 { echo '    let o: Option[i64] = Some(5)'; repeat 'match o {\nNone {}\nSome(p#) {\n' 126; echo 'print(p7)'; repeat '}\n}\n' 126; } | body matches_126
+{ printf 'let o: Option[i64] = None\nif false {\n'; repeat '} else if false {\n' 5000; printf '} else if o is None {\nprint(1)\n}\n'; } | body is_after_else_5000
 { printf '    let o: '; repeat 'Option[' 200; printf i32; repeat ']' 200; printf ' = '; repeat 'Some(' 200; printf 7; repeat ')' 200; echo
   printf '    match o {\n        Some(p) {\n            print(1)\n        }\n        None {}\n    }\n'; } | body options_200
 { printf 'union U0 {\n    A([2]i32)\n    B\n}\n'; awk 'BEGIN { for (i = 1; i < 999; i++) printf "union U%d {\n    A(U%d)\n    B\n}\n", i, i - 1 }'; } > "$EDGE_TEMP/unions"
-{ cat "$EDGE_TEMP/unions"; printf 'let g: U998 = zeroed()\nfn f(x: U998) -> U998 {\n    return copy(x)\n}\nfn main() {\n    let x: U998 = zeroed()\n    match f(copy(x)) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n    match copy(g) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n}\n'; } > "$edge/unions_1000.chi"
-{ cat "$EDGE_TEMP/unions"; printf 'fn f(x: ref Option[U998]) {}\nfn g(x: ref U998) {\n    let y = Some(copy(x))\n}\nfn main() {}\n'; } > "$edge/unions_1001.chi"
+{ cat "$EDGE_TEMP/unions"; printf 'let g: U998 = zeroed()\nfn f(x: U998) -> U998 {\n    return copy(x)\n}\nfn main() {\n    let x: U998 = zeroed()\n    match f(copy(x)) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n    match copy(g) {\n        U998.A(y) {\n            print(1)\n        }\n        U998.B {}\n    }\n}\n'; } | new unions_1000
+{ cat "$EDGE_TEMP/unions"; printf 'fn f(x: ref Option[U998]) {}\nfn g(x: ref U998) {\n    let y = Some(copy(x))\n}\nfn main() {}\n'; } | new unions_1001
 # The same without a payload in the innermost one.
 for n in 1000 1001; do
     awk -v n=$n 'BEGIN { print "union U0 {\n    B\n}"; for (i = 1; i < n; i++) printf "union U%d {\n    A(U%d)\n    B\n}\n", i, i - 1
-        print "fn main() {}" }' > "$edge/unions_empty_$n.chi"
+        print "fn main() {}" }' | new "unions_empty_$n"
 done
-{ echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    let u = U.C65535\n    let v = U.C65536\n}\n'; } > "$edge/cases_65536_wrong.chi"
-{ echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    match U.C65535 {\n'; repeat 'U.C# {}\n' 65535; printf 'U.C65535 {\nprint(1)\n}\n    }\n}\n'; } > "$edge/cases_65536.chi"
-{ echo 'union U {'; repeat '    C#(u8)\n' 65537; printf '}\nfn main() {}\n'; } > "$edge/cases_65537.chi"
-{ printf 'let c: [30000]Option[i32] = ['; repeat 'Some(#), None, ' 14999; printf 'Some(1), Some(77)]\nfn main() {\n    match c[29999] {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n    match c[1] {\n        Some(x) {}\n        None {\n            print(0)\n        }\n    }\n}\n'; } > "$edge/constant_options.chi"
+{ echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    let u = U.C65535\n    let v = U.C65536\n}\n'; } | new cases_65536_wrong
+{ echo 'union U {'; repeat '    C#\n' 65536; printf '}\nfn main() {\n    match U.C65535 {\n'; repeat 'U.C# {}\n' 65535; printf 'U.C65535 {\nprint(1)\n}\n    }\n}\n'; } | new cases_65536
+{ echo 'union U {'; repeat '    C#(u8)\n' 65537; printf '}\nfn main() {}\n'; } | new cases_65537
+{ printf 'let c: [30000]Option[i32] = ['; repeat 'Some(#), None, ' 14999; printf 'Some(1), Some(77)]\nfn main() {\n    match c[29999] {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n    match c[1] {\n        Some(x) {}\n        None {\n            print(0)\n        }\n    }\n}\n'; } | new constant_options
 { echo '    let v: i64 = 3'; printf '    let c: [2000]Option[i64] = ['; repeat 'Some(v), None, ' 999; printf 'Some(1), checked_add(v, v)]\n    match c[1999] {\n        Some(x) {\n            print(x)\n        }\n        None {}\n    }\n'; } | body options_values
 # Close to 1,000,000 tokens
-{ echo 'fn f(a: Option[i64]) -> Option[i64] {'; repeat 'let v# = a?\n' 160000; printf 'return None\n}\nfn main() {}\n'; } > "$edge/long_try.chi"
-{ echo 'fn f(a: Result[i64, i64]) -> Result[i64, i64] {'; repeat 'if a? == a? {}\n' 99900; printf 'return Ok(1)\n}\nfn main() {}\n'; } > "$edge/long_try_result.chi"
-{ echo 'fn g() {}'; echo 'fn f() {'; repeat 'defer g()\n' 199990; printf '}\nfn main() {}\n'; } > "$edge/long_defer.chi"
-{ echo 'fn g() {}'; echo 'fn f() {'; repeat 'if true {\ndefer g()\nreturn\n}\n' 83000; printf '}\nfn main() {}\n'; } > "$edge/long_defer_blocks.chi"
+{ echo 'fn f(a: Option[i64]) -> Option[i64] {'; repeat 'let v# = a?\n' 160000; printf 'return None\n}\nfn main() {}\n'; } | new long_try
+{ echo 'fn f(a: Result[i64, i64]) -> Result[i64, i64] {'; repeat 'if a? == a? {}\n' 99900; printf 'return Ok(1)\n}\nfn main() {}\n'; } | new long_try_result
+{ echo 'fn g() {}'; echo 'fn f() {'; repeat 'defer g()\n' 199990; printf '}\nfn main() {}\n'; } | new long_defer
+{ echo 'fn g() {}'; echo 'fn f() {'; repeat 'if true {\ndefer g()\nreturn\n}\n' 83000; printf '}\nfn main() {}\n'; } | new long_defer_blocks
 { echo '    let o: Option[u8] = None'; repeat 'match o {\nNone {}\nSome(p) {}\n}\n' 58000; } | body long_match
 { echo '    let a: u8 = 1'; repeat 'var v#: Option[u8] = checked_mul(a, a)\n' 66000; } | body long_checked
 { echo '    let a: Option[u8] = None'; repeat 'let v# = ok_or(a, 1)\n' 99000; } | body long_ok_or
-{ repeat 'let c#: Result[u8, Option[u8]] = Err(Some(1))\n' 49900; echo 'fn main() {}'; } > "$edge/long_constant_results.chi"
-{ repeat 'union U# {\nA\nB(u8)\n}\n' 70000; echo 'fn main() {}'; } > "$edge/long_unions.chi"
-{ repeat 'fn g#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } > "$edge/long_option_types.chi"
+{ printf 'fn c() -> Result[u8] {\nreturn Ok\n}\nfn f() -> Result[u8] {\n'; repeat 'c()?\n' 199900; printf 'return Ok\n}\nfn main() {}\n'; } | new long_question
+{ echo '    var o: Option[u8] = None'; repeat 'if o is Some(p) {\no = None\n}\n' 58000; } | body long_is
+{ echo '    let a: u8 = 1'; repeat 'drop checked_mul(a, a)\n' 124000; } | body long_drop
+{ echo '    let o: Option[i64] = Some(5)\n    if false {'; repeat '} else if o is None {\n    print(1)\n' 1; echo '}'; } | body is_after_else
+{ repeat 'let c#: Result[u8, Option[u8]] = Err(Some(1))\n' 49900; echo 'fn main() {}'; } | new long_constant_results
+{ repeat 'union U# {\nA\nB(u8)\n}\n' 70000; echo 'fn main() {}'; } | new long_unions
+{ repeat 'fn g#(a: ref Option[[#]u8]) {}\n' 58000; echo 'fn main() {}'; } | new long_option_types
 
 # The small programs, one after the other in one file.
-awk -v edge="$edge" '/^=== / { if (file != "") close(file); file = edge "/small_" $2 ".chi"; next } file != "" { print > file }' \
+awk -v edge="$edge" "$fresh"'
+    /^=== / { if (file != "") close(file); file = edge "/small_" $2 ".chi"; fresh(file, edge); next }
+    file != "" { print > file }' \
     test/small_programs.txt
 # The bytes of the frames of arms, payloads and deferred calls.
 while IFS='|' read -r name text; do
     for n in 0 1 5; do
-        { printf 'union U {\n    A\n    B([3]u8)\n    C(f64)\n}\nfn s(n: i64) {}\nfn t(o: Option[i64], a: [5]u8) {}\n'
+        { printf 'union U {\n    A\n    B([3]u8)\n    C(f64)\n}\nfn s(n: i64) {}\nfn t(o: Option[i64], a: [5]u8) {}\nfn t2(o: Option[i64], a: [5]u8) -> [3]u8 {\nreturn filled(1)\n}\n'
           printf 'fn g(n: i64, o: Option[i64]) -> Option[i64] {\n'; repeat 'let a#: u8 = 1\n' "$n"; printf '%b\n' "$text"
-          printf 'print(n)\nreturn g(n + 1, o)\n}\nfn main() {\nlet e = g(0, Some(1))\n}\n'; } > "$edge/bytes_${name}_$n.chi"
+          printf 'print(n)\nreturn g(n + 1, o)\n}\nfn main() {\nlet e = g(0, Some(1))\n}\n'; } | new "bytes_${name}_$n"
     done
 done << 'END'
 match|match Some(n) {\nSome(p) {\nlet z: u8 = 1\n}\nNone {}\n}
@@ -351,7 +371,19 @@ result|let q = ok_or(o, true)
 defer|for i in 0..1 {\ndefer t(o, filled(1))\nlet z: u8 = 1\n}
 union|let u = U.B(filled(3))\nmatch copy(u) {\nU.A {\ndefer s(1)\n}\nU.B(p) {\nlet a: [3]u8 = copy(p)\n}\nU.C(p) {}\n}
 zeroed|let u: Result[U, Option[u8]] = zeroed()
+drop|drop t2(o, filled(1))
+drop_try|drop checked_add(n, 1)?
+is|if o is Some(p) {\nlet z: u8 = 1\n}
+is_call|if checked_add(n, 1) is Some(p) {\nlet z = 1\n}\nif checked_add(n, 1) is None {\nlet z = 1\nlet y = 1\n}
+is_else|if n < 0 {\nlet z: u8 = 1\n} else if o is Some(p) {\nlet z: u8 = 1\n}
+nothing|let u: [3]Result[u8] = [Ok, Ok, Err(1)]
 END
+# A `?` that leaves no value.
+for n in 0 1 5; do
+    { printf 'fn c(n: i64, k: [5]u8) -> Result[f64] {\nreturn Ok\n}\n'
+      printf 'fn g(n: i64) -> Result[f64] {\n'; repeat 'let a#: u8 = 1\n' "$n"; printf 'c(n, filled(1))?\n'
+      printf 'print(n)\nreturn g(n + 1)\n}\nfn main() {\nlet e = g(0)\n}\n'; } | new "bytes_question_$n"
+done
 
 # The same for arenas, lists, pools and handles, each below the budget and one byte above it.
 {
@@ -359,13 +391,13 @@ END
         'fn fs(a: ref []i64) {}' 'fn fm(a: mut []i64) {}' 'fn fl(a: mut List[i64]) {}' 'fn fp(a: mut Pool[T]) {}' 'fn fw(a: mut W) {}' \
         'fn fa(a: mut Arena) {}' 'fn ft(a: mut T) {}' 'fn fst(a: ref str) {}' 'fn fh(a: Handle[T]) -> Handle[T] {' '    return a' '}'
 } > "$EDGE_TEMP/frames"
-awk -v before="$EDGE_TEMP/frames" -v folder="$edge" -F '|' '
+awk -v before="$EDGE_TEMP/frames" -v folder="$edge" -F '|' "$fresh"'
     BEGIN { while ((getline line < before) > 0) head = head line "\n" }
     /^#/ { next }
     {
         for (more = 0; more < 2; more++) {
             file = folder "/" (more ? "small_" : "long_") "frames_" int(count / 15) ".chi"
-            if (count % 15 == 0) printf "%sfn main() {}\n", head > file
+            if (count % 15 == 0) { fresh(file, folder); printf "%sfn main() {}\n", head > file }
             left = 67108864 - $1 + more
             printf "fn q%d() {\n", count % 15 > file
             for (i = 0; left > 0; i++) { n = left > 16777216 ? 16777216 : left; printf "var z%d: [%d]u8\n", i, n > file; left -= n }
@@ -378,25 +410,25 @@ awk -v before="$EDGE_TEMP/frames" -v folder="$edge" -F '|' '
     }' test/frames.txt
 # Close to 1,000,000 tokens again, and long programs that run.
 few() { printf 'fn f(a: mut Arena, l: mut List[u8], p: mut Pool[u8], h: Handle[u8]) {\n'; cat; printf '}\nfn main() {}\n'; }
-repeat 'append(mut l, 1)\n' 142000 | few > "$edge/long_append.chi"
-repeat 'clear(mut l)\n' 166000 | few > "$edge/long_clear.chi"
-repeat 'let a# = insert(mut p, 1)\n' 99000 | few > "$edge/long_insert.chi"
-repeat 'let a# = set(mut p, h, 1)\n' 83000 | few > "$edge/long_set.chi"
-repeat 'let a# = get(p, h)\n' 110000 | few > "$edge/long_get.chi"
-repeat 'let a# = handle_at(p, 0) == h\n' 90000 | few > "$edge/long_handles.chi"
-repeat 'p.rows[0] = l[0]\n' 80000 | few > "$edge/long_rows.chi"
-repeat 'arena a#(1) {}\n' 125000 | few > "$edge/long_arenas.chi"
-repeat 'if true {\narena b(1) {\nreturn\n}\n}\n' 71000 | few > "$edge/long_arenas_left.chi"
-repeat 'let a#: []u8 = alloc_filled(mut a, 1, 1)\n' 58000 | few > "$edge/long_filled.chi"
-repeat 'let a#: Pool[Pool2] = alloc_pool(mut a, 1)\n' 58000 | sed 's/Pool2/u8/' | few > "$edge/long_pools.chi"
-{ repeat 'fn g#(a: ref []u8) {}\n' 71000; echo 'fn main() {}'; } > "$edge/long_slices.chi"
-{ repeat 'fn g#(a: ref [][#]u8, b: ref Pool[[#]u8]) {}\n' 38000; echo 'fn main() {}'; } > "$edge/long_slice_types.chi"
+repeat 'append(mut l, 1)\n' 142000 | few | new long_append
+repeat 'clear(mut l)\n' 166000 | few | new long_clear
+repeat 'let a# = insert(mut p, 1)\n' 99000 | few | new long_insert
+repeat 'let a# = set(mut p, h, 1)\n' 83000 | few | new long_set
+repeat 'let a# = get(p, h)\n' 110000 | few | new long_get
+repeat 'let a# = handle_at(p, 0) == h\n' 90000 | few | new long_handles
+repeat 'p.rows[0] = l[0]\n' 80000 | few | new long_rows
+repeat 'arena a#(1) {}\n' 125000 | few | new long_arenas
+repeat 'if true {\narena b(1) {\nreturn\n}\n}\n' 71000 | few | new long_arenas_left
+repeat 'let a#: []u8 = alloc_filled(mut a, 1, 1)\n' 58000 | few | new long_filled
+repeat 'let a#: Pool[Pool2] = alloc_pool(mut a, 1)\n' 58000 | sed 's/Pool2/u8/' | few | new long_pools
+{ repeat 'fn g#(a: ref []u8) {}\n' 71000; echo 'fn main() {}'; } | new long_slices
+{ repeat 'fn g#(a: ref [][#]u8, b: ref Pool[[#]u8]) {}\n' 38000; echo 'fn main() {}'; } | new long_slice_types
 { repeat 'arena a#(#) {\n' 250; echo 'let s: []u8 = alloc_filled(mut a200, 200, 7)'; echo 'print(s[199])'; repeat '}\n' 250; } | body arenas_250
 { printf 'arena a(1000) {\nvar p: Pool[i64] = alloc_pool(mut a, 9)\nlet h = insert(mut p, 5)\nprint(p.rows[0]'
   repeat ' + p.rows[p.rows.len - 1]' 5000; printf ')\n}\n'; } | body rows_chain
 
 # A slot is not used again after its last generation (10.10). This runs for 9 seconds with each compiler.
-cat > "$edge/slot_retired.chi" << 'END'
+new slot_retired << 'END'
 fn main() {
     arena a(1000) {
         var p: Pool[u8] = alloc_pool(mut a, 2)
@@ -502,13 +534,19 @@ fn show_all(s: ref []i64) {
     print(total(s))
 }
 END
-awk -v before="$EDGE_TEMP/stops" -v folder="$edge" '
+awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
     BEGIN { while ((getline line < before) > 0) head = head line "\n" }
     /^#/ { next }
-    { gsub(/\\n/, "\n"); file = folder "/stops_" count++ ".chi"; printf "%sfn main() {\n%s\n}\n", head, $0 > file; close(file) }
+    { gsub(/\\n/, "\n"); file = folder "/stops_" count++ ".chi"; fresh(file, folder); printf "%sfn main() {\n%s\n}\n", head, $0 > file; close(file) }
 ' test/stops.txt
 
-test/grids.sh "$edge"
+test/grids.sh "$edge" || exit 1
+test/grids_lost.sh "$edge" || exit 1
+if [ -e "$edge/twice" ]; then
+    echo "compile_edge.sh: two programs have the same name:" >&2
+    cat "$edge/twice" >&2
+    exit 1
+fi
 { find test/programs -name '*.chi'; find "$edge" -name '*.chi'; } | sort > "$EDGE_TEMP/all"
 test/share.sh "$share" < "$EDGE_TEMP/all" > "$EDGE_TEMP/files" || exit 2
 tr '\n' '\0' < "$EDGE_TEMP/files" | xargs -0 -n 1 -P 4 test/compile_edge.sh --part > "$EDGE_TEMP/results"

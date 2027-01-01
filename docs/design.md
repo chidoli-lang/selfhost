@@ -2,7 +2,7 @@
 
 This goal is reached. It was done with v0.4.0; since 2026-12-31 the same programs are
 built with v0.5.0 and pass the same comparisons with its tests, 5,415 files. No line of
-`src/` had to change. The [second
+`src/` had to change. With v0.6.0 the lexer and the parser read its new syntax too. The [second
 goal](compiler.md) is a compiler.
 
 The first goal is a formatter written in Chidoli whose output equals that of

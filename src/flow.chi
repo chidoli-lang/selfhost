@@ -86,10 +86,10 @@ pub fn pool_bytes(length: i64) -> i64 {
 
 pub fn begin(sets: mut Sets, variables: i64) {
     for i in 0..row_capacity(variables) {
-        let h = insert(mut sets.rows, 0)
+        drop insert(mut sets.rows, 0)
     }
     for i in 0..variables {
-        let h = insert(mut sets.depths, 0)
+        drop insert(mut sets.depths, 0)
     }
 }
 
@@ -128,7 +128,7 @@ pub fn check_flow(
             report(mut s.fault, 5005, tree.nodes.rows[body].last)
         }
         if s.fault.code != 0 {
-            let h = insert(mut faults, s.fault)
+            drop insert(mut faults, s.fault)
         }
     }
 }
@@ -245,8 +245,9 @@ fn follow_block(
         } else if here.kind == parser.node_break or here.kind == parser.node_continue {
             follow_jump(here, mut sets, mut s)
         } else {
-            // A call. That of a `defer` reads here too (8.1).
-            let call = select(here.kind == parser.node_defer, here.child, node)
+            // A call, with a `?` or without. That of a `defer` reads here too (8.1).
+            let inside = here.kind == parser.node_defer or here.kind == parser.node_drop
+            let call = select(inside, here.child, node)
             read(tree, facts, program.first_part(tree, call), call, sets, mut paths, mut s)
         }
         node = here.next
@@ -424,6 +425,9 @@ fn follow_if(
             let condition = tree.nodes.rows[part].child
             read(tree, facts, program.first_part(tree, condition), condition, sets, mut paths, mut s)
             body = tree.nodes.rows[condition].next
+            if tree.nodes.rows[body].kind == parser.node_pattern {
+                body = tree.nodes.rows[body].next
+            }
             next = tree.nodes.rows[body].next
         }
         follow_block(tokens, tree, facts, body, depth + 1, mut sets, mut paths, mut s)

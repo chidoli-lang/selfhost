@@ -38,7 +38,7 @@ pub fn pool_bytes(length: i64) -> i64 {
 
 pub fn begin(paths: mut Paths, length: i64) {
     pairs.begin(mut paths.found, capacity(length))
-    let top = add_row(mut paths)
+    drop add_row(mut paths)
 }
 
 // Gives the first `mut` of a statement whose place is used elsewhere in it, as a node, or
@@ -73,7 +73,7 @@ pub fn find_wrong(
 
 fn add_row(paths: mut Paths) -> i32 {
     let row = i32(paths.rows.rows.len)
-    let h = insert(mut paths.rows, Row{ends: 0, through: 0, shared: 0})
+    drop insert(mut paths.rows, Row{ends: 0, through: 0, shared: 0})
     return row
 }
 
