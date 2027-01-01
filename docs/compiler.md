@@ -3,7 +3,7 @@
 The second goal is a compiler written in Chidoli that compiles the programs in
 `src/`, itself included. Everything it needs beyond the [first
 goal](design.md) is new: names, types, the rules for initialization, copies and
-borrows, and writing C. At the end the experiment stops and is judged again.
+borrows, and writing C. All steps are done, and the result is [judged](../log/10-judgement.md).
 
 It is still an experiment. It does not replace the official compiler, and its
 result is no decision about that.
@@ -12,7 +12,7 @@ result is no decision about that.
 
 | Point | Choice |
 | --- | --- |
-| Language and compiler | v0.6.0, at commit `7c284a9f` of [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli), since the end of step 8. Steps 5 to 8 were written with v0.5.0, at commit `19c06c25` |
+| Language and compiler | v0.6.0, at commit `a2ddf803` of [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli), where it was accepted. The move to v0.6.0 and step 9 had commit `7c284a9f`, before that. Steps 5 to 8 were written with v0.5.0, at commit `19c06c25` |
 | A later compiler | Taken only between two steps. When [#1306](https://github.com/chidoli-lang/chidoli/issues/1306) or [#1307](https://github.com/chidoli-lang/chidoli/issues/1307), which came from the first goal, is part of the official compiler, `src/` is changed to use it, in a pull request of its own that counts the detours before and after. Both are in v0.6.0; the count is in [the log](../log/8b-version-0.6.0.md) |
 | Who writes, and what it may read | As in the [first goal](design.md#fixed-points): AI agents, from the specification and the tests, never from the source of the official compiler or interpreter. The generated C of the official compiler is not read either, but for the few lines that `test/parens.sh` prints when two of them differ |
 | Review | A second agent that did not write the code reviews each pull request |
@@ -33,7 +33,7 @@ step that brings what they protect, not a step of their own.
 | After 8 | Section 37 of v0.6.0: `drop f(x)`, `Result[E]`, `Ok` alone, `?` without a value, `if e is Some(x) {`. Not with what is not taken in: attempts (37.6), type parameters (37.1), resources; with modules in step 9 |
 | 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. The sections "Several files", "What the program does" and "Functions that become parts of others" say what was decided at the start. |
 | After 9 | The mark `@noalloc` (29), also before an exported function. Before an external function it stays `unsupported`, as that is |
-| 10 | A judgement |
+| 10 | [A judgement](../log/10-judgement.md) |
 
 Not taken in: generic functions and types, maps, lanes, vectors and the functions of
 section 22, columns, resources, external functions, `clock_ns`, saves, bytes, attempts, recording and

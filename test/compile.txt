@@ -46,7 +46,13 @@
 .tools/tests/02/keyword_defer_as_field_access.chi
 .tools/tests/02/keyword_defer_as_global.chi
 .tools/tests/02/keyword_distinct_as_param.chi
+.tools/tests/02/keyword_drop_as_fn_name.chi
+.tools/tests/02/keyword_drop_as_local.chi
+.tools/tests/02/keyword_drop_as_module.chi
 .tools/tests/02/keyword_extern_as_field.chi
+.tools/tests/02/keyword_is_as_fn_name.chi
+.tools/tests/02/keyword_is_as_local.chi
+.tools/tests/02/keyword_is_as_module.chi
 .tools/tests/02/keyword_match_as_case.chi
 .tools/tests/02/keyword_match_as_local.chi
 .tools/tests/02/keyword_match_as_loop_var.chi
@@ -2817,6 +2823,7 @@
 .tools/tests/37/drop_ident_e2011.chi
 .tools/tests/37/drop_in_let_e2001.chi
 .tools/tests/37/drop_is_none_ident_e2011.chi
+.tools/tests/37/drop_loop_run.chi
 .tools/tests/37/drop_missing_fn_e3001.chi
 .tools/tests/37/drop_ok_e4009.chi
 .tools/tests/37/drop_ok_or_e4039.chi
@@ -2854,6 +2861,7 @@
 .tools/tests/37/drop_result_one_e4039.chi
 .tools/tests/37/drop_result_two_e4039.chi
 .tools/tests/37/drop_some_run.chi
+.tools/tests/37/drop_some_side_effect_run.chi
 .tools/tests/37/drop_stop_r0101.chi
 .tools/tests/37/drop_uninit_arg_e5001.chi
 .tools/tests/37/drop_void_builtin_e4017.chi
@@ -2871,12 +2879,16 @@
 .tools/tests/37/frame_cost_question_void_over_r0401.chi
 .tools/tests/37/help_question_void_non_call_e4017.chi
 .tools/tests/37/is_after_and_e2012.chi
+.tools/tests/37/is_after_eq_e2012.chi
 .tools/tests/37/is_after_not_e2012.chi
+.tools/tests/37/is_after_true_or_e2012.chi
 .tools/tests/37/is_and_after_pattern_e2012.chi
+.tools/tests/37/is_before_or_true_e2012.chi
 .tools/tests/37/is_bool_e4040.chi
 .tools/tests/37/is_else_after_else_if_e2012.chi
 .tools/tests/37/is_else_next_line_e2003.chi
 .tools/tests/37/is_else_same_line_e2012.chi
+.tools/tests/37/is_eq_and_after_e2012.chi
 .tools/tests/37/is_explicit_copy_e6001.chi
 .tools/tests/37/is_in_for_e2012.chi
 .tools/tests/37/is_in_let_e2012.chi
@@ -2893,7 +2905,10 @@
 .tools/tests/37/is_operand_overlap_e5009.chi
 .tools/tests/37/is_other_module_run
 .tools/tests/37/is_pair_pattern_e4024
+.tools/tests/37/is_paren_and_after_e2012.chi
 .tools/tests/37/is_paren_and_e4040.chi
+.tools/tests/37/is_paren_only_e2012.chi
+.tools/tests/37/is_paren_or_after_e2012.chi
 .tools/tests/37/is_payload_assign_e5003.chi
 .tools/tests/37/is_payload_out_of_scope_e3001.chi
 .tools/tests/37/is_result_e4040.chi
@@ -2942,3 +2957,4 @@
 .tools/tests/37/result_one_type_layout_over_align4_r0503.chi
 .tools/tests/37/result_one_type_layout_over_r0503.chi
 .tools/tests/37/result_one_type_values_run.chi
+.tools/tests/37/try_nested_e4017.chi

@@ -1,7 +1,9 @@
 # Log
 
-One file for each step of [the design](../docs/design.md#steps). The last one,
-[the judgement](4-judgement.md), sums up the others.
+One file for each step of [the design](../docs/design.md#steps). Two sum up
+the others: [the judgement](4-judgement.md) of the first goal and [that](10-judgement.md)
+of the second, a [compiler](../docs/compiler.md). Its counts come from the scripts in
+[10-counts/](10-counts).
 
 Each file names the date, the version of the compiler and the AI model, and has
 these parts:
