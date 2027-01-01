@@ -1,0 +1,81 @@
+// Functions that take no memory (29): which functions reach something that does, and where one with the mark
+// `@noalloc` does so (E5018). flow.chi asks for the errors, because they are of its phase.
+
+import inlining
+import library
+import parser
+import program
+import symbols
+
+// Whether the function with this row of `declarations` has the mark.
+fn is_marked(tree: ref parser.Tree, facts: ref program.Facts, function: i32) -> bool {
+    return tree.nodes.rows[facts.declarations.rows[function].node].noalloc
+}
+
+// Whether a node in a body is one of the things that take memory (29.2).
+fn is_source(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    let kind = tree.nodes.rows[node].kind
+    if kind != parser.node_call {
+        return kind == parser.node_arena
+    }
+    // No declaration has such a name, and after a module it has another number.
+    let id = facts.nodes.rows[node].id
+    return library.allocates(id) or id == symbols.name_copy_string
+}
+
+// Finds `takes_memory` for all functions, by the calls in the other direction. Each function comes into `waiting` at most
+// once, so a circle ends. What calls one with the mark does not take memory because of that.
+pub fn find_reaching(tree: ref parser.Tree, facts: mut program.Facts, calls: ref inlining.Calls, waiting: mut List[i32]) {
+    for i in 0..i32(facts.declarations.rows.len) {
+        let declared = facts.declarations.rows[i]
+        if program.sort_of(tree, facts, i) == parser.node_fn {
+            for node in declared.first..declared.node {
+                if is_source(tree, facts, node) {
+                    facts.declarations.rows[i].takes_memory = true
+                    append(mut waiting, i)
+                    break
+                }
+            }
+        }
+    }
+    var at = 0
+    for at < waiting.len {
+        let callee = waiting[at]
+        at += 1
+        if is_marked(tree, facts, callee) {
+            continue
+        }
+        var edge = calls.rows.rows[callee].first
+        for edge != parser.nothing {
+            let call = calls.edges.rows[edge]
+            if not facts.declarations.rows[call.caller].takes_memory {
+                facts.declarations.rows[call.caller].takes_memory = true
+                append(mut waiting, call.caller)
+            }
+            edge = call.next
+        }
+    }
+}
+
+// The token of the first E5018 in a function, or `nothing` (29.3).
+pub fn find_wrong(tree: ref parser.Tree, facts: ref program.Facts, function: i32) -> i32 {
+    let declared = facts.declarations.rows[function]
+    if not declared.takes_memory or not is_marked(tree, facts, function) {
+        return parser.nothing
+    }
+    var found = parser.nothing
+    for node in declared.first..declared.node {
+        var wrong = is_source(tree, facts, node)
+        if program.calls_function(tree, facts, node) {
+            let callee = facts.nodes.rows[node].symbol
+            wrong = facts.declarations.rows[callee].takes_memory and not is_marked(tree, facts, callee)
+        }
+        // The nodes are not in the order of these tokens: an `arena` comes after its block, a call after its arguments.
+        let here = tree.nodes.rows[node]
+        let token = select(here.kind == parser.node_arena, here.first, here.name)
+        if wrong and (found == parser.nothing or token < found) {
+            found = token
+        }
+    }
+    return found
+}

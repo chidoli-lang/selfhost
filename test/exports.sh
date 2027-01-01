@@ -5,7 +5,7 @@
 # From a program with errors the declarations with an error are taken out until it has none, so that there is a header
 # and C for it too.
 #
-# The programs are all tests with an export, and the grids of test/grids_exports.sh. What a library does is compared by
+# The programs are all tests with an export, and the grids of test/grids_exports.sh and test/grids_noalloc.sh. What a library does is compared by
 # test/library.sh.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
@@ -65,7 +65,8 @@ if [ "${1:-}" = --part ]; then
                 awk '
                     FILENAME == ARGV[1] { if (NF == 4) wrong[$3] = 1; next }
                     { line[FNR] = $0; n = FNR }
-                    /^[a-z@]/ { first = FNR }
+                    # A mark belongs to the declaration after it.
+                    /^[a-z@]/ { if (!marked) first = FNR; marked = /^@/ }
                     { of[FNR] = first }
                     FNR in wrong { out[first] = 1 }
                     END { for (i = 1; i <= n; i++) if (!(of[i] in out)) print line[i] }
@@ -97,6 +98,8 @@ export EXPORTS_CC EXPORTS_FLAGS EXPORTS_TEMP
 trap 'rm -rf "${EXPORTS_TEMP:?}"' EXIT
 mkdir "$EXPORTS_TEMP/made"
 test/grids_exports.sh "$EXPORTS_TEMP/made" || exit 1
+# Other programs than in test/compile_edge.sh: every fourth has exports, some of them with `@noalloc`.
+test/grids_noalloc.sh "$EXPORTS_TEMP/made" 100 1000 || exit 1
 { while read -r file; do
       main=$file
       [ ! -d "$file" ] || main=$file/main.chi

@@ -129,6 +129,8 @@ pub struct Declaration {
     doubtful: bool
     // The C compiler is asked to put this function into those that call it (11.8).
     inlined: bool
+    // It reaches something that takes memory (29.2). Known after memory.chi.
+    takes_memory: bool
     // The module that it is in, and for an import the one that it names, or `nothing` if it is not looked for.
     file: i32
     target: i32
@@ -542,6 +544,7 @@ fn add_declaration(
         needed: false,
         doubtful: false,
         inlined: false,
+        takes_memory: false,
         file: file,
         target: target,
     }

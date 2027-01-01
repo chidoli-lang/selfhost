@@ -565,6 +565,7 @@ awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
 test/grids.sh "$edge" || exit 1
 test/grids_lost.sh "$edge" || exit 1
 test/grids_modules.sh "$edge" || exit 1
+test/grids_noalloc.sh "$edge" || exit 1
 # Where the imports of a file end, and errors around that place.
 test/heads.sh "$edge" || exit 1
 

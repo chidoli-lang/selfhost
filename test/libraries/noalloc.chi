@@ -1,0 +1,35 @@
+// Exported functions with the mark (29, 35.1): they work like those without it, and it is not in the header.
+struct World {
+    numbers: Pool[i64]
+    steps: i64
+}
+
+@noalloc
+pub fn sum_of(s: ref []i64) -> i64 {
+    var sum = 0
+    for i in 0..s.len {
+        sum += s[i]
+    }
+    return sum
+}
+
+export "quiet_start"
+
+export "quiet_open" fn open(storage: mut Arena) -> World {
+    return World{numbers: alloc_pool(mut storage, 3), steps: 0}
+}
+
+@noalloc
+export "quiet_step" fn step(w: mut World, n: i64, out: mut []i64) -> i64 {
+    w.steps += 1
+    drop insert(mut w.numbers, n)
+    for i in 0..w.numbers.rows.len {
+        out[i] = w.numbers.rows[i]
+    }
+    return sum_of(out)
+}
+
+@noalloc
+pub export "quiet_divide" fn divide(a: i64, b: i64) -> i64 {
+    return a / b
+}

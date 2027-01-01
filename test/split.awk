@@ -22,8 +22,12 @@ function words(text, kind,  out, rest, word, before, after) {
     return out rest
 }
 BEGIN { srand(seed); name[1] = "b"; name[2] = "a"; name[3] = "main"; here = 0 }
+# A mark goes with the declaration after it.
+/^@noalloc/ { mark = $0 "\n"; next }
 /^(fn|let|struct|union|type) [A-Za-z_]/ {
     here = ++count
+    marks[here] = mark
+    mark = ""
     text = $0
     sub(/^[a-z]+ /, "", text)
     match(text, /^[A-Za-z_0-9]+/)
@@ -50,7 +54,7 @@ END {
         file = folder "/" name[level[i]] ".chi"
         for (k = 1; k <= lines[i]; k++) {
             text = words(line[i, k], level[i])
-            print (k == 1 && level[i] < 3 ? "pub " : "") text > file
+            print (k == 1 ? marks[i] : "") (k == 1 && level[i] < 3 ? "pub " : "") text > file
         }
     }
 }

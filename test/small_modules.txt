@@ -654,3 +654,75 @@ import gone
 pub fn n(b: gone.V) -> i64 {
     return 1
 }
+=== noalloc_same_names
+import a
+import b
+@noalloc
+fn first() {
+    f()
+    b.f()
+    b.g()
+    a.f()
+}
+@noalloc
+fn second() {
+    b.g()
+    b.h()
+}
+fn f() {
+    b.f()
+}
+fn main() {}
+--- a.chi
+import b
+pub fn f() {
+    b.h()
+}
+@noalloc
+pub fn g() {
+    f()
+}
+@noalloc
+fn right() {
+    b.g()
+}
+--- b.chi
+pub fn f() {}
+@noalloc
+pub fn g() {
+    h()
+}
+pub fn h() {
+    arena a(8) {}
+}
+=== noalloc_names_after_a_module
+import a
+@noalloc
+fn f(x: mut Arena) {
+    a.alloc_list(mut x, 1)
+}
+@noalloc
+fn g(x: mut Arena) {
+    a.hidden(mut x)
+}
+@noalloc
+fn h(x: mut Arena) {
+    drop copy_string(mut x, [1])
+}
+fn main() {}
+--- a.chi
+fn hidden(x: mut Arena) {
+    arena a(8) {}
+}
+=== noalloc_export_outside
+import a
+export "s_start"
+@noalloc
+export "s_f" fn f() {
+    a.f()
+}
+--- a.chi
+@noalloc
+export "s_g" fn f() {
+    arena a(8) {}
+}

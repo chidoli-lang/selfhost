@@ -7868,3 +7868,53 @@ drop get(p, handle_at(p, i))
 }
 }
 fn main() {}
+=== noalloc_other_phase
+@noalloc
+fn f() {
+    arena a(8) {}
+}
+fn g() {
+    print(true + 1)
+}
+fn main() {}
+=== noalloc_takes_the_name
+@noalloc
+fn copy_string() {
+    arena a(8) {}
+}
+@noalloc
+fn f(a: mut Arena) {
+    drop copy_string(mut a, [1])
+}
+fn main() {}
+=== noalloc_exports
+struct World {
+    p: Pool[i64]
+}
+@noalloc
+
+export "s_start"
+fn main() {}
+=== noalloc_opens
+struct World {
+    p: Pool[i64]
+}
+export "s_start"
+@noalloc
+export "s_open" fn open(a: mut Arena) -> World {
+    return World{p: alloc_pool(mut a, 4)}
+}
+// Not marked, so right, but what calls it is not.
+pub export "s_f" fn f(n: i64) -> i64 {
+    arena a(n) {}
+    return n
+}
+@noalloc
+pub export "s_g" fn g(n: i64) -> i64 {
+    return n + f(n)
+}
+@noalloc
+export "s_h" fn h(w: mut World, n: i64) -> i64 {
+    drop insert(mut w.p, n)
+    return n
+}
