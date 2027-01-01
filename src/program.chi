@@ -418,9 +418,12 @@ pub fn next_type(tree: ref parser.Tree, node: i32, top: i32) -> i32 {
     return parser.nothing
 }
 
-// Whether this is the name of a type that has the type of its elements in brackets, but no element.
-pub fn is_of_pool(id: i32) -> bool {
-    return id == symbols.name_pool or id == symbols.name_handle
+// Whether this is a type, as it is written, that names the type of its elements, but has no element in it.
+pub fn has_elements(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
+    let id = facts.nodes.rows[node].id
+    let named = id == symbols.name_pool or id == symbols.name_handle or id == symbols.name_list
+    let kind = tree.nodes.rows[node].kind
+    return kind == parser.node_slice_type or kind == parser.node_type and named
 }
 
 // The value of a `let` or `var`, or `nothing`.

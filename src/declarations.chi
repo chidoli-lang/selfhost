@@ -39,7 +39,7 @@ fn takes(position: Position, form: types.Form, class: types.Class) -> bool {
         return true
     }
     if position == at_field {
-        return form == types.form_pool
+        return form == types.form_pool or form == types.form_list or form == types.form_slice
     }
     if position == at_exported {
         return class == types.class_managed and form != types.form_pool
@@ -136,8 +136,8 @@ pub fn check_all(
         } else if program.has_parts(tree.nodes.rows[node].kind) {
             // In a cycle with constants it is used before its fields are known.
             types.forget_copied(mut facts.types, facts.declarations.rows[row].kind)
-            // A name is enough to see a pool, so this is known before the types of the fields are.
-            let managed = has_pool(tree, facts, node, s)
+            // What is written is enough to see it, so this is known before the types of the fields are.
+            let managed = is_managed(tree, facts, node, s)
             types.set_managed(mut facts.types, facts.declarations.rows[row].kind, managed)
         }
         if exports.is_export(tree.nodes.rows[node].kind) {
@@ -247,17 +247,20 @@ fn find_parts(
     }
 }
 
-// Whether a field of this struct is written as a `Pool`.
-fn has_pool(tree: ref parser.Tree, facts: ref program.Facts, node: i32, s: ref state.State) -> bool {
-    if tree.nodes.rows[node].kind != parser.node_struct or s.doubt and state.is_taken(facts, symbols.name_pool, s) {
+// Whether a field of this struct is written as a pool, a list or a slice (38.1).
+fn is_managed(tree: ref parser.Tree, facts: ref program.Facts, node: i32, s: ref state.State) -> bool {
+    if tree.nodes.rows[node].kind != parser.node_struct {
         return false
     }
     var child = tree.nodes.rows[node].child
     for child != parser.nothing {
         let written = tree.nodes.rows[child].child
+        let id = facts.nodes.rows[written].id
+        let named = tree.nodes.rows[written].kind == parser.node_type and (id == symbols.name_pool or id == symbols.name_list)
+        let whole = named and not (s.doubt and state.is_taken(facts, id, s))
         // One that repeats a name is no field (5.2).
         let is_field = facts.nodes.rows[child].symbol != parser.nothing
-        if is_field and tree.nodes.rows[written].kind == parser.node_type and facts.nodes.rows[written].id == symbols.name_pool {
+        if is_field and (whole or tree.nodes.rows[written].kind == parser.node_slice_type) {
             return true
         }
         child = tree.nodes.rows[child].next
@@ -265,7 +268,7 @@ fn has_pool(tree: ref parser.Tree, facts: ref program.Facts, node: i32, s: ref s
     return false
 }
 
-// Checks the types of the fields again that have a pool or a handle in them. The type of its elements was
+// Checks the types of the fields again that have a pool, a handle, a list or a slice in them. The type of its elements was
 // perhaps not finished before: `struct Node { next: Handle[[2]Node] }`.
 fn check_elements(
     source: ref []u8,
@@ -279,7 +282,7 @@ fn check_elements(
     for child != parser.nothing {
         let field = tree.nodes.rows[child]
         let row = facts.nodes.rows[child].symbol
-        if field.child != parser.nothing and row != parser.nothing and names_pool(tree, facts, field.child) {
+        if field.child != parser.nothing and row != parser.nothing and names_elements(tree, facts, field.child) {
             s.outside = true
             let position = select(field.kind == parser.node_case, at_value, at_field)
             let kind = check_type(source, tokens, tree, names, mut facts, field.child, position, mut s)
@@ -289,13 +292,12 @@ fn check_elements(
     }
 }
 
-// Whether a `Pool` or a `Handle` with more than a name in its brackets is in this type.
-fn names_pool(tree: ref parser.Tree, facts: ref program.Facts, written: i32) -> bool {
+// Whether a type with the type of its elements in it, which is more than a name, is in this type.
+fn names_elements(tree: ref parser.Tree, facts: ref program.Facts, written: i32) -> bool {
     var node = written
     for node != parser.nothing {
         let child = tree.nodes.rows[node].child
-        let whole = tree.nodes.rows[node].kind == parser.node_type and child != parser.nothing
-        if whole and program.is_of_pool(facts.nodes.rows[node].id) and tree.nodes.rows[child].child != parser.nothing {
+        if child != parser.nothing and program.has_elements(tree, facts, node) and tree.nodes.rows[child].child != parser.nothing {
             return true
         }
         node = program.next_type(tree, node, written)

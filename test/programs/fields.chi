@@ -1,0 +1,181 @@
+// Lists and slices as fields of a struct (section 38): every operation of a local through a field, each kind of
+// element, and the order of the calls in a literal.
+type Name = distinct u32
+
+struct Point {
+    x: f64
+    tag: u8
+}
+
+union Shape {
+    Empty
+    Circle(f64)
+    Box(Point)
+}
+
+// Alone, first, in the middle and last, with small fields between them.
+struct Only {
+    list: List[u8]
+}
+
+struct View {
+    marks: []bool
+}
+
+struct Table {
+    small: u8
+    names: List[Name]
+    flag: bool
+    points: []Point
+    half: u16
+    pool: Pool[Point]
+    grid: List[[3]i16]
+    last: [3]u8
+    shapes: []Shape
+    maybe: List[Option[i64]]
+}
+
+fn number(what: ref str, n: i64) -> i64 {
+    print(what)
+    return n
+}
+
+fn total(values: ref []i64) -> i64 {
+    var sum = 0
+    for i in 0..values.len {
+        sum += values[i]
+    }
+    return sum
+}
+
+fn add(list: mut List[Name], to: i64) {
+    for list.len < to {
+        let n = list.len
+        append(mut list, Name(u32(n * 7)))
+    }
+}
+
+fn paint(points: mut []Point, tag: u8) {
+    for i in 0..points.len {
+        points[i].tag = tag + u8(i)
+        points[i].x += 0.5
+    }
+}
+
+fn deeper(t: mut Table) {
+    add(mut t.names, 4)
+    paint(mut t.points, 3)
+    t.small += 1
+}
+
+fn show(t: ref Table) {
+    print(t.small)
+    print(t.flag)
+    print(t.half)
+    print(t.last[2])
+    print(t.names.len)
+    for i in 0..t.names.len {
+        print(u32(t.names[i]))
+    }
+    for i in 0..t.points.len {
+        print(t.points[i].x)
+        print(t.points[i].tag)
+    }
+    for i in 0..t.grid.len {
+        print(t.grid[i][2])
+    }
+    for i in 0..t.shapes.len {
+        match t.shapes[i] {
+            Shape.Empty {
+                print("empty")
+            }
+            Shape.Circle(r) {
+                print(r)
+            }
+            Shape.Box(p) {
+                print(p.tag)
+            }
+        }
+    }
+    for i in 0..t.maybe.len {
+        match t.maybe[i] {
+            Some(n) {
+                print(n)
+            }
+            None {
+                print("none")
+            }
+        }
+    }
+    print(t.pool.rows.len)
+}
+
+fn both(list: mut List[Name], points: ref []Point, n: i64) {
+    append(mut list, Name(u32(points.len * n)))
+}
+
+fn main() {
+    arena a(4000) {
+        arena b(64) {
+            // The calls are made in the order of the fields in the literal, and take space one after another.
+            var t = Table{
+                small: 1,
+                names: alloc_list(mut a, number("names", 5)),
+                flag: number("flag", 1) == 1,
+                points: alloc_filled(mut a, number("points", 2), Point{x: f64(number("x", 3)), tag: 9}),
+                half: 500,
+                pool: alloc_pool(mut a, 2),
+                grid: (alloc_list(mut b, number("grid", 3))),
+                last: [1, 2, 3],
+                shapes: ((alloc_zeroed(mut a, number("shapes", 3)))),
+                maybe: alloc_list(mut a, 2),
+            }
+            show(t)
+            deeper(mut t)
+            t.points[1].x = t.points[0].x * 2.0
+            t.points[0] = Point{x: 7.25, tag: 1}
+            t.names[0] = Name(99)
+            t.names[1] = Name(u32(t.names[2]) + u32(t.names.len))
+            append(mut t.grid, [1, 2, 3])
+            append(mut t.grid, filled(-4))
+            t.grid[1][2] += 1
+            t.shapes[1] = Shape.Circle(2.5)
+            t.shapes[2] = Shape.Box(t.points[1])
+            append(mut t.maybe, None)
+            append(mut t.maybe, Some(t.names.len))
+            let h = insert(mut t.pool, t.points[0])
+            if get(t.pool, h) is Some(p) {
+                print(p.x)
+            }
+            let count = t.names.len
+            both(mut t.names, t.points, count)
+            show(t)
+            clear(mut t.names)
+            show(t)
+            // The end is read once, so what is added is not seen (8.8).
+            append(mut t.names, Name(1))
+            append(mut t.names, Name(2))
+            for i in 0..t.names.len {
+                append(mut t.names, Name(u32(i) + 10))
+            }
+            show(t)
+        }
+        var only = Only{list: alloc_list(mut a, 3)}
+        append(mut only.list, 200)
+        let before = only.list[0]
+        append(mut only.list, before - 1)
+        print(only.list[1])
+        let view = View{marks: alloc_zeroed(mut a, 0)}
+        print(view.marks.len)
+        let fixed = View{marks: alloc_filled(mut a, 3, true)}
+        print(fixed.marks[2])
+        for round in 0..3 {
+            var inner = Only{list: alloc_list(mut a, 2)}
+            append(mut inner.list, u8(round))
+            only.list[0] = inner.list[0]
+        }
+        print(only.list[0])
+        let values: []i64 = alloc_filled(mut a, 3, 5)
+        print(total(values))
+    }
+}

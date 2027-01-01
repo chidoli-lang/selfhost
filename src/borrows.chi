@@ -5,6 +5,7 @@
 // 100,000 of them takes no longer than the sum of their lengths. A field is one step, and all
 // indices are the same step. The pools that are held at this point are in a tree of their own.
 
+import library
 import pairs
 import parser
 import program
@@ -14,7 +15,7 @@ pub struct Row {
     // How many places end here, and how many end here or go on from here.
     ends: i32
     through: i32
-    // How many of those that end here are the arenas of one literal of a struct with pools, which may be
+    // How many of those that end here are the arenas of one literal of a managed struct, which may be
     // the same one.
     shared: i32
 }
@@ -43,7 +44,7 @@ pub fn begin(paths: mut Paths, length: i64) {
 
 // Gives the first `mut` of a statement whose place is used elsewhere in it, as a node, or
 // `nothing`. `first` to before `end` are the nodes of its expressions. `literal` is the literal of a
-// struct with pools that a local starts with, or `nothing`.
+// managed struct that a local starts with, or `nothing`.
 pub fn find_wrong(
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -120,14 +121,15 @@ fn add_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32
     }
 }
 
-// Whether this is the arena of an `alloc_pool` that is the whole value of a field of this literal.
+// Whether this is the arena of a call that is the whole value of a field of this literal and makes a pool, a list
+// or a slice (38.2).
 fn is_shared(tree: ref parser.Tree, facts: ref program.Facts, name: i32, literal: i32) -> bool {
     let around = tree.nodes.rows[name].parent
     if literal == parser.nothing or tree.nodes.rows[around].kind != parser.node_mut {
         return false
     }
     let call = tree.nodes.rows[around].parent
-    if tree.nodes.rows[call].kind != parser.node_call or facts.nodes.rows[call].id != symbols.name_alloc_pool {
+    if tree.nodes.rows[call].kind != parser.node_call or not library.allocates(facts.nodes.rows[call].id) {
         return false
     }
     var part = tree.nodes.rows[call].parent

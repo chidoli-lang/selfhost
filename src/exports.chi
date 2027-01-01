@@ -322,7 +322,7 @@ pub fn whole_of(tree: ref parser.Tree, node: i32) -> i32 {
     return around
 }
 
-// A pool of the world that is returned is in the block (35.3). This is the call that makes the pool.
+// What is in the world that is returned is in the block (38.7). This is the call that makes a pool, a list or a slice.
 pub fn check_arena(tree: ref parser.Tree, facts: ref program.Facts, call: i32, s: mut state.State) {
     let field = whole_of(tree, call)
     if field == parser.nothing or tree.nodes.rows[field].kind != parser.node_init {

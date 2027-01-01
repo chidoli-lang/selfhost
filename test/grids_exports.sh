@@ -6,7 +6,7 @@
 #   names_*    names in C, right and wrong, of the start line and of functions
 #   two_*      two errors in one exported function, of all pairs of places in it
 #   lines_*    start lines, exported functions and `main`, in all orders, in the main module and in another one
-#   worlds_*   what a function that opens a world returns, and its use
+#   worlds_*   what a function that opens a world returns, and its use, with a pool, a list and a slice in the world
 set -eu
 folder=$1
 parts=$(mktemp -d)
@@ -71,13 +71,27 @@ struct W {
 struct BadW {
     p: Pool[zork]
 }
+struct ListW {
+    n: i64
+    l: List[S]
+}
+struct SliceW {
+    s: []D
+}
+struct BadList {
+    l: List[zork]
+}
+struct BadSlice {
+    s: []Bad
+    n: i64
+}
 union U {
     A
 }
 export "a_start"
 END_HEAD
 echo 'i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool str D B BadD S Two Flag Deep Maybe None0 Bad Around AroundFlag
-    W BadW U Arena zork n f0 m m.S m.PS m.W m.D m.zork Option[i64] Option[Bad] Result[i64,bool] Result[S] List[i64]
+    W BadW ListW SliceW BadList BadSlice U Arena zork n f0 m m.S m.PS m.W m.D m.zork Option[i64] Option[Bad] Result[i64,bool] Result[S] List[i64]
     List[Bad] Pool[i64] Pool[Bad] Handle[i64] Handle[Bad] Handle[zork]' | tr -s ' \n' '\n\n' | sed 's/,/, /' > "$parts/whole"
 {
     cat "$parts/whole"
@@ -106,7 +120,17 @@ awk -v folder="$folder" "$(cat test/fresh.awk)"'
         file = folder "/" name ".chi"
         fresh(file, folder)
     }
-    function text(words) { gsub(/;/, "\n", words); gsub(/\^/, "    ", words); print words > file }
+    # The worlds again with a list and with slices in the place of each pool (38.7). Form 0 has the pools.
+    function in_form(words,    i) {
+        if (form == 0) return words
+        gsub(/Pool\[i64\]/, form == 1 ? "List[i64]" : "[]i64", words)
+        if (form == 3) gsub(/alloc_pool\(mut [ao], [n1]/, "&, 7", words)
+        if (form == 3) gsub(/alloc_pool\(mut [ao], [n1], 7/, "@&", words)
+        gsub(/@alloc_pool/, "alloc_filled", words)
+        gsub(/alloc_pool/, form == 1 ? "alloc_list" : "alloc_zeroed", words)
+        return words
+    }
+    function text(words) { words = in_form(words); gsub(/;/, "\n", words); gsub(/\^/, "    ", words); print words > file }
     BEGIN {
         long = "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
         long = substr(long long long long long long, 1, 254)
@@ -183,8 +207,8 @@ awk -v folder="$folder" "$(cat test/fresh.awk)"'
         count = split("return W{p: alloc_pool(mut a, n), n: 1}|return (W{p: alloc_pool(mut a, n), n: 1})|return ((W{p: (alloc_pool(mut a, n)), n: 1}))|return W{p: alloc_pool((mut a), n), n: 1}|return W{p: alloc_pool(mut (a), n), n: 1}|return W{p: alloc_pool(mut o, n), n: 1}|return W{p: alloc_pool(mut (o), n), n: 1}|return W{p: alloc_pool(mut o, true), n: 1}|return W{p: alloc_pool(mut o, n), n: true}|return W{p: alloc_pool(mut a, n), n: true}|return W{p: alloc_pool(mut n, n), n: 1}|return W{p: alloc_pool(mut zork, n), n: 1}|return W{p: alloc_pool(a, n), n: 1}|return W{p: alloc_pool(mut a, n)}|return W{n: 1, p: alloc_pool(mut a, n)}|return W{p: zork, n: 1}|return W{p: 1, n: zork}|return V{q: alloc_pool(mut a, n)}|return V{q: alloc_pool(mut o, n)}|return S{v: 1}|return S{v: true}|return w|return (w)|return w.n|return w.p|return 1|return|return zork|return copy(w)|return zeroed()|return W{p: w.p, n: 1}|return W{p: alloc_pool(mut a, n), n: 1}.n|return open(mut a, n)|return filled(1)|return select(true, W{p: alloc_pool(mut a, n), n: 1}, W{p: alloc_pool(mut a, n), n: 1})|return some(W{p: alloc_pool(mut a, n), n: 1})|let x = W{p: alloc_pool(mut o, n), n: 1};^return W{p: alloc_pool(mut a, n), n: 1}|if n > 1 {;^^return W{p: alloc_pool(mut a, n), n: 1};^};^return W{p: alloc_pool(mut o, n), n: 1}|if n > 1 {;^^return W{p: alloc_pool(mut a, n), n: 1};^}|for {}|print(1)|return W{p: alloc_pool(mut a, n), n: insert_one(mut a)}|return W{p: alloc_pool(mut a, insert_one(mut a)), n: 1}", body, "|")
         uses = split("let x = open(mut o, 1)|var x = open(mut o, 1)|let x: W = open(mut o, 1)|let x: V = open(mut o, 1)|let x: bool = open(mut o, 1)|open(mut o, 1)|defer open(mut o, 1)|drop open(mut o, 1)|open(mut o, true)|open(1)|open()|let x = open(mut o, zork)|let x = open(mut o, 1).n;^^let z: bool = x|let x = open(mut o, 1).zork|print(open(mut o, 1))|take(open(mut o, 1))|look(open(mut o, 1))|look(mut open(mut o, 1))|let x = open|open = 1|let x = (open(mut o, 1))|let x = open(mut o, 1)?|open(mut o, 1)?|if open(mut o, 1) is Some(p) {}|let x = -open(mut o, 1)|let x: [2]i64 = [open(mut o, 1), 1]|let x = [open(mut o, 1), 1]|let x = Some(open(mut o, 1))|look(w);^^step(mut w)|let x = step(mut w)|step(w)|let x: bool = step(mut w)|let x = select(true, 1, open(mut o, 1))|let x = open(mut o, 1) + 1|let x = open(mut o, 1) == 1|let x = copy(open(mut o, 1))", use, "|")
         before = "struct W {;^p: Pool[i64];^n: i64;};struct V {;^q: Pool[i64];};struct S {;^v: i64;};fn insert_one(a: mut Arena) -> i64 {;^return 1;};fn take(x: i64) {};fn look(w: ref W) {};export \"w_start\";export \"w_step\" fn step(w: mut W) -> i64 {;^return 1;};fn main() {}"
-        for (i = 1; i <= count; i++) {
-            begin("worlds_" i)
+        for (form = 0; form < 4; form++) for (i = 1; i <= count; i++) {
+            begin("worlds_" form "_" i)
             text(before)
             text("export \"w_open\" fn open(a: mut Arena, n: i64) -> W {;^arena o(64) {;^^var w = W{p: alloc_pool(mut o, 1), n: 2};^^" body[i] ";^};^return W{p: alloc_pool(mut a, 1), n: 1};}")
             text("export \"w_open2\" fn open2(a: mut Arena, n: i64, w: mut W, o: i64) -> W {;^" body[i] ";}")
@@ -192,8 +216,8 @@ awk -v folder="$folder" "$(cat test/fresh.awk)"'
             text("export \"w_bad\" fn bad(a: mut Arena, n: i64, w: mut W, o: i64) -> zork {;^" body[i] ";}")
             close(file)
         }
-        for (i = 1; i <= uses; i++) {
-            begin("worlds_use_" i)
+        for (form = 0; form < 4; form++) for (i = 1; i <= uses; i++) {
+            begin("worlds_use_" form "_" i)
             text(before)
             text("export \"w_open\" fn open(a: mut Arena, n: i64) -> W {;^return W{p: alloc_pool(mut a, n), n: 1};}")
             text("fn user() {;^arena o(64) {;^^var w = W{p: alloc_pool(mut o, 1), n: 2};^^" use[i] ";^};}")

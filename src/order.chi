@@ -102,9 +102,7 @@ fn mark_handled(tree: ref parser.Tree, facts: mut program.Facts) {
             let here = tree.nodes.rows[node]
             var handled = false
             if node != top {
-                let id = facts.nodes.rows[here.parent].id
-                let is_view = tree.nodes.rows[here.parent].kind == parser.node_slice_type or id == symbols.name_list
-                handled = is_view or program.is_of_pool(id) or facts.nodes.rows[here.parent].bad
+                handled = program.has_elements(tree, facts, here.parent) or facts.nodes.rows[here.parent].bad
             }
             facts.nodes.rows[node].bad = handled
             node = program.next_type(tree, node, top)

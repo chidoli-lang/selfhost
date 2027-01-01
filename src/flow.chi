@@ -30,7 +30,7 @@ struct Flow {
     left: bool
     // The number of pools whose rows a loop holds here (8.8).
     held: i32
-    // The literal of a struct with pools that is the whole value of the `let` or `var` that is
+    // The literal of a managed struct that is the whole value of the `let` or `var` that is
     // looked at, or `nothing`.
     literal: i32
     fault: program.Fault
@@ -340,7 +340,7 @@ fn is_followed(tree: ref parser.Tree, facts: ref program.Facts, declaration: i32
     return local and facts.nodes.rows[declaration].symbol != parser.nothing
 }
 
-// The value of a declaration or of a `return`, where a struct with pools can be made (20.2, 35.3).
+// The value of a declaration or of a `return`, where a managed struct can be made (38.2).
 fn read_whole(
     tree: ref parser.Tree,
     facts: ref program.Facts,

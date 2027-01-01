@@ -121,7 +121,7 @@ pub struct Row {
     vague: bool
     // The other row of a type, or a type with such a one in it: see `written_outside`.
     twin: bool
-    // A struct with a pool in it (20.2).
+    // A struct with a pool, a list or a slice in it (38.1).
     managed: bool
     // A type of a declaration without `pub`, or one with such a type in its elements or brackets (23.6).
     hidden: bool
@@ -340,7 +340,7 @@ pub fn class_of(table: ref Pool[Row], t: Type) -> Class {
     return select(row.managed, class_managed, class_of_form(row.form))
 }
 
-// The class of all types of this form, but a struct can have a pool in it.
+// The class of all types of this form, but a struct can be managed.
 pub fn class_of_form(form: Form) -> Class {
     if form == form_str or form == form_slice or form == form_list or form == form_rows {
         return class_view
