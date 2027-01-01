@@ -1,0 +1,110 @@
+// More of `doubtful_cases.chi`: at most 20 errors are reported for a file.
+struct Wrong {
+    a: Missing
+}
+
+struct Whole {
+    x: Wrong
+}
+
+union Half {
+    A(Wrong)
+    B
+}
+
+struct Holder {
+    o: Option[i32]
+    r: Result[i32, bool]
+}
+
+let length = missing
+
+fn give(a: i32) -> Option[i32] {
+    return None
+}
+
+fn option(a: Option[i32]) -> i32 {
+    return 1
+}
+
+fn result(a: Result[i32, bool]) -> i32 {
+    return 1
+}
+
+fn t19(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(checked_add(b, 1))
+}
+
+fn t20(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: checked_add(b, 1)}
+}
+
+fn t21(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(None)
+}
+
+fn t22(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: None}
+}
+
+fn t23(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A([filled(1)])
+}
+
+fn t24(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: [filled(1)]}
+}
+
+fn t25(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(missing)
+}
+
+fn t26(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: missing}
+}
+
+fn t27(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Half.A(w)
+}
+
+fn t28(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = Whole{x: w}
+}
+
+fn t47(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = result(ok_or(w, true))
+}
+
+fn t48(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Holder{o: None, r: ok_or(w, true)}
+    let y: bool = x
+}
+
+fn t49(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = result(ok_or(give(1), w))
+}
+
+fn t50(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Holder{o: None, r: ok_or(give(1), w)}
+    let y: bool = x
+}
+
+fn t51(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = result(ok_or(None, open[0]))
+}
+
+fn t52(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Holder{o: None, r: ok_or(None, open[0])}
+    let y: bool = x
+}
+
+fn t53(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let y: bool = result(ok_or(Some(w), true))
+}
+
+fn t54(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
+    let x = Holder{o: None, r: ok_or(Some(w), true)}
+    let y: bool = x
+}
+
+fn main() {}

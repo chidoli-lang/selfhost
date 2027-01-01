@@ -1588,7 +1588,7 @@ fn library_type(
         let value = tree.nodes.rows[second].next
         let element = facts.nodes.rows[value].kind
         let usable = use_part(tokens, tree, mut facts, value, here.name, mut s)
-        if not usable and types.is_no_value(facts.types, element) {
+        if not has_type(facts, second) or not usable and types.is_no_value(facts.types, element) {
             return types.type_unknown
         }
         return with_elements(mut facts, types.form_slice, element)
@@ -1608,8 +1608,13 @@ fn library_type(
             return types.type_unknown
         }
     }
-    if not has_type(facts, here.child) {
-        return types.type_unknown
+    // The result depends only on the pool, but the official compiler does not know it with any argument of unknown type.
+    var argument = here.child
+    for argument != parser.nothing {
+        if not has_type(facts, argument) {
+            return types.type_unknown
+        }
+        argument = tree.nodes.rows[argument].next
     }
     let element = facts.types.rows[i32(facts.nodes.rows[here.child].kind)].element
     if fact.id == symbols.name_insert or fact.id == symbols.name_handle_at {

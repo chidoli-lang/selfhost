@@ -6,6 +6,7 @@
 #   grid_uses_*    a parameter of each type in each expression and statement (sections 6, 9, 10, 20)
 #   grid_pairs_*   a place that is passed with `mut` while another one is read or passed (8.7)
 #   grid_within_*  an error, a name in doubt or only an unknown type deep inside of calls and literals (17.2)
+#   grid_calls_*   each built-in function and operator with one operand that is unknown, in doubt or wrong (13.3)
 #   grid_unknown_*, grid_lengths_* literals with an error in them, and values of which only a length or a size is unknown (13.3)
 #   grid_loops_*   what changes a list or a pool in a loop over it, and what does not (8.8)
 set -eu
@@ -103,16 +104,116 @@ fn maybe(a: Option[i64]) -> i64 {
 fn one(a: One) -> One {
     return a
 }
+fn val(h: Handle[i64], a: i64) -> Handle[i64] {
+    return h
+}
+type D = distinct i64
 END
 values='open|copy(open)|Some(copy(open))|[copy(open)]|h|copy(h)|half|Some(half)|[half]|hm|Some(hm)|arr|copy(arr)|whole|[whole]|Whole{x: w}|Half.A(w)|Half.B|Half.C(1)|Half.C(One{x: 1})|Half.C(One{x: true})|Half.C(1, 2)|Half.Z|Half.C|[1, [2]]|[1, true]|[true, zork]|[One{}]|One{}|One{x: true}|One{x: zork}|One{x: 1}|Outer{one: One{}, y: 1}|Outer{one: One{x: 1}}|Outer{one: One{x: 1}, y: true}|[[1], [1, 2]]|[]|None|Some(1)|Some(true)|Some(zork)|Ok(1)|Err(n)|ok_or(Some(1), 2)|ok_or(1, 2)|ok_or(None, 1)|filled(1)|filled(true)|zeroed()|short|open2|copy(open2)|checked_add(1, open[0])|checked_add(1, 2)|checked_add(1, true)|good(1, 2)|good(true)|1 / 0|open[0]|arr[0]|(open)|one(One{})|one(One{x: 1})|select(true, open, open)|select(true, half, half)|select(true, None, Some(1))|select(true, 1, true)|many(open)|many([1, n])|many([1, true])|[zeroed()]|Some(None)|Some([1, true])|copy(one(One{}))|copy(1)|wrapping_shl(1, n)|wrapping_shl(true, n)|1 << n|true << n|One{x: [1]}|One{x: 1 + true}|One{x: -true}|One{x: One{x: 1}}|Outer{one: 1}|Outer{one: One{x: true}}|[One{x: 1}, 1]|[1, One{x: true}]|[One{x: 1}, Outer{one: 1}]|[[1], [One{x: true}]]|Half.C(true)|[Half.B, 1]|[Half.C(1)]|One{x: None}|One{x: Some(1)}|One{x: 1 / 0}|One{x: u8(true)}|(One{x: true})|[(One{x: true})]|One{x: true}.x|One{x: true}[0]|-One{x: true}|One{x: true} == 1|Some(One{x: true})|[Some(One{x: true})]'
 awk -v values="$values" 'BEGIN {
     count = split(values, value, "|")
     places = split("let x = #;let y: str = x|let x: bool = #|let x: i64 = #|let x: [2]i64 = #|let x: [n]i64 = #|let x: Option[i64] = #|let x: One = #|let x: Whole = #|let x: Half = #|let x: Wrong = #|let x = Some(#);let y: bool = x|let x = [#];let y: bool = x|let x = [1, #];let y: bool = x|let x = [#, true]|let x: Option[[n]i64] = Some(#)|let x = Whole{x: #};let y: bool = x|let x = Half.A(#);let y: bool = x|let x = Half.C(#);let y: bool = x|let x = One{x: #};let y: bool = x|let x = Outer{one: #, y: 1};let y: bool = x|let x: bool = good(#)|let x: bool = many(#)|let x: bool = maybe(#)|let x: bool = one(#)|let x = copy(#);let y: bool = x|let x = (#).x;let y: bool = x|let x = (#)[0];let y: bool = x|let x = (#).len;let y: bool = x|let x = (#)?|let x: bool = (#) == 1|let x = -(#);let y: bool = x|let x = not (#);let y: str = x|print(#)|let x: bool = select(true, #, 1)|let x: bool = select(#, 1, 2)|let x: str = filled(#)|let x: [3]i64 = filled(#)|match (#) {;None {};Some(p) {;let z: bool = p;};}|match (#) {;Half.A(p) {;let z: bool = p;};Half.B {};Half.C(q) {;let z: bool = q;};}|for i in 0..(#) {};let z: bool = 1|drop #;let z: bool = 1|return #|if (#) is Some(p) {;let z: bool = p;}|open = #|arr[0] = #|a += #", place, "|")
     for (p = 1; p <= places; p++) for (v = 1; v <= count; v++) {
+        # Only a call can stand after `drop`.
+        if (place[p] ~ /^drop/ && value[v] !~ /^[a-z_]+\(.*\)$/) continue
         text = place[p]; gsub(/#/, value[v], text); gsub(/;/, "\\n", text)
         print "fn q#(w: Wrong, half: Option[Half], whole: Whole, hm: Half) -> i64 {\\nvar a = 1\\nvar open: [n]i64 = zeroed()\\nvar h: Option[[n]i64] = None\\nvar arr: [2]Half = zeroed()\\n" text "\\nreturn a\\n}"
     }
 }' | functions unknown 15 "$folder/before"
+# A call of each built-in function and each operator, with one operand that is unknown, in doubt or wrong, one with each
+# place for it: `@` and a letter for a right one.
+cat > "$folder/calls" << 'END'
+print(@a)
+assert(@c)
+select(@c, @a, @a)
+wrapping_neg(@a)
+wrapping_shl(@a, @u)
+wrapping_add(@a, @a)
+saturating_sub(@a, @a)
+checked_mul(@a, @a)
+copy(@a)
+Some(@a)
+Ok(@a)
+Err(@a)
+ok_or(@o, @a)
+filled(@a)
+alloc_filled(mut m, @a, @a)
+alloc_zeroed(mut m, @a)
+alloc_list(mut m, @a)
+alloc_pool(mut m, @a)
+copy_string(mut m, @t)
+is_utf8(@b)
+append(mut l, @a)
+append(mut @l, 1)
+clear(mut @l)
+clear(mut @p)
+insert(mut p, @a)
+insert(mut @p, 1)
+get(p, @h)
+get(@p, h)
+set(mut p, @h, 1)
+set(mut p, h, @a)
+set(mut @p, h, 1)
+remove(mut p, @h)
+remove(mut @p, h)
+handle_at(p, @a)
+handle_at(@p, 1)
+i64(@i)
+bool(@c)
+f64(@a)
+D(@a)
+i64(@d)
+val(@h, @a)
+many(@s)
+-@a
+not @c
+@a + @a
+@a == @a
+@h == @h
+@a < @a
+@c and @c
+@c or @c
+@a << @u
+@s >> @u
+@a & @a
+@s[@a]
+@l[@a]
+@p[@h]
+@p.rows[@a]
+@s.len
+@t[@a]
+@t == @t
+[@a, @a]
+(@a)
+END
+awk 'BEGIN { count = split("w|w.n|half|zork|[1, true]|(c + 1)|None|(w)|Half.Z|n|open|hm", value, "|") }
+    function with(text, which, what,    made, seen, name) {
+        seen = 0
+        while (match(text, /@[a-z]/)) {
+            name = substr(text, RSTART + 1, 1)
+            made = made substr(text, 1, RSTART - 1) (++seen == which ? what : name)
+            text = substr(text, RSTART + 2)
+        }
+        return made text
+    }
+    function before_place(text, which,    k) {
+        for (k = 1; k < which; k++) sub(/@/, "", text)
+        return substr(text, index(text, "@") - 4, 4) == "mut "
+    }
+    function write(text) {
+        print "fn q#(w: Wrong, half: Option[Half], hm: Half, a: i64, c: bool, u: u8, i: i32, d: D, o: Option[i64], t: ref str, b: ref []u8, h: Handle[i64], m: mut Arena, l: mut List[i64], p: mut Pool[i64], s: mut []i64) {\\nvar open: [n]i64 = zeroed()\\n" text "\\n}"
+    }
+    {
+        places = gsub(/@/, "@")
+        for (k = 1; k <= places; k++) for (v = 1; v <= count; v++) {
+            # After `mut` there can only be a place.
+            if (before_place($0, k) && value[v] !~ /^[a-z.]+$/) continue
+            call = with($0, k, value[v])
+            write("let q = " call "\\nprint(q.zz)")
+            write("let q: One = " call)
+            if ($0 ~ /^(print|assert|append|clear|set|remove)/) write(call)
+        }
+    }' "$folder/calls" | functions calls 14 "$folder/before"
 awk -v values="$values" 'BEGIN {
     count = split(values, value, "|")
     # The same as constants and as lengths.
