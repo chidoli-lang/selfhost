@@ -87,5 +87,7 @@ else
         echo "cc.sh: the program was not linked" >&2
         exit 3
     }
+    # A new file: macOS kills a program whose file was written over after it ran once.
+    [ ! -f "$3" ] || rm -f "$3"
     cp "$temp/a" "$3"
 fi
