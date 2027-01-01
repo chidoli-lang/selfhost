@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "compile.h"
 
@@ -56,6 +57,12 @@ static int32_t start(int64_t size) {
 
 /* Adds a file to the text. Gives 0, or 2 for one that cannot be read. */
 static int read_file(const char *name) {
+  /* Only a file is read (12.3): the opening of a pipe would wait for someone who writes. */
+  struct stat status;
+  if (stat(name, &status) == 0 && !S_ISREG(status.st_mode)) {
+    fprintf(stderr, "compile: %s is not a file\n", name);
+    return 2;
+  }
   FILE *file = fopen(name, "rb");
   if (file == NULL) {
     perror(name);
@@ -196,6 +203,14 @@ int main(int argc, char **argv) {
       fprintf(stderr, "compile: a byte below 0x20 in the path\n");
       return 2;
     }
+  }
+
+  /* 12.2. */
+  const char *slash = strrchr(path, '/');
+  size_t name_length = strlen(slash == NULL ? path : slash + 1);
+  if (name_length < 5 || strcmp(path + strlen(path) - 4, ".chi") != 0) {
+    fprintf(stderr, "compile: the name of the file does not end with .chi\n");
+    return 2;
   }
 
   /* A thread, because its stack can be chosen: the one of `main` may be smaller. */

@@ -31,7 +31,7 @@ fn fill(list: mut List[i64], count: i64) -> i64 {
 
 // Both give a struct, and change one that is passed on.
 fn moved(p: mut Point, by: ref Point) -> Point {
-    let old = copy(p)
+    let old = p
     p.x += by.x
     p.y -= by.y
     return old

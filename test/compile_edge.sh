@@ -10,6 +10,9 @@
 # difference too: a part of it would not be tested. The programs in test/programs, those of test/stops.txt
 # and grid_run_* run a second time with sanitizers.
 #
+# For each program out/compile may take a minute of processor time. It needs less than a second, unless its time grows with the
+# square of something.
+#
 # COMPILE is another compiler to test than out/compile.
 #
 #   -s <k>/<n>   only one of n shares (test/share.sh)
@@ -45,10 +48,18 @@ if [ "${1:-}" = --part ]; then
     fi
     places "$part/message" > "$part/want"
     # shellcheck disable=SC2086
-    "${COMPILE:-out/compile}" $purpose "$main" > "$part/a.c" 2> "$part/message"
+    (ulimit -t 60; exec "${COMPILE:-out/compile}" $purpose "$main") > "$part/a.c" 2> "$part/message"
     got=$?
     problem=
     codes=$(sed -n 's/^error \(E[0-9]*\) .*/\1/p' "$part/want" | sort -u | tr '\n' ' ')
+    # The name of a program that has errors says it. All others are there to run.
+    case $file in
+    test/programs/*wrong* | test/programs/*doubtful* | test/programs/*unknown* | test/programs/cycles_* | \
+        test/programs/*_twice* | test/programs/distinct_brackets* | test/programs/limit_after* | \
+        test/programs/misplaced_* | test/programs/values_missing* | test/programs/written_outside*)
+        if [ $want -eq 0 ]; then problem="has no errors"; fi ;;
+    test/programs/*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
+    esac
     case $file in
     */stops_* | */grid_run_*) if [ $want -ne 0 ]; then problem="does not run: $codes"; fi ;;
     esac
@@ -571,6 +582,11 @@ for most in 1023 1024; do
         }
     }' < /dev/null
 done
+# The same module again and again, in two files. The errors after the 20th are only counted.
+mkdir "$edge/imports_repeated"
+{ repeat 'import a\n' 160000; printf 'fn main() {\n}\n'; } > "$edge/imports_repeated/main.chi"
+repeat 'import b\n' 160000 > "$edge/imports_repeated/a.chi"
+printf 'pub fn f() {\n}\n' > "$edge/imports_repeated/b.chi"
 # The bytes and the tokens of all files together: at the limit, and one over it. Each file alone is far from it.
 for limit in bytes_0 bytes_1 tokens_0 tokens_1; do
     name=long_$limit
