@@ -26,9 +26,14 @@ END
 "${COMPILE:-out/compile}" "$temp/a.chi" > "$temp/a.c" || exit 1
 failed=0
 
-# The names say what has to become of each function: `in_` is put into those that call it, `out_` stays alone. The numbers
+# The names say what has to become of each function: `in_` is put into those that call it, `out_` stays alone. In the C
+# `1__` stands for `in_module__`. The numbers
 # in the names are those of the tokens, with the tokens of the functions that are put into it.
-awk '
+#
+# The order of the choice is that of the names in C, `in_module__need` for a function of a module. The files and the
+# functions are in the other order, and only the first one fits into a group.
+mkdir "$temp/rule"
+awk -v module="$temp/rule/in_module.chi" '
     function repeat(text, count,    all) { while (count-- > 0) all = all text; return all }
     function make(name, body) { printf "fn %s(n: i64) -> i64 {\n%s\n}\n", name, body }
     function array(size) { return "    var a: [" size "]i64 = filled(n)\n    return a[n]" }
@@ -37,6 +42,7 @@ awk '
     function even(k) { return "    return -n" repeat(" + 1", k) }
     function calls(name, k) { return "    return " name "(n)" repeat(" + 1", k) }
     BEGIN {
+        print "import in_module"
         make("in_one_place", odd(100))
         make("in_two_places_100", even(43))
         make("out_two_places_101", odd(44))
@@ -55,21 +61,27 @@ awk '
         make("in_need_1", array(60))
         make("out_need_2", array(60))
         make("out_group", "    var a: [100]i64 = filled(in_need_1(n))\n    a[1] = out_need_2(n)\n    return a[n]")
+        make("out_order_z", array(60))
+        make("in_order_a", array(60))
+        make("out_group_order", "    var a: [100]i64 = filled(out_order_z(n))\n    a[1] = in_order_a(n)\n    return a[n]")
+        make("out_other_module", array(60))
+        printf "pub fn need(n: i64) -> i64 {\n%s\n}\n", array(60) > module
+        make("out_group_module", "    var a: [100]i64 = filled(out_other_module(n))\n    a[1] = in_module.need(n)\n    return a[n]")
         printf "export \"exported_start\"\nexport \"exported_f\" fn out_exported(n: i64) -> i64 {\n%s\n}\n", odd(1)
         print "fn main() {\n    var a: [1000]i64 = zeroed()"
-        n = split("in_one_place in_two_places_100 in_two_places_100 out_two_places_101 out_two_places_101 out_three_places out_three_places out_three_places in_chain_100 in_chain_100 out_chain_101 out_chain_101 out_calls_itself out_calls_circle out_too_large out_group out_group out_group out_exported", name, " ")
+        n = split("in_one_place in_two_places_100 in_two_places_100 out_two_places_101 out_two_places_101 out_three_places out_three_places out_three_places in_chain_100 in_chain_100 out_chain_101 out_chain_101 out_calls_itself out_calls_circle out_too_large out_group out_group out_group out_exported out_group_order out_group_order out_group_order out_group_module out_group_module out_group_module", name, " ")
         for (i = 1; i <= n; i++) printf "    a[%d] = %s(%d)\n", i, name[i], i % 4
         print "    print(a[1])\n}"
-    }' < /dev/null > "$temp/rule.chi"
-.tools/chidoli check "$temp/rule.chi" || exit 1
-"${COMPILE:-out/compile}" --check "$temp/rule.chi" || exit 1
+    }' < /dev/null > "$temp/rule/main.chi"
+.tools/chidoli check "$temp/rule/main.chi" || exit 1
+"${COMPILE:-out/compile}" --check "$temp/rule/main.chi" || exit 1
 for purpose in "" --library; do
     # shellcheck disable=SC2086
-    "${COMPILE:-out/compile}" $purpose "$temp/rule.chi" > "$temp/rule.c" || exit 1
+    "${COMPILE:-out/compile}" $purpose "$temp/rule/main.chi" > "$temp/rule.c" || exit 1
     sed -n 's/^\(.*\)chdu_\([a-z0-9_]*\)(.*\/\* cost .*/\2 \1/p' "$temp/rule.c" | awk -v purpose="$purpose" '
-        { inside = / CHD_INSIDE /; wanted = /^in_/; n++ }
+        { inside = / CHD_INSIDE /; wanted = /^(in|1_)_/; n++ }
         inside != wanted { print "DIFFERS " purpose " " $1 (inside ? " is put into others" : " stays alone"); wrong = 1 }
-        END { print "functions " n; exit wrong || n != 19 }
+        END { print "functions " n; exit wrong || n != 25 }
     ' || failed=1
 done
 # expect <attempt or exit code 3> <name> <cost> [<line>]: the cost of this function is replaced, and for the second
@@ -101,4 +113,81 @@ expect 2 outer 800
 expect 3 outer 800 1
 # Also without optimization it does not fit.
 expect "exit code 3" outer 100
+
+# refused <what> <text> <name of a program> <option> <cc> <flags>: cc.sh has to give 3, this text and no result.
+refused() {
+    rm -f "$temp/b"
+    # shellcheck disable=SC2086
+    CC=$5 CC_FLAGS=$6 ./cc.sh $4 "$temp/$3" -o "$temp/b" 2> "$temp/message"
+    code=$?
+    if [ $code -eq 3 ] && [ ! -e "$temp/b" ] && grep -q "$2" "$temp/message"; then
+        echo "as expected: refused $1"
+    else
+        echo "DIFFERS $1: exit code $code: $(head -n 1 "$temp/message")"
+        failed=1
+    fi
+}
+# A C compiler that gives no reports, and ones that only say that all went well.
+"${COMPILE:-out/compile}" --library "$temp/rule/main.chi" > "$temp/library.c" || exit 1
+cc=${CC:-clang}
+flags=$(test/c_flags.sh "$cc") || exit 1
+for option in "" --library; do
+    from=a.c
+    [ -z "$option" ] || from=library.c
+    refused "no reports $option" "no report" $from "$option" "$cc" "$(echo "$flags" | sed 's/-fstack-usage//')"
+    refused "no object file $option" "no object file" $from "$option" true "$flags"
+done
+printf '#!/bin/sh\ncase " $* " in *" -c "*) exec "%s" "$@" ;; esac\n' "$cc" > "$temp/no_link"
+chmod +x "$temp/no_link"
+refused "no program" "not linked" a.c "" "$temp/no_link" "$flags"
+# One that leaves out the report of a function.
+cat > "$temp/one_less" << 'END'
+#!/bin/sh
+"$REAL_CC" "$@" || exit 1
+while [ $# -gt 1 ]; do
+    [ "$1" != -o ] || reports=${2%.o}.su
+    shift
+done
+case $reports in *.su) [ ! -e "$reports" ] || { grep -v chdu_outer "$reports" > "$reports.new"; mv "$reports.new" "$reports"; } ;; esac
+END
+chmod +x "$temp/one_less"
+REAL_CC=$cc
+export REAL_CC
+refused "a function without a report" "fails chdu_outer" a.c "" "$temp/one_less" "$flags"
+
+# What stands beside the functions of the program (35.10). Each line is a frame, and the last one says what is wrong.
+# frames <inside> <wanted> <name>=<size>...
+frames() {
+    inside=$1
+    wanted=$2
+    shift 2
+    for frame; do printf 'a.c:1:%s\t%s\tstatic\n' "${frame%=*}" "${frame#*=}"; done > "$temp/a.su"
+    got=$(awk -v "inside=$inside" -f frames.awk "$temp/few.c" "$temp/a.su" | grep -v '^frame' | sort | tr '\n' ';')
+    if [ "$got" = "$wanted" ]; then
+        echo "as expected: frames ${wanted:-pass}"
+    else
+        echo "DIFFERS frames $*: $got, not $wanted"
+        failed=1
+    fi
+}
+cat > "$temp/few.c" << 'END'
+int32_t chd_export_3(void) CHD_SYMBOL("lib_f");
+int32_t chd_start(void *memory) CHD_SYMBOL("lib_start");
+CHD_FUNCTION i64 chdu_f(void) { /* cost 100 */
+CHD_INSIDE i64 chdu_g(void) { /* cost 100 */
+END
+frames 1 "" chdu_f=384
+frames 0 "fails chdu_g;" chdu_f=384
+frames 0 "" _chdu_f=384 chdu_g=384
+frames 1 "fails chdu_f;" chdu_f=385
+frames 1 "fails chdu_f;" chdu_f=180 chdu_f.cold=189
+frames 1 "fails chdu_f;" chdu_f.cold=16
+frames 1 "" chdu_f=0 _lib_f=8000 chd_body_3=8352 chd_body_4=8352
+frames 1 "wrong export 3 16385 16384;" chdu_f=0 _lib_f=8000 chd_body_3=8353
+frames 1 "wrong export 3 16385 16384;" chdu_f=0 chd_export_3.part.0=8000 chd_body_3=8353
+frames 1 "" chdu_f=0 lib_start=8000 chd_start_with=8352 chd_constants=32752
+frames 1 "wrong start 16385 16384;" chdu_f=0 lib_start=8000 chd_start_with=8353
+frames 1 "wrong constants 49153 49152;" chdu_f=0 lib_start=8000 chd_start_with=8352 chd_constants=32753
+frames 1 "wrong runtime 16385 16384;" chdu_f=0 chd_put=8000 chd_stop=8353
+frames 1 "$(printf 'wrong a.c:1:other\t16\tstatic;')" chdu_f=0 other=16
 exit $failed

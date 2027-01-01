@@ -260,7 +260,7 @@ fn compile(
         edges: alloc_pool(mut work, inlining.edge_capacity(length)),
         queue: alloc_pool(mut work, program.declaration_capacity(length)),
     }
-    inlining.choose(tokens, tree, mut facts, mut calls)
+    inlining.choose(source, parts, tokens, tree, mut facts, mut calls)
     program.find_lines(source, parts, mut facts)
     emit.write_program(source, path, parts, tokens, tree, facts, around.sorted, mut out, mut used)
     return 0

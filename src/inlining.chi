@@ -2,6 +2,7 @@
 // by who starts the C compiler (cc.sh), which takes the C without this if one is too large.
 
 import lexer
+import modules
 import parser
 import program
 
@@ -48,7 +49,14 @@ pub fn pool_bytes(length: i64) -> i64 {
     return program.declaration_capacity(length) * (32 + 12 + 4 + 12) + edge_capacity(length) * (16 + 12)
 }
 
-pub fn choose(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls) {
+pub fn choose(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    calls: mut Calls,
+) {
     for i in 0..i32(facts.declarations.rows.len) {
         let declared = facts.declarations.rows[i]
         var count: i32 = 0
@@ -64,6 +72,7 @@ pub fn choose(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut p
             drop insert(mut calls.queue, i)
         }
     }
+    sort(source, parts, tokens, tree, facts, mut calls.queue)
     var at = 0
     for at < calls.queue.rows.len {
         let function = calls.queue.rows[at]
@@ -73,6 +82,96 @@ pub fn choose(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut p
         }
         at += 1
     }
+}
+
+// Puts the functions into the order of the bytes of their names in C. This is a heap: the last one of the part that is a heap
+// goes to its place at the end, until nothing is left of it.
+fn sort(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    queue: mut Pool[i32],
+) {
+    var start = queue.rows.len / 2
+    var end = queue.rows.len
+    for end > 1 {
+        if start > 0 {
+            start -= 1
+        } else {
+            end -= 1
+            let last = queue.rows[end]
+            queue.rows[end] = queue.rows[0]
+            queue.rows[0] = last
+        }
+        // The one at `start` goes down until none below it comes later.
+        let moved = queue.rows[start]
+        var at = start
+        for 2 * at + 1 < end {
+            var child = 2 * at + 1
+            if child + 1 < end and is_before(source, parts, tokens, tree, facts, queue.rows[child], queue.rows[child + 1]) {
+                child += 1
+            }
+            if not is_before(source, parts, tokens, tree, facts, moved, queue.rows[child]) {
+                break
+            }
+            queue.rows[at] = queue.rows[child]
+            at = child
+        }
+        queue.rows[at] = moved
+    }
+}
+
+// Whether the name of one function in C comes before that of another one (14.2, 23.15). No two are the same.
+fn is_before(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    one: i32,
+    other: i32,
+) -> bool {
+    var i = 0
+    for {
+        let a = byte_of_name(source, parts, tokens, tree, facts, one, i)
+        let b = byte_of_name(source, parts, tokens, tree, facts, other, i)
+        if a != b or a == 0 {
+            return a < b
+        }
+        i += 1
+    }
+}
+
+// The byte at `at` of the name in C after `chdu_`, or 0 behind its end: `m__f` for the function `f` of the module `m`,
+// and `f` in the main one.
+fn byte_of_name(
+    source: ref []u8,
+    parts: ref []modules.Module,
+    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    function: i32,
+    at: i64,
+) -> u8 {
+    let declared = facts.declarations.rows[function]
+    var i = at
+    if declared.file > 0 {
+        let module_length = i64(parts[declared.file].name_length)
+        if i < module_length {
+            return source[i64(parts[declared.file].name) + i]
+        }
+        i -= module_length + 2
+        if i < 0 {
+            return '_'
+        }
+    }
+    let name = tokens.rows[tree.nodes.rows[declared.node].name]
+    if i >= i64(name.length) {
+        return 0
+    }
+    return source[i64(name.start) + i]
 }
 
 // From the first token of a declaration to its last one, without the ends of lines.

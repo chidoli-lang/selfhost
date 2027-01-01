@@ -37,10 +37,16 @@ trap 'rm -rf "${temp:?}"' EXIT
 
 # try <attempt> <file.c> <number for CHD_ATTEMPT>: gives 0 if this attempt is taken.
 try() {
+    rm -f "$temp/a.o" "$temp/a.su" "$temp/frames"
     # shellcheck disable=SC2086
     $cc $flags "-DCHD_ATTEMPT=$3" -c "$2" -o "$temp/a.o" 2> "$temp/message" || return 1
     [ "$1" -ne 1 ] || [ ! -s "$temp/message" ] || return 1
-    LC_ALL=C awk -f "$here/frames.awk" "$2" "$temp/a.su" > "$temp/frames"
+    # Without reports nothing is checked, whatever the C compiler says.
+    [ -s "$temp/a.o" ] && [ -s "$temp/a.su" ] || {
+        echo "cc.sh: no object file, or no report of the frames (-fstack-usage)" >> "$temp/message"
+        return 1
+    }
+    LC_ALL=C awk -v "inside=$(($3 == 1))" -f "$here/frames.awk" "$2" "$temp/a.su" > "$temp/frames" || return 1
     ! grep -q '^fails\|^wrong' "$temp/frames"
 }
 attempt=1
@@ -53,7 +59,7 @@ grep -q '^CHD_INSIDE ' "$1" && try 1 "$1" 1 || {
 } || {
     attempt=4
     # An error in the C, not a large frame.
-    [ -s "$temp/frames" ] && [ -s "$temp/a.o" ] || { cat "$temp/message" >&2; exit 3; }
+    [ -s "$temp/frames" ] || { cat "$temp/message" >&2; exit 3; }
     awk -v list="$(sed -n 's/^fails //p' "$temp/frames" | tr '\n' ' ')" '
         BEGIN {
             n = split(list, names, " ")
@@ -77,5 +83,9 @@ cat "$temp/message" >&2
 if [ $library = yes ]; then
     cp "$temp/a.o" "$3"
 else
-    $cc -pthread "$temp/a.o" -o "$3" -lm
+    $cc -pthread "$temp/a.o" -o "$temp/a" -lm && [ -s "$temp/a" ] || {
+        echo "cc.sh: the program was not linked" >&2
+        exit 3
+    }
+    cp "$temp/a" "$3"
 fi
