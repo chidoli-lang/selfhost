@@ -81,14 +81,16 @@ middle of a call. So the host program (`src/compile.c`) has the loop over the fi
 each one which others are needed:
 
 1. The host reads the main module into one buffer.
-2. It calls `compile_next`, which checks the file that was added last (phases 1 to 3). The result is the line of an
-   error, which ends everything, or nothing. Then the modules that this file imports, and that no file before it
-   imports, are at the end of a list: each with the place of its name in the text.
-3. For the next one in the list the host looks for the entry `name.chi` in the directory of the main module, and adds
+2. It asks for the length of the **head** of the file that was added last, with `compile_head_length`: all lines before
+   the first one that is no import and no comment. All imports of a right file stand there (23.1).
+3. It calls `compile_next`, which reads only this head. Then the modules that this file imports, and that no file before
+   it imports, are at the end of a list: each with the place of its name in the text.
+4. For the next one in the list the host looks for the entry `name.chi` in the directory of the main module, and adds
    the file to the buffer. The entries are compared byte for byte, because a file system that does not see letter case would
    open `A.chi` for `import a`. If there is none, the length of this row becomes -1, which is no error yet (E3008
    belongs to phase 4). Back to 2, until the list ends.
-4. It calls `compile_run` with the whole text and the list.
+5. It calls `compile_run` with the whole text and the list. Only this call reads whole files, each one once, in the order
+   of the list, and it stops at the first one with an error of phases 1 to 3.
 
 Everything about the language stays in Chidoli: what a name may be, what was imported already, the order and the limits.
 The host knows only files. `src/modules.chi` holds the list.
@@ -98,10 +100,21 @@ declarations in one pool each. A token keeps its place in the whole text and its
 Only what writes a place turns the line into a file and a line in it. So "the order of the files" is the order of the
 rows everywhere, and no later pass has a loop over files.
 
-**Each file is read twice**, once alone in step 2 and once in step 4. A call gets its memory from the work block,
-and nothing in it lives on to the next call. A struct with pools that C keeps (35.3) would save the second time. But
-its pools need their size when the first file is known, for files that may follow. What it costs is in the
-[log](../log/9-compiles-itself.md#speed-and-memory).
+**Each file is read once**, except for its head. A call gets its memory from the work block, and nothing in it lives on to
+the next call, so a file that is read before the last one is known must be read again. The head is read in the same way as a
+file, by the same lexer and parser: no token goes over the end of a line, so they find there what they find in the whole file.
+
+**The order of errors** is that of 23.3, also though files are opened now before the ones in front of them are checked:
+
+- Errors in a head say nothing while the files are looked for. `compile_run` finds them again, in their place in the order.
+- A file with an error may bring others into the list. They come after it, so nobody sees them.
+- A file that cannot be read ends the search, and the host only notes it. `compile_run` looks for errors in the files before it
+  (the purpose `for_reading`). Without one, the host prints what it noted.
+- The place of an import that is one module too many is noted in the row of its file, because an error of the
+  lexer in this file goes before it, and one of the parser after it.
+- When the buffer is full, every file after that is empty. They come after the one that is too large, which has the error.
+
+What this brought is in the [log](../log/9b-one-reading.md).
 
 ## Comparison with the official compiler
 

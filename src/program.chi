@@ -159,6 +159,9 @@ pub let for_check: Purpose = 2
 // Only what C sees of its exports (35.5).
 pub let for_header: Purpose = 3
 
+// Only its errors of phases 1 to 3, because the file after the last one cannot be read.
+pub let for_reading: Purpose = 4
+
 pub struct Facts {
     purpose: Purpose
     nodes: Pool[Fact]

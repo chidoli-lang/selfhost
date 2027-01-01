@@ -24,14 +24,13 @@
 /* Not an answer about the program: the compiler itself has failed. */
 #define FAILED 4
 
-/* The lines about one file: its error, or none. */
-#define LINE 1024
-
 static const char *path;
 
 /* What to write: a row of `options`, which is the number in program.chi. */
 static int32_t purpose;
 static const char *const options[] = {"", "--library", "--check", "--header"};
+/* The same for a program with a file that cannot be read. It has no option. */
+#define ONLY_READING 4
 
 static int fail(const char *what, int32_t status) {
   fprintf(stderr, "compile: %s failed with %d\n", what, (int)status);
@@ -55,24 +54,40 @@ static int32_t start(int64_t size) {
   return compile_start(work, work_size, STACK);
 }
 
+/* The file or directory that cannot be read, and the number of the error, or 0 for what is not a file. An error in a
+   file before it goes first (23.3), so nothing is printed before the program was read. */
+static char *unreadable;
+static int unreadable_error;
+
+static int note_unreadable(const char *name, int error) {
+  size_t bytes = strlen(name) + 1;
+  unreadable = malloc(bytes);
+  if (unreadable == NULL) return fail("malloc", 0);
+  memcpy(unreadable, name, bytes);
+  unreadable_error = error;
+  return 2;
+}
+
+static int print_unreadable(void) {
+  if (unreadable_error == 0) {
+    fprintf(stderr, "compile: %s is not a file\n", unreadable);
+  } else {
+    fprintf(stderr, "%s: %s\n", unreadable, strerror(unreadable_error));
+  }
+  return 2;
+}
+
 /* Adds a file to the text. Gives 0, or 2 for one that cannot be read. */
 static int read_file(const char *name) {
   /* Only a file is read (12.3): the opening of a pipe would wait for someone who writes. */
   struct stat status;
-  if (stat(name, &status) == 0 && !S_ISREG(status.st_mode)) {
-    fprintf(stderr, "compile: %s is not a file\n", name);
-    return 2;
-  }
+  if (stat(name, &status) == 0 && !S_ISREG(status.st_mode)) return note_unreadable(name, 0);
   FILE *file = fopen(name, "rb");
-  if (file == NULL) {
-    perror(name);
-    return 2;
-  }
+  if (file == NULL) return note_unreadable(name, errno);
   length += fread(text + length, 1, MOST - length, file);
-  int bad = ferror(file);
-  if (bad) perror(name);
+  int result = ferror(file) ? note_unreadable(name, errno) : 0;
   fclose(file);
-  return bad ? 2 : 0;
+  return result;
 }
 
 /* Whether the directory has an entry with exactly this name (23.2): opening the file would not tell, where the
@@ -105,8 +120,7 @@ static int read_module(struct modules_Module *part) {
   int found = has_entry(directory == 0 ? "." : name, entry);
   int result = 0;
   if (found < 0) {
-    perror(directory == 0 ? "." : name);
-    result = 2;
+    result = note_unreadable(directory == 0 ? "." : name, errno);
   } else if (found) {
     memcpy(name + directory, entry, name_length + 5);
     result = read_file(name);
@@ -123,29 +137,27 @@ static int print(const uint8_t *bytes, int64_t size) {
   return FAILED;
 }
 
-/* Reads the program: each file is checked before the next one is read (23.3). */
+/* Brings the files of the program into the text. Of each one only the head is read, for what it imports. It ends
+   early at one that cannot be read, which is not in the count. */
 static int read_program(struct modules_Module *parts, int64_t *count) {
-  *count = 1;
-  for (int64_t i = 0; i < *count; i++) {
+  int64_t known = 1;
+  for (*count = 0; *count < known; ++*count) {
+    int64_t i = *count;
     parts[i].start = (int64_t)length;
     int result = i == 0 ? read_file(path) : read_module(&parts[i]);
     if (result != 0) return result;
     if (i == 0) parts[i].length = (int64_t)length;
     if (parts[i].length < 0) continue;
-
-    int64_t size = 0, used = 0;
-    int32_t status = compile_next_bytes(parts[i].length, &size);
+    int64_t head = 0, size = 0;
+    int32_t status = compile_head_length(text, (int64_t)length, parts[i].start, &head);
+    if (status != 0) return fail("compile_head_length", status);
+    status = compile_next_bytes(head, &size);
     if (status != 0) return fail("compile_next_bytes", status);
     status = start(size);
     if (status != 0) return fail("compile_start", status);
-    uint8_t line[LINE];
-    status = compile_next(text, (int64_t)length, (const uint8_t *)path, (int64_t)strlen(path), parts, MODULES, i,
-                          count, line, sizeof line, &used);
+    status = compile_next(text, (int64_t)length, (const uint8_t *)path, (int64_t)strlen(path), parts, MODULES, i, head,
+                          &known);
     if (status != 0) return fail("compile_next", status);
-    if (used > 0) {
-      result = print(line, used);
-      return result == 0 ? 1 : result;
-    }
   }
   return 0;
 }
@@ -159,7 +171,12 @@ static int run(void) {
   if (status != 0) return fail("compile_start", status);
   int64_t count = 0;
   int answer = read_program(parts, &count);
-  if (answer != 0) return answer;
+  if (answer == 2) {
+    if (count == 0) return print_unreadable();
+    purpose = ONLY_READING;
+  } else if (answer != 0) {
+    return answer;
+  }
 
   int64_t work_bytes = 0, out_bytes = 0, path_length = (int64_t)strlen(path);
   status = compile_work_bytes((int64_t)length, &work_bytes);
@@ -180,6 +197,7 @@ static int run(void) {
   free(out);
   free(work);
   free(text);
+  if (printed == 0 && result == 0 && purpose == ONLY_READING) return print_unreadable();
   return printed != 0 ? printed : result;
 }
 

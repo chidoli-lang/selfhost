@@ -29,16 +29,20 @@ let status_errors: i32 = 1
 
 let status_unsupported: i32 = 3
 
-// Reading the files.
+// Finding the files.
 //
-// The size of the work block for `compile_next` with a file of `length` bytes: an arena for all, and in it one for the
-// file alone, which begins at a multiple of 8.
+// The length of the head of the last file in `text`, which begins at `start`.
+export "compile_head_length" fn head_length(text: ref []u8, start: i64) -> i64 {
+    return modules.head_length(text, start)
+}
+
+// The size of the work block for `compile_next` with a head of `length` bytes.
 export "compile_next_bytes" fn next_bytes(length: i64) -> i64 {
-    return next_arena(length) + 8 + modules.file_bytes(length)
+    return next_arena(length) + 8
 }
 
 fn next_arena(length: i64) -> i64 {
-    return reading_bytes(length) + symbols.pool_bytes(length + modules.max_modules)
+    return reading_bytes(length) + length + symbols.pool_bytes(length + modules.max_modules)
 }
 
 // The tokens and the tree of files that have `length` bytes together.
@@ -47,18 +51,16 @@ fn reading_bytes(length: i64) -> i64 {
     return lexer.pool_bytes(most) + parser.pool_bytes(length) + 64
 }
 
-// Checks the file of module `row`, the last one in `text`, for errors of phases 1 to 3, and adds the modules that
-// it is the first one to import to the `count` that are known. It writes an error and gives the length of this text.
+// Adds the modules that the file of module `row`, the last one in `text`, is the first one to import to the `count`
+// that are known. `length` is that of its head.
 export "compile_next" fn next(
     text: ref []u8,
     path: ref []u8,
     parts: mut []modules.Module,
     row: i64,
+    length: i64,
     count: mut i64,
-    out: mut []u8,
-) -> i64 {
-    var used = 0
-    let length = parts[row].length
+) {
     arena work(next_arena(length)) {
         var found = lexer.Tokens{
             tokens: alloc_pool(mut work, lexer.token_capacity(length)),
@@ -70,12 +72,10 @@ export "compile_next" fn next(
             last: parser.nothing,
             state: parser.start(0, length),
         }
-        var fault: Option[lexer.Fault] = None
-        match modules.read(text, mut parts, row, mut found, mut tree, mut work) {
+        match modules.read_head(text, parts[row].start, length, mut found, mut tree, mut work) {
             Ok {}
-            Err(wrong) {
-                fault = Some(wrong)
-            }
+            // `read` finds it again. The imports before it count (23.3).
+            Err(wrong) {}
         }
         // Without a node there is no import.
         if tree.nodes.rows.len > 0 {
@@ -85,21 +85,9 @@ export "compile_next" fn next(
                 words: alloc_pool(mut work, symbols.word_capacity()),
             }
             symbols.begin(mut names, length + modules.max_modules)
-            let start = parts[row].start
-            match modules.find_wanted(text, path, start, found.tokens, tree, mut parts, mut count, mut names) {
-                Ok {}
-                Err(wrong) {
-                    fault = Some(wrong)
-                }
-            }
-        }
-        if fault is Some(wrong) {
-            let start = parts[row].start
-            output.write_error(wrong.code, lexer.place_of(text, start, start + wrong.at), mut out, mut used)
-            end_line(text, parts, i32(row), mut out, mut used)
+            modules.find_wanted(text, path, row, found.tokens, tree, mut parts, mut count, mut names)
         }
     }
-    return used
 }
 
 // The file of an error or of something not taken in, if it is not the main module.
@@ -137,8 +125,8 @@ export "compile_text_bytes" fn text_bytes(length: i64, path_length: i64, count: 
     return emit.capacity(length, path_length, count)
 }
 
-// Writes the text and gives its length. `status` is the exit code of docs/compiler.md. `parts` are all modules, after
-// `compile_next` found no error in any.
+// Writes the text and gives its length. `status` is the exit code of docs/compiler.md. `parts` are all modules,
+// or for the purpose `for_reading` only those before the first file that cannot be read.
 export "compile_run" fn run(
     text: ref []u8,
     path: ref []u8,
@@ -165,10 +153,17 @@ export "compile_run" fn run(
             match modules.read(text, mut parts, i, mut found, mut tree, mut work) {
                 Ok {}
                 Err(wrong) {
-                    // It was read before without an error.
-                    assert(wrong.code == 0)
+                    // The files after this one do not matter (23.3).
+                    let start = parts[i].start
+                    output.write_error(wrong.code, lexer.place_of(text, start, start + wrong.at), mut out, mut used)
+                    end_line(text, parts, i32(i), mut out, mut used)
+                    status = status_errors
+                    return used
                 }
             }
+        }
+        if purpose == i32(program.for_reading) {
+            return used
         }
         status = compile(text, path, parts, program.Purpose(purpose), found.tokens, tree, mut work, mut out, mut used)
     }
