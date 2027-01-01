@@ -151,11 +151,11 @@ pub struct Name {
 }
 
 pub struct Names {
-    list: Pool[Name]
+    list: List[Name]
     // From a hash to the last name with it, a row of `list`, or `nothing`; the others follow by
     // `next`. The number of heads is a power of 2.
-    heads: Pool[i32]
-    words: Pool[u8]
+    heads: []i32
+    words: List[u8]
 }
 
 // The number of names that a source of `length` bytes has at most.
@@ -163,7 +163,7 @@ fn name_capacity(length: i64) -> i64 {
     return parser.node_capacity(length) + i64(name_first_own)
 }
 
-// Every head is filled at the start, so there are never more than this. The largest source can have
+// Every head has a value at the start, so there are never more than this. The largest source can have
 // 15 names for each one then, but few files have as many names as that.
 let max_heads = 65536
 
@@ -183,17 +183,14 @@ pub fn word_capacity() -> i64 {
     return max_words
 }
 
-// The bytes of the three pools in an arena.
-pub fn pool_bytes(length: i64) -> i64 {
-    return name_capacity(length) * (24 + 12) + head_capacity(length) * (4 + 12) + max_words * (1 + 12) + 48
+// The bytes of the three tables in an arena.
+pub fn table_bytes(length: i64) -> i64 {
+    return name_capacity(length) * 24 + head_capacity(length) * 4 + max_words + 48
 }
 
-// Fills `names`, which is empty and has the capacities above, with the predeclared
+// Fills `names`, which has the capacities above and only empty chains, with the predeclared
 // names, `main`, `len` and `rows`.
-pub fn begin(names: mut Names, length: i64) {
-    for i in 0..head_capacity(length) {
-        drop insert(mut names.heads, parser.nothing)
-    }
+pub fn begin(names: mut Names) {
     // A string cannot be stored, so there can be no array of these words. Their order
     // is that of the constants above.
     add_words(mut names, "i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool print assert select ")
@@ -208,21 +205,21 @@ pub fn begin(names: mut Names, length: i64) {
     add_words(mut names, "Vec2 Vec3 Vec4 dot cross sqrt ")
     add_words(mut names, "f32x4 f32x8 i32x4 i32x8 u32x4 u32x8 f64x4 f64x8 boolx4 boolx8 ")
     add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main len rows - ")
-    assert(names.list.rows.len == i64(name_first_own))
+    assert(names.list.len == i64(name_first_own))
 }
 
 // Each word ends with a blank. They are all different, so nothing is compared.
 fn add_words(names: mut Names, text: ref str) {
     var hash = lexer.hash_start
-    var start = i32(names.words.rows.len)
+    var start = i32(names.words.len)
     for i in 0..text.len {
         if text[i] != ' ' {
             hash = lexer.hash_step(hash, text[i])
-            drop insert(mut names.words, text[i])
+            append(mut names.words, text[i])
         } else {
-            let end = i32(names.words.rows.len)
+            let end = i32(names.words.len)
             // The names of types and of cases are no names for a field (4.1).
-            let snake = names.words.rows[start] >= 'a'
+            let snake = names.words[start] >= 'a'
             let head = head_of(names, hash)
             drop add_name(mut names, head, start, end - start, snake, not snake)
             hash = lexer.hash_start
@@ -233,35 +230,35 @@ fn add_words(names: mut Names, text: ref str) {
 
 fn head_of(names: ref Names, hash: u32) -> i64 {
     // The low bits of this hash depend on few bits of each byte.
-    return i64(hash ^ hash >> 15) & names.heads.rows.len - 1
+    return i64(hash ^ hash >> 15) & names.heads.len - 1
 }
 
 // Adds a name to the chain of this head.
 fn add_name(names: mut Names, head: i64, start: i32, length: i32, snake: bool, pascal: bool) -> i32 {
-    let row = i32(names.list.rows.len)
+    let row = i32(names.list.len)
     let name = Name{
         start: start,
         length: length,
-        next: names.heads.rows[head],
+        next: names.heads[head],
         file: parser.nothing,
         local: parser.nothing,
         snake: snake,
         pascal: pascal,
     }
-    drop insert(mut names.list, name)
-    names.heads.rows[head] = row
+    append(mut names.list, name)
+    names.heads[head] = row
     return row
 }
 
 // The number of the name that this token is.
 pub fn number_of(source: ref []u8, token: lexer.Token, names: mut Names) -> i32 {
     let head = head_of(names, token.hash)
-    var row = names.heads.rows[head]
+    var row = names.heads[head]
     for row != parser.nothing {
-        let name = names.list.rows[row]
+        let name = names.list[row]
         if name.length == token.length {
             if row < name_first_own {
-                if same_bytes(names.words.rows, name.start, source, token.start, token.length) {
+                if same_bytes(names.words, name.start, source, token.start, token.length) {
                     return row
                 }
             } else if same_bytes(source, name.start, source, token.start, token.length) {

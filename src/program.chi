@@ -121,7 +121,7 @@ pub struct Declaration {
     // The error that is reported for it.
     fault: Fault
     // The first constant of its cycle of 6.10, or for a struct or a union the first one of its cycle of
-    // 5.4, as a row of this pool; `nothing` without a cycle.
+    // 5.4, as a row of this list; `nothing` without a cycle.
     cycle: i32
     // The length of an array needs the value of this constant.
     needed: bool
@@ -166,16 +166,16 @@ pub let for_reading: Purpose = 4
 
 pub struct Facts {
     purpose: Purpose
-    nodes: Pool[Fact]
-    declarations: Pool[Declaration]
-    files: Pool[File]
+    nodes: List[Fact]
+    declarations: List[Declaration]
+    files: List[File]
     // See types.chi.
-    types: Pool[types.Row]
-    fields: Pool[types.Field]
-    found: Pool[pairs.Pair]
-    finished: Pool[types.Type]
+    types: List[types.Row]
+    fields: List[types.Field]
+    found: List[pairs.Pair]
+    finished: List[types.Type]
     // Where each line of all files begins, for the columns. Filled by `find_lines`.
-    lines: Pool[i32]
+    lines: List[i32]
     // The first declaration of the main module with the name `main` that is not a valid one, or `nothing` (4.7).
     wrong_main: i32
     // The code of the error for what the main module has not, or 0: a `main`, whose name is a doubtful one
@@ -193,10 +193,10 @@ pub fn declaration_capacity(length: i64) -> i64 {
     return parser.node_capacity(length) / 2 + 1
 }
 
-pub fn pool_bytes(length: i64) -> i64 {
-    let nodes = parser.node_capacity(length) * (56 + 12) + declaration_capacity(length) * (56 + 12)
-    let lines = line_capacity(length) * (4 + 12) + modules.max_modules * (16 + 12)
-    return nodes + types.pool_bytes(length) + lines + 64
+pub fn table_bytes(length: i64) -> i64 {
+    let nodes = parser.node_capacity(length) * 56 + declaration_capacity(length) * 56
+    let lines = line_capacity(length) * 4 + modules.max_modules * 16
+    return nodes + types.table_bytes(length) + lines + 64
 }
 
 pub fn line_capacity(length: i64) -> i64 {
@@ -209,14 +209,14 @@ pub fn begin(
     source: ref []u8,
     path: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: mut symbols.Names,
     facts: mut Facts,
 ) {
     modules.number(source, parts, parts.len, mut names)
-    for i in 0..tree.nodes.rows.len {
-        let node = tree.nodes.rows[i]
+    for i in 0..tree.nodes.len {
+        let node = tree.nodes[i]
         var fact = Fact{
             whole: 0,
             number: 0.0,
@@ -239,21 +239,21 @@ pub fn begin(
             constant: false,
             known: false,
         }
-        if node.name != parser.nothing and tokens.rows[node.name].kind == lexer.kind_name {
-            fact.id = symbols.number_of(source, tokens.rows[node.name], mut names)
+        if node.name != parser.nothing and tokens[node.name].kind == lexer.kind_name {
+            fact.id = symbols.number_of(source, tokens[node.name], mut names)
         }
         if node.kind == parser.node_value {
-            fact.case_id = symbols.number_of(source, tokens.rows[case_token(tokens, node)], mut names)
+            fact.case_id = symbols.number_of(source, tokens[case_token(tokens, node)], mut names)
         } else if node.kind == parser.node_pattern {
             let named = has_union(tokens, node)
             fact.symbol = select(named or parser.has_module(tokens, node), fact.id, parser.nothing)
             if named or fact.symbol == parser.nothing {
                 // After a module and a name alone there is no case.
-                fact.case_id = symbols.number_of(source, tokens.rows[case_token(tokens, node)], mut names)
+                fact.case_id = symbols.number_of(source, tokens[case_token(tokens, node)], mut names)
             }
             fact.id = parser.nothing
             if has_payload_name(tokens, node) {
-                fact.id = symbols.number_of(source, tokens.rows[payload_token(node)], mut names)
+                fact.id = symbols.number_of(source, tokens[payload_token(node)], mut names)
             }
         }
         // The parser makes the operands of an expression before the expression.
@@ -261,24 +261,24 @@ pub fn begin(
             fact.literal = true
             fact.float = node.kind == parser.node_float
         } else if node.kind == parser.node_paren or node.kind == parser.node_unary {
-            let operator = tokens.rows[node.first].kind
-            let operand = facts.nodes.rows[node.child]
+            let operator = tokens[node.first].kind
+            let operand = facts.nodes[node.child]
             fact.literal = operand.literal and operator != lexer.kind_not
             fact.float = operand.float
         } else if node.kind == parser.node_binary {
-            let left = facts.nodes.rows[node.child]
-            let right = facts.nodes.rows[tree.nodes.rows[node.child].next]
-            fact.literal = left.literal and right.literal and is_arithmetic(tokens.rows[node.name].kind)
+            let left = facts.nodes[node.child]
+            let right = facts.nodes[tree.nodes[node.child].next]
+            fact.literal = left.literal and right.literal and is_arithmetic(tokens[node.name].kind)
             fact.float = left.float or right.float
         }
-        drop insert(mut facts.nodes, fact)
+        append(mut facts.nodes, fact)
     }
     find_declarations(source, path, parts, tokens, tree, names, mut facts)
-    let count = facts.declarations.rows.len
+    let count = facts.declarations.len
     for i in 0..count {
-        let declaration = facts.declarations.rows[i]
+        let declaration = facts.declarations[i]
         for node in declaration.first..declaration.node {
-            if names_declaration(tree.nodes.rows[node].kind) {
+            if names_declaration(tree.nodes[node].kind) {
                 find_declared(source, tokens, tree, declaration.file, node, mut names, mut facts)
             }
         }
@@ -294,32 +294,32 @@ fn names_declaration(kind: parser.NodeKind) -> bool {
 // Finds which declaration a node names, visible or not.
 fn find_declared(
     source: ref []u8,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     file: i32,
     node: i32,
     names: mut symbols.Names,
     facts: mut Facts,
 ) {
-    let here = tree.nodes.rows[node]
-    let id = select(here.kind == parser.node_pattern, facts.nodes.rows[node].symbol, facts.nodes.rows[node].id)
+    let here = tree.nodes[node]
+    let id = select(here.kind == parser.node_pattern, facts.nodes[node].symbol, facts.nodes[node].id)
     var place = file
     if parser.has_module(tokens, here) {
         // The parser has seen that this is the name of an import, and imports come first.
-        let before = symbols.number_of(source, tokens.rows[here.first], mut names)
+        let before = symbols.number_of(source, tokens[here.first], mut names)
         let import_row = declared_in(facts, file, before)
-        facts.nodes.rows[node].prefix = import_row
+        facts.nodes[node].prefix = import_row
         if id < symbols.name_clock_end and here.kind != parser.node_pattern {
-            facts.nodes.rows[node].id = symbols.name_outside
+            facts.nodes[node].id = symbols.name_outside
         }
-        place = facts.declarations.rows[import_row].target
+        place = facts.declarations[import_row].target
         if place == parser.nothing {
             return
         }
     } else if id < symbols.name_clock_end {
         return
     }
-    facts.nodes.rows[node].declared = declared_in(facts, place, id)
+    facts.nodes[node].declared = declared_in(facts, place, id)
 }
 
 // The first declaration in a module with this name (4.2), or `nothing`.
@@ -331,14 +331,14 @@ pub fn declared_in(facts: ref Facts, file: i32, id: i32) -> i32 {
 let first_key: i32 = -2000000000
 
 // The parser makes the parts before the whole, so they are known.
-fn is_plain(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref Facts, node: parser.Node) -> bool {
+fn is_plain(tokens: ref []lexer.Token, tree: ref parser.Tree, facts: ref Facts, node: parser.Node) -> bool {
     let kind = node.kind
     if kind == parser.node_int or kind == parser.node_float or kind == parser.node_bool or kind == parser.node_byte {
         return true
     }
     if kind == parser.node_unary {
-        let number = tree.nodes.rows[node.child].kind
-        let negative = tokens.rows[node.name].kind == lexer.kind_minus
+        let number = tree.nodes[node.child].kind
+        let negative = tokens[node.name].kind == lexer.kind_minus
         return negative and (number == parser.node_int or number == parser.node_float)
     }
     if kind != parser.node_paren and kind != parser.node_init and kind != parser.node_array and kind != parser.node_struct_lit {
@@ -346,26 +346,26 @@ fn is_plain(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref Fac
     }
     var child = node.child
     for child != parser.nothing {
-        if not facts.nodes.rows[child].plain {
+        if not facts.nodes[child].plain {
             return false
         }
-        child = tree.nodes.rows[child].next
+        child = tree.nodes[child].next
     }
     return true
 }
 
 // Whether the case of a pattern stands after the name of a union.
-pub fn has_union(tokens: ref Pool[lexer.Token], pattern: parser.Node) -> bool {
-    return pattern.name < pattern.last and tokens.rows[pattern.name + 1].kind == lexer.kind_dot
+pub fn has_union(tokens: ref []lexer.Token, pattern: parser.Node) -> bool {
+    return pattern.name < pattern.last and tokens[pattern.name + 1].kind == lexer.kind_dot
 }
 
 // The name of the case in a `Union.Case` or a pattern.
-pub fn case_token(tokens: ref Pool[lexer.Token], node: parser.Node) -> i32 {
+pub fn case_token(tokens: ref []lexer.Token, node: parser.Node) -> i32 {
     return select(has_union(tokens, node), node.name + 2, node.name)
 }
 
 // Whether a name for the payload stands in a pattern, or parentheses after a `Union.Case`.
-pub fn has_payload_name(tokens: ref Pool[lexer.Token], node: parser.Node) -> bool {
+pub fn has_payload_name(tokens: ref []lexer.Token, node: parser.Node) -> bool {
     return case_token(tokens, node) < node.last
 }
 
@@ -385,11 +385,11 @@ pub fn is_comparison(operator: lexer.Kind) -> bool {
 }
 
 // Whether this is an `and` or an `or`.
-pub fn is_logic(tokens: ref Pool[lexer.Token], node: parser.Node) -> bool {
+pub fn is_logic(tokens: ref []lexer.Token, node: parser.Node) -> bool {
     if node.kind != parser.node_binary {
         return false
     }
-    let operator = tokens.rows[node.name].kind
+    let operator = tokens[node.name].kind
     return operator == lexer.kind_and or operator == lexer.kind_or
 }
 
@@ -400,57 +400,57 @@ pub fn is_type(kind: parser.NodeKind) -> bool {
 // The types in the type `top`, each one before those in it: the one after `node`, or `nothing`. Their rows have no
 // such order: the parser makes an array before its elements, and a type with brackets after them.
 pub fn next_type(tree: ref parser.Tree, node: i32, top: i32) -> i32 {
-    var at = tree.nodes.rows[node].child
-    if at != parser.nothing and tree.nodes.rows[node].kind == parser.node_array_type {
+    var at = tree.nodes[node].child
+    if at != parser.nothing and tree.nodes[node].kind == parser.node_array_type {
         // Its first child is the length.
-        at = tree.nodes.rows[at].next
+        at = tree.nodes[at].next
     }
     if at != parser.nothing {
         return at
     }
     at = node
     for at != top {
-        if tree.nodes.rows[at].next != parser.nothing {
-            return tree.nodes.rows[at].next
+        if tree.nodes[at].next != parser.nothing {
+            return tree.nodes[at].next
         }
-        at = tree.nodes.rows[at].parent
+        at = tree.nodes[at].parent
     }
     return parser.nothing
 }
 
 // Whether this is a type, as it is written, that names the type of its elements, but has no element in it.
 pub fn has_elements(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
-    let id = facts.nodes.rows[node].id
+    let id = facts.nodes[node].id
     let named = id == symbols.name_pool or id == symbols.name_handle or id == symbols.name_list
-    let kind = tree.nodes.rows[node].kind
+    let kind = tree.nodes[node].kind
     return kind == parser.node_slice_type or kind == parser.node_type and named
 }
 
 // The value of a `let` or `var`, or `nothing`.
 pub fn initializer(tree: ref parser.Tree, declaration: i32) -> i32 {
-    let child = tree.nodes.rows[declaration].child
-    if child != parser.nothing and is_type(tree.nodes.rows[child].kind) {
-        return tree.nodes.rows[child].next
+    let child = tree.nodes[declaration].child
+    if child != parser.nothing and is_type(tree.nodes[child].kind) {
+        return tree.nodes[child].next
     }
     return child
 }
 
 // Whether this node is a number that belongs to the `-` before it (6.3).
-pub fn is_folded(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> bool {
-    let kind = tree.nodes.rows[node].kind
+pub fn is_folded(tokens: ref []lexer.Token, tree: ref parser.Tree, node: i32) -> bool {
+    let kind = tree.nodes[node].kind
     if kind != parser.node_int and kind != parser.node_float {
         return false
     }
-    let parent = tree.nodes.rows[tree.nodes.rows[node].parent]
-    return parent.kind == parser.node_unary and tokens.rows[parent.name].kind == lexer.kind_minus
+    let parent = tree.nodes[tree.nodes[node].parent]
+    return parent.kind == parser.node_unary and tokens[parent.name].kind == lexer.kind_minus
 }
 
 // The first of the nodes of an expression: they are together, and the expression
 // itself is the last one.
 pub fn first_part(tree: ref parser.Tree, expression: i32) -> i32 {
     var node = expression
-    for tree.nodes.rows[node].child != parser.nothing {
-        node = tree.nodes.rows[node].child
+    for tree.nodes[node].child != parser.nothing {
+        node = tree.nodes[node].child
     }
     return node
 }
@@ -460,10 +460,10 @@ pub fn find_lines(source: ref []u8, parts: ref []modules.Module, facts: mut Fact
     for i in 0..parts.len {
         let part = parts[i]
         if part.length >= 0 {
-            drop insert(mut facts.lines, i32(part.start))
+            append(mut facts.lines, i32(part.start))
             for k in part.start..part.start + part.length {
                 if source[k] == '\n' {
-                    drop insert(mut facts.lines, i32(k + 1))
+                    append(mut facts.lines, i32(k + 1))
                 }
             }
         }
@@ -473,13 +473,13 @@ pub fn find_lines(source: ref []u8, parts: ref []modules.Module, facts: mut Fact
 // The column where a token begins (13.1). A line can be as long as the file, so its start is not
 // searched from the token.
 pub fn column_of(facts: ref Facts, token: lexer.Token) -> i32 {
-    return token.start - facts.lines.rows[token.line - 1] + 1
+    return token.start - facts.lines[token.line - 1] + 1
 }
 
 // The module that a token stands in.
 pub fn file_of(facts: ref Facts, token: lexer.Token) -> i32 {
-    var file = i32(facts.files.rows.len) - 1
-    for facts.files.rows[file].lines >= token.line {
+    var file = i32(facts.files.len) - 1
+    for facts.files[file].lines >= token.line {
         file -= 1
     }
     return file
@@ -490,7 +490,7 @@ fn find_declarations(
     source: ref []u8,
     path: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut Facts,
@@ -499,30 +499,30 @@ fn find_declarations(
     var node = tree.first
     for file in 0..i32(parts.len) {
         let made = File{
-            first: i32(facts.declarations.rows.len),
-            end: i32(facts.declarations.rows.len),
+            first: i32(facts.declarations.len),
+            end: i32(facts.declarations.len),
             lines: parts[file].lines,
             exists: parts[file].length >= 0,
             takes_known: false,
         }
-        drop insert(mut facts.files, made)
-        var end = tree.nodes.rows.len
+        append(mut facts.files, made)
+        var end = tree.nodes.len
         if i64(file) + 1 < parts.len {
             end = i64(parts[file + 1].nodes)
         }
         for node != parser.nothing and i64(node) < end {
             add_declaration(source, path, tokens, tree, names, file, node, first, mut facts)
             first = node + 1
-            node = tree.nodes.rows[node].next
+            node = tree.nodes[node].next
         }
-        facts.files.rows[file].end = i32(facts.declarations.rows.len)
+        facts.files[file].end = i32(facts.declarations.len)
     }
 }
 
 fn add_declaration(
     source: ref []u8,
     path: ref []u8,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     names: ref symbols.Names,
     file: i32,
@@ -530,11 +530,11 @@ fn add_declaration(
     first: i32,
     facts: mut Facts,
 ) {
-    let here = tree.nodes.rows[node]
-    let id = facts.nodes.rows[node].id
+    let here = tree.nodes[node]
+    let id = facts.nodes[node].id
     var target = parser.nothing
     if here.kind == parser.node_import and modules.is_looked_for(names, id) {
-        target = select(modules.is_main(source, tokens.rows[here.name], path), 0, names.list.rows[id].file)
+        target = select(modules.is_main(source, tokens[here.name], path), 0, names.list[id].file)
     }
     let made = Declaration{
         cost: 0,
@@ -551,12 +551,12 @@ fn add_declaration(
         file: file,
         target: target,
     }
-    let row = i32(facts.declarations.rows.len)
-    drop insert(mut facts.declarations, made)
+    let row = i32(facts.declarations.len)
+    append(mut facts.declarations, made)
     if id != parser.nothing and declared_in(facts, file, id) == parser.nothing {
         pairs.add(mut facts.found, first_key + file, id, row)
         if id < symbols.name_clock_end {
-            facts.files.rows[file].takes_known = true
+            facts.files[file].takes_known = true
         }
     }
 }
@@ -571,14 +571,14 @@ pub fn has_parts(sort: parser.NodeKind) -> bool {
 // The kind of the node of a declaration: `node_fn`, `node_struct` and so on. An exported function is one
 // like any other, but where C is concerned.
 pub fn sort_of(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> parser.NodeKind {
-    let kind = tree.nodes.rows[facts.declarations.rows[declaration].node].kind
+    let kind = tree.nodes[facts.declarations[declaration].node].kind
     return select(kind == parser.node_export, parser.node_fn, kind)
 }
 
 // Whether this is a function that C can call. In another module `export` is only an error (35.1).
 pub fn is_exported(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
-    let declared = facts.declarations.rows[declaration]
-    return declared.file == 0 and tree.nodes.rows[declared.node].kind == parser.node_export
+    let declared = facts.declarations[declaration]
+    return declared.file == 0 and tree.nodes[declared.node].kind == parser.node_export
 }
 
 // Whether only functions of the program call it, so that it can be put into them (11.8).
@@ -588,22 +588,22 @@ pub fn can_be_inlined(tree: ref parser.Tree, facts: ref Facts, declaration: i32)
 
 // Whether this is a call of a function of the program, not of a built-in one or of a type.
 pub fn calls_function(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
-    let called = facts.nodes.rows[node].symbol
-    return tree.nodes.rows[node].kind == parser.node_call and called != parser.nothing and sort_of(tree, facts, called) == parser.node_fn
+    let called = facts.nodes[node].symbol
+    return tree.nodes[node].kind == parser.node_call and called != parser.nothing and sort_of(tree, facts, called) == parser.node_fn
 }
 
 // Whether it makes a world for C (35.3). Nothing in the program can call it.
 pub fn opens_world(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
-    let result = facts.declarations.rows[declaration].kind
+    let result = facts.declarations[declaration].kind
     return is_exported(tree, facts, declaration) and types.class_of(facts.types, result) == types.class_managed
 }
 
 // The token `ref` or `mut` of a parameter, or the first one of its type.
-pub fn mode_of(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, parameter: i32) -> lexer.Kind {
-    return tokens.rows[tree.nodes.rows[parameter].name + 2].kind
+pub fn mode_of(tokens: ref []lexer.Token, tree: ref parser.Tree, parameter: i32) -> lexer.Kind {
+    return tokens[tree.nodes[parameter].name + 2].kind
 }
 
-pub fn has_mode(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, parameter: i32) -> bool {
+pub fn has_mode(tokens: ref []lexer.Token, tree: ref parser.Tree, parameter: i32) -> bool {
     let mode = mode_of(tokens, tree, parameter)
     return mode == lexer.kind_ref or mode == lexer.kind_mut
 }
@@ -617,15 +617,15 @@ pub fn is_step(kind: parser.NodeKind) -> bool {
 
 // The value or the place that an argument passes: `mut` stands before it.
 pub fn passed(tree: ref parser.Tree, argument: i32) -> i32 {
-    let marked = tree.nodes.rows[argument].kind == parser.node_mut
-    return select(marked, tree.nodes.rows[argument].child, argument)
+    let marked = tree.nodes[argument].kind == parser.node_mut
+    return select(marked, tree.nodes[argument].child, argument)
 }
 
 // The node inside of all parentheses.
 pub fn inside(tree: ref parser.Tree, expression: i32) -> i32 {
     var node = expression
-    for tree.nodes.rows[node].kind == parser.node_paren {
-        node = tree.nodes.rows[node].child
+    for tree.nodes[node].kind == parser.node_paren {
+        node = tree.nodes[node].child
     }
     return node
 }
@@ -639,8 +639,8 @@ pub fn root_of(tree: ref parser.Tree, place: i32) -> i32 {
 // parentheses.
 pub fn start_of(tree: ref parser.Tree, expression: i32) -> i32 {
     var node = inside(tree, expression)
-    for is_step(tree.nodes.rows[node].kind) {
-        node = inside(tree, tree.nodes.rows[node].child)
+    for is_step(tree.nodes[node].kind) {
+        node = inside(tree, tree.nodes[node].child)
     }
     return node
 }
@@ -649,12 +649,12 @@ pub fn start_of(tree: ref parser.Tree, expression: i32) -> i32 {
 // change nothing.
 pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
     var at = node
-    var parent = tree.nodes.rows[at].parent
-    for tree.nodes.rows[parent].kind == parser.node_paren {
+    var parent = tree.nodes[at].parent
+    for tree.nodes[parent].kind == parser.node_paren {
         at = parent
-        parent = tree.nodes.rows[at].parent
+        parent = tree.nodes[at].parent
     }
-    if is_step(tree.nodes.rows[parent].kind) and tree.nodes.rows[parent].child == at {
+    if is_step(tree.nodes[parent].kind) and tree.nodes[parent].child == at {
         return parent
     }
     return parser.nothing
@@ -662,7 +662,7 @@ pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
 
 // Whether a step is the length of an array, a string and so on. Only for a right program.
 pub fn is_length(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
-    return tree.nodes.rows[node].kind == parser.node_member and facts.nodes.rows[node].symbol == parser.nothing
+    return tree.nodes[node].kind == parser.node_member and facts.nodes[node].symbol == parser.nothing
 }
 
 // Whether the value of a place is read here, and not only its address used.

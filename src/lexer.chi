@@ -140,11 +140,11 @@ pub struct Comment {
     line: i32
 }
 
-// What the lexer finds, each pool in the order of the source. Nothing is ever
+// What the lexer finds, each list in the order of the source. Nothing is ever
 // removed, so row numbers stay valid.
 pub struct Tokens {
-    tokens: Pool[Token]
-    comments: Pool[Comment]
+    tokens: List[Token]
+    comments: List[Comment]
 }
 
 // An error: 1001 for E1001, and its offset in the source.
@@ -203,10 +203,9 @@ pub fn comment_capacity(length: i64) -> i64 {
     return length / 2
 }
 
-// The bytes that the two pools take in an arena: for each element its size and
-// 12 bytes for its slot (10.10).
-pub fn pool_bytes(length: i64) -> i64 {
-    return token_capacity(length) * (20 + 12) + comment_capacity(length) * (12 + 12) + 32
+// The bytes that the two lists take in an arena: 20 for a token, 12 for a comment.
+pub fn table_bytes(length: i64) -> i64 {
+    return token_capacity(length) * 20 + comment_capacity(length) * 12 + 32
 }
 
 // Adds the tokens of a file to `out`, which has the capacities above, and gives their number without the
@@ -306,7 +305,7 @@ fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
             kind: kind,
             class: class_lower,
         }
-        drop insert(mut out.tokens, token)
+        append(mut out.tokens, token)
     }
     s.previous = kind
     s.at = end
@@ -327,7 +326,7 @@ fn end_line(out: mut Tokens, s: mut State) {
             kind: kind_newline,
             class: class_lower,
         }
-        drop insert(mut out.tokens, token)
+        append(mut out.tokens, token)
     }
     s.previous = kind_newline
 }
@@ -417,7 +416,7 @@ fn scan_comment(source: ref []u8, out: mut Tokens, s: mut State) {
         }
     }
     if s.fault is None {
-        drop insert(mut out.comments, Comment{start: i32(start), length: i32(i - start), line: s.line})
+        append(mut out.comments, Comment{start: i32(start), length: i32(i - start), line: s.line})
     }
     s.at = i
 }

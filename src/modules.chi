@@ -1,4 +1,4 @@
-// The files of a program (23): in which order they are read, and how one file is read into the same pools
+// The files of a program (23): in which order they are read, and how one file is read into the same lists
 // as all others.
 //
 // C has the files, and this part only gets their bytes. So C asks with `find_wanted` after the head of each file
@@ -24,14 +24,14 @@ pub struct Module {
     hash: u32
     // Its tokens, without the inserted terminators.
     tokens: i32
-    // The number of lines in all files before it, and its first row in the pool of the nodes.
+    // The number of lines in all files before it, and its first row in the list of the nodes.
     lines: i32
     nodes: i32
     // Where the name of the first import stands in this file that is one module too many, or 0.
     excess: i64
 }
 
-// What reading a file needs in an arena beside the pools.
+// What reading a file needs in an arena beside the lists.
 pub fn file_bytes(length: i64) -> i64 {
     return length + 8
 }
@@ -47,7 +47,7 @@ pub fn read(
     work: mut Arena,
 ) -> Result[lexer.Fault] {
     let file = modules[row]
-    let first_token = found.tokens.rows.len
+    let first_token = found.tokens.len
     var most = lexer.Most{bytes: lexer.max_source - file.start, tokens: lexer.max_tokens}
     for i in 0..row {
         most.tokens -= i64(modules[i].tokens)
@@ -56,7 +56,7 @@ pub fn read(
     if row > 0 {
         modules[row].lines = modules[row - 1].lines + count_lines(text, modules[row - 1])
     }
-    modules[row].nodes = i32(tree.nodes.rows.len)
+    modules[row].nodes = i32(tree.nodes.len)
     if file.length < 0 {
         return Ok
     }
@@ -78,9 +78,9 @@ pub fn read(
     }
     // From now on the places are those among all files.
     let lines = modules[row].lines
-    for i in first_token..found.tokens.rows.len {
-        found.tokens.rows[i].start += i32(file.start)
-        found.tokens.rows[i].line += lines
+    for i in first_token..found.tokens.len {
+        found.tokens[i].start += i32(file.start)
+        found.tokens[i].line += lines
     }
     return result
 }
@@ -126,8 +126,8 @@ pub fn read_head(
     }
     drop lexer.scan(source, lexer.one_file, mut found)?
     let result = parser.parse(source, mut found.tokens, mut tree, mut work)
-    for i in 0..found.tokens.rows.len {
-        found.tokens.rows[i].start += i32(start)
+    for i in 0..found.tokens.len {
+        found.tokens[i].start += i32(start)
     }
     return result
 }
@@ -159,14 +159,14 @@ pub fn number(text: ref []u8, modules: ref []Module, count: i64, names: mut symb
             class: lexer.class_lower,
         }
         let id = symbols.number_of(text, token, mut names)
-        names.list.rows[id].file = i32(i)
+        names.list[id].file = i32(i)
     }
 }
 
 // Whether an import with this name leads to a file: it has no E3002 and no E3003 (23.4). A second import of
 // the same name leads to the same one.
 pub fn is_looked_for(names: ref symbols.Names, id: i32) -> bool {
-    return id >= symbols.name_clock_end and names.list.rows[id].snake
+    return id >= symbols.name_clock_end and names.list[id].snake
 }
 
 // Adds a row for each module that the file of `row` is the first to import. `tree` has the nodes of its head, and
@@ -175,25 +175,25 @@ pub fn find_wanted(
     text: ref []u8,
     path: ref []u8,
     row: i64,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     modules: mut []Module,
     count: mut i64,
     names: mut symbols.Names,
 ) {
     number(text, modules, count, mut names)
-    for i in 0..tree.nodes.rows.len {
-        let node = tree.nodes.rows[i]
+    for i in 0..tree.nodes.len {
+        let node = tree.nodes[i]
         if node.kind == parser.node_import {
-            let token = tokens.rows[node.name]
+            let token = tokens[node.name]
             let id = symbols.number_of(text, token, mut names)
-            let known = is_main(text, token, path) or names.list.rows[id].file != parser.nothing
+            let known = is_main(text, token, path) or names.list[id].file != parser.nothing
             if not known and is_looked_for(names, id) {
                 if count == max_modules {
                     modules[row].excess = i64(token.start) - modules[row].start
                     return
                 }
-                names.list.rows[id].file = i32(count)
+                names.list[id].file = i32(count)
                 modules[count] = Module{
                     start: 0,
                     length: -1,

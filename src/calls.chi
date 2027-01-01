@@ -37,7 +37,7 @@ pub fn write_budget(out: mut []u8, used: mut i64) {
 pub fn write_tail(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     out: mut []u8,
@@ -160,12 +160,12 @@ pub fn write_tail(
     runtime.line("#define CHD_SYMBOL(name) __asm__(CHD_PREFIX(__USER_LABEL_PREFIX__) name)", mut out, mut used)
     // The address of a byte says which pool struct a world is, and of which library.
     output.write_text("static char chd_types[", mut out, mut used)
-    output.write_number(facts.types.rows.len, mut out, mut used)
+    output.write_number(facts.types.len, mut out, mut used)
     output.write_text("];\n", mut out, mut used)
     var largest = 0
-    for i in 0..facts.files.rows[0].end {
+    for i in 0..facts.files[0].end {
         if program.is_exported(tree, facts, i) {
-            let cost = facts.declarations.rows[i].cost
+            let cost = facts.declarations[i].cost
             largest = select(cost > largest, cost, largest)
             write_export(source, parts, tokens, tree, facts, i, mut out, mut used)
         }
@@ -197,7 +197,7 @@ pub fn write_tail(
 
 fn write_symbol(
     source: ref []u8,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     declaration: i32,
@@ -227,7 +227,7 @@ let form_world: Form = 4
 let form_block: Form = 5
 
 fn form_of(facts: ref program.Facts, parameter: i32) -> Form {
-    let kind = facts.nodes.rows[parameter].kind
+    let kind = facts.nodes[parameter].kind
     if kind == types.type_arena {
         return form_block
     }
@@ -248,7 +248,7 @@ fn has_length(form: Form) -> bool {
 }
 
 // A primitive type can have a mode too. Then it is an address.
-fn passed_as(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> Form {
+fn passed_as(tokens: ref []lexer.Token, tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> Form {
     let form = form_of(facts, parameter)
     return select(form == form_value and program.has_mode(tokens, tree, parameter), form_place, form)
 }
@@ -256,7 +256,7 @@ fn passed_as(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref pr
 fn write_export(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -274,19 +274,19 @@ fn write_export(
     texts.write_label("  struct c", function, mut out, mut used)
     output.write_text(" c;\n  chd_memory m[", mut out, mut used)
     // One for each parameter, the result and the work block.
-    output.write_number(i64(facts.declarations.rows[function].parameters) + 2, mut out, mut used)
+    output.write_number(i64(facts.declarations[function].parameters) + 2, mut out, mut used)
     output.write_text("];\n  i32 status = chd_started ? 0 : -2;\n", mut out, mut used)
 
     var count: i32 = 0
-    var child = tree.nodes.rows[facts.declarations.rows[function].node].child
-    for tree.nodes.rows[child].kind == parser.node_param {
+    var child = tree.nodes[facts.declarations[function].node].child
+    for tree.nodes[child].kind == parser.node_param {
         if passed_as(tokens, tree, facts, child) != form_value {
             write_check(tokens, tree, facts, function, child, count, mut out, mut used)
             count += 1
         }
-        child = tree.nodes.rows[child].next
+        child = tree.nodes[child].next
     }
-    let result = facts.declarations.rows[function].kind
+    let result = facts.declarations[function].kind
     let opens = program.opens_world(tree, facts, function)
     if result != types.type_none {
         let size = select(opens, 8, types.size_of(facts.types, result))
@@ -306,10 +306,10 @@ fn write_export(
 
 // The result is not in it for a world, which is made in its block. A struct in C has at least one member.
 fn write_context(tree: ref parser.Tree, facts: ref program.Facts, function: i32, out: mut []u8, used: mut i64) {
-    let result = facts.declarations.rows[function].kind
+    let result = facts.declarations[function].kind
     texts.write_label("\nstruct c", function, mut out, mut used)
     output.write_text(" {\n", mut out, mut used)
-    if facts.declarations.rows[function].parameters > 0 {
+    if facts.declarations[function].parameters > 0 {
         texts.write_label("  struct p", function, mut out, mut used)
         output.write_text(" p;\n", mut out, mut used)
     }
@@ -325,7 +325,7 @@ fn write_context(tree: ref parser.Tree, facts: ref program.Facts, function: i32,
 
 fn write_body(
     source: ref []u8,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -336,12 +336,12 @@ fn write_body(
     texts.write_label("static __attribute__((noinline)) void chd_body_", function, mut out, mut used)
     texts.write_label("(void *context) {\n  struct c", function, mut out, mut used)
     output.write_text(" *c = context;\n  ", mut out, mut used)
-    if facts.declarations.rows[function].kind != types.type_none and not opens {
+    if facts.declarations[function].kind != types.type_none and not opens {
         output.write_text("c->result = ", mut out, mut used)
     }
     texts.write_function_name(source, tokens, tree, facts, function, mut out, mut used)
     output.write_text("(", mut out, mut used)
-    if facts.declarations.rows[function].parameters > 0 {
+    if facts.declarations[function].parameters > 0 {
         output.write_text("&c->p", mut out, mut used)
     }
     if opens {
@@ -352,7 +352,7 @@ fn write_body(
 
 // The check of an address that C passes for a parameter, the memory with this number.
 fn write_check(
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
@@ -362,7 +362,7 @@ fn write_check(
     used: mut i64,
 ) {
     let form = passed_as(tokens, tree, facts, parameter)
-    let kind = facts.nodes.rows[parameter].kind
+    let kind = facts.nodes[parameter].kind
     output.write_text("  if (status == 0) status = chd_check", mut out, mut used)
     if form == form_text {
         output.write_text("_text", mut out, mut used)
@@ -383,9 +383,9 @@ fn write_check(
         texts.write_label(", &chd_types[", i32(kind), mut out, mut used)
         output.write_text("]", mut out, mut used)
     } else if form == form_slice {
-        whole = facts.types.rows[i32(kind)].element
+        whole = facts.types[i32(kind)].element
     } else if form == form_block {
-        whole = facts.declarations.rows[function].kind
+        whole = facts.declarations[function].kind
     }
     if form != form_text {
         output.write_text(", ", mut out, mut used)
@@ -393,7 +393,7 @@ fn write_check(
     }
     if form == form_place or form == form_slice {
         output.write_text(", ", mut out, mut used)
-        output.write_number(i64(facts.types.rows[i32(whole)].alignment), mut out, mut used)
+        output.write_number(i64(facts.types[i32(whole)].alignment), mut out, mut used)
     }
     if form == form_place or form == form_slice or form == form_world {
         if program.mode_of(tokens, tree, parameter) == lexer.kind_mut {
@@ -407,19 +407,19 @@ fn write_check(
 
 // The call, after all checks.
 fn write_call(
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
     out: mut []u8,
     used: mut i64,
 ) {
-    let result = facts.declarations.rows[function].kind
-    let first = tree.nodes.rows[facts.declarations.rows[function].node].child
+    let result = facts.declarations[function].kind
+    let first = tree.nodes[facts.declarations[function].node].child
     let opens = program.opens_world(tree, facts, function)
     var block = parser.nothing
     var child = first
-    for tree.nodes.rows[child].kind == parser.node_param {
+    for tree.nodes[child].kind == parser.node_param {
         let form = passed_as(tokens, tree, facts, child)
         texts.write_label("    c.p.v", child, mut out, mut used)
         output.write_text(" = ", mut out, mut used)
@@ -431,7 +431,7 @@ fn write_call(
             output.write_text(")", mut out, mut used)
         } else if form == form_text or form == form_slice {
             output.write_text("(", mut out, mut used)
-            texts.write_type(facts, facts.nodes.rows[child].kind, mut out, mut used)
+            texts.write_type(facts, facts.nodes[child].kind, mut out, mut used)
             texts.write_label("){chd_address(v", child, mut out, mut used)
             texts.write_label("), n", child, mut out, mut used)
             output.write_text("}", mut out, mut used)
@@ -443,7 +443,7 @@ fn write_call(
             texts.write_label("v", child, mut out, mut used)
         }
         output.write_text(";\n", mut out, mut used)
-        child = tree.nodes.rows[child].next
+        child = tree.nodes[child].next
     }
     if opens {
         // Whatever the block held, it is no world until the function has returned.
@@ -457,7 +457,7 @@ fn write_call(
     }
     texts.write_label("    status = chd_run(chd_body_", function, mut out, mut used)
     output.write_text(", &c, ", mut out, mut used)
-    output.write_number(facts.declarations.rows[function].cost, mut out, mut used)
+    output.write_number(facts.declarations[function].cost, mut out, mut used)
     output.write_text(");\n", mut out, mut used)
     if opens {
         texts.write_label("    if (status == 0) {\n      chd_open_world(v", block, mut out, mut used)
@@ -469,12 +469,12 @@ fn write_call(
         output.write_text("    if (status == 0) *result_ = c.result;\n", mut out, mut used)
     }
     child = first
-    for tree.nodes.rows[child].kind == parser.node_param {
+    for tree.nodes[child].kind == parser.node_param {
         let changes = program.mode_of(tokens, tree, child) == lexer.kind_mut
         if changes and passed_as(tokens, tree, facts, child) == form_world {
             texts.write_label("    if (status != 0) chd_close(v", child, mut out, mut used)
             output.write_text(");\n", mut out, mut used)
         }
-        child = tree.nodes.rows[child].next
+        child = tree.nodes[child].next
     }
 }

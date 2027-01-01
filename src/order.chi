@@ -46,34 +46,40 @@ pub struct Mark {
 }
 
 pub struct Order {
-    marks: Pool[Mark]
+    // One for each declaration, or for each file if there are more.
+    marks: []Mark
     // The constants, structs and unions, as rows of `declarations`.
-    sorted: Pool[i32]
+    sorted: List[i32]
 }
 
-pub fn pool_bytes(length: i64) -> i64 {
-    return program.declaration_capacity(length) * (28 + 12 + 4 + 12) + 32
+pub fn table_bytes(length: i64) -> i64 {
+    return program.declaration_capacity(length) * (28 + 4) + 32
+}
+
+// The mark of what was not looked at.
+pub fn no_mark() -> Mark {
+    return Mark{
+        number: 0,
+        low: 0,
+        next: 0,
+        field: parser.nothing,
+        from: parser.nothing,
+        under: parser.nothing,
+        open: false,
+        loops: false,
+    }
+}
+
+pub fn mark_count(facts: ref program.Facts) -> i64 {
+    // There can be a file without a declaration.
+    let files = facts.files.len
+    let declarations = facts.declarations.len
+    return select(files > declarations, files, declarations)
 }
 
 // Fills `order`, finds the cycles, and which constants an array length outside of a body
 // needs.
 pub fn find(tree: ref parser.Tree, facts: mut program.Facts, order: mut Order) {
-    // There can be a file without a declaration.
-    let files = facts.files.rows.len
-    let declarations = facts.declarations.rows.len
-    for i in 0..select(files > declarations, files, declarations) {
-        let mark = Mark{
-            number: 0,
-            low: 0,
-            next: 0,
-            field: parser.nothing,
-            from: parser.nothing,
-            under: parser.nothing,
-            open: false,
-            loops: false,
-        }
-        drop insert(mut order.marks, mark)
-    }
     find_circles(tree, mut facts, mut order)
     mark_handled(tree, mut facts)
     forget(mut order)
@@ -85,26 +91,26 @@ pub fn find(tree: ref parser.Tree, facts: mut program.Facts, order: mut Order) {
 }
 
 fn forget(order: mut Order) {
-    for i in 0..order.marks.rows.len {
-        order.marks.rows[i].number = 0
-        order.marks.rows[i].loops = false
+    for i in 0..order.marks.len {
+        order.marks[i].number = 0
+        order.marks[i].loops = false
     }
 }
 
 // Marks the types of the elements of a slice, a list, a pool or a handle. A struct with one of these does
 // not have the element in it, so it is not needed (5.4). An array length in them is needed all the same.
 fn mark_handled(tree: ref parser.Tree, facts: mut program.Facts) {
-    for top in 0..i32(tree.nodes.rows.len) {
-        let outer = tree.nodes.rows[top].parent
-        let inside = outer != parser.nothing and program.is_type(tree.nodes.rows[outer].kind)
-        var node = select(program.is_type(tree.nodes.rows[top].kind) and not inside, top, parser.nothing)
+    for top in 0..i32(tree.nodes.len) {
+        let outer = tree.nodes[top].parent
+        let inside = outer != parser.nothing and program.is_type(tree.nodes[outer].kind)
+        var node = select(program.is_type(tree.nodes[top].kind) and not inside, top, parser.nothing)
         for node != parser.nothing {
-            let here = tree.nodes.rows[node]
+            let here = tree.nodes[node]
             var handled = false
             if node != top {
-                handled = program.has_elements(tree, facts, here.parent) or facts.nodes.rows[here.parent].bad
+                handled = program.has_elements(tree, facts, here.parent) or facts.nodes[here.parent].bad
             }
-            facts.nodes.rows[node].bad = handled
+            facts.nodes[node].bad = handled
             node = program.next_type(tree, node, top)
         }
     }
@@ -113,23 +119,23 @@ fn mark_handled(tree: ref parser.Tree, facts: mut program.Facts) {
 // The circles of imports. Each import that can be reached from its own module is in one.
 fn find_circles(tree: ref parser.Tree, facts: mut program.Facts, order: mut Order) {
     var count: i32 = 0
-    let files = i32(facts.files.rows.len)
+    let files = i32(facts.files.len)
     for file in 0..files {
-        if order.marks.rows[file].number == 0 {
+        if order.marks[file].number == 0 {
             walk(tree, mut facts, mut order, file, pass_imports, mut count)
         }
     }
-    let declarations = i32(facts.declarations.rows.len)
+    let declarations = i32(facts.declarations.len)
     for row in 0..declarations {
-        let declared = facts.declarations.rows[row]
+        let declared = facts.declarations[row]
         if declared.target != parser.nothing {
-            let whole = order.marks.rows[declared.file].under
-            if whole == order.marks.rows[declared.target].under {
+            let whole = order.marks[declared.file].under
+            if whole == order.marks[declared.target].under {
                 // `field` is not used in this walk, so it keeps the first import of the circle.
-                if order.marks.rows[whole].field == parser.nothing {
-                    order.marks.rows[whole].field = row
+                if order.marks[whole].field == parser.nothing {
+                    order.marks[whole].field = row
                 }
-                facts.declarations.rows[row].cycle = order.marks.rows[whole].field
+                facts.declarations[row].cycle = order.marks[whole].field
             }
         }
     }
@@ -142,11 +148,11 @@ fn walk_all(
     pass: Pass,
 ) {
     var count: i32 = 0
-    let declarations = facts.declarations.rows.len
+    let declarations = facts.declarations.len
     for i in 0..declarations {
         let sort = program.sort_of(tree, facts, i32(i))
         let taken = takes_cycle(sort, pass) or pass == pass_all and program.has_parts(sort)
-        if taken and order.marks.rows[i].number == 0 {
+        if taken and order.marks[i].number == 0 {
             walk(tree, mut facts, mut order, i32(i), pass, mut count)
         }
     }
@@ -166,9 +172,9 @@ fn walk(
     for {
         if next_needed(tree, facts, mut order, at, pass) is Some(needed) {
             if needed == at {
-                order.marks.rows[at].loops = true
+                order.marks[at].loops = true
             }
-            let mark = order.marks.rows[needed]
+            let mark = order.marks[needed]
             if mark.number == 0 {
                 open(tree, facts, mut order, needed, at, pass, mut top, mut count)
                 at = needed
@@ -177,7 +183,7 @@ fn walk(
             }
             continue
         }
-        let mark = order.marks.rows[at]
+        let mark = order.marks[at]
         if mark.low == mark.number {
             close(tree, mut facts, mut order, at, pass, mut top)
         }
@@ -203,14 +209,14 @@ fn open(
     var next: i32 = 0
     var field = parser.nothing
     if pass == pass_imports {
-        next = facts.files.rows[row].first
+        next = facts.files[row].first
     } else {
-        next = facts.declarations.rows[row].first
+        next = facts.declarations[row].first
         if program.has_parts(program.sort_of(tree, facts, row)) {
-            field = tree.nodes.rows[facts.declarations.rows[row].node].child
+            field = tree.nodes[facts.declarations[row].node].child
         }
     }
-    order.marks.rows[row] = Mark{
+    order.marks[row] = Mark{
         number: count,
         low: count,
         next: next,
@@ -224,8 +230,8 @@ fn open(
 }
 
 fn lower(order: mut Order, row: i32, number: i32) {
-    if number < order.marks.rows[row].low {
-        order.marks.rows[row].low = number
+    if number < order.marks[row].low {
+        order.marks[row].low = number
     }
 }
 
@@ -239,7 +245,7 @@ fn close(
     top: mut i32,
 ) {
     let declarations = pass != pass_imports
-    let cycle = declarations and (top != root or order.marks.rows[root].loops)
+    let cycle = declarations and (top != root or order.marks[root].loops)
     var first = parser.nothing
     var row = top
     for {
@@ -249,18 +255,18 @@ fn close(
         if row == root {
             break
         }
-        row = order.marks.rows[row].under
+        row = order.marks[row].under
     }
     for {
         row = top
-        top = order.marks.rows[row].under
-        order.marks.rows[row].open = false
-        order.marks.rows[row].under = root
+        top = order.marks[row].under
+        order.marks[row].open = false
+        order.marks[row].under = root
         if cycle and takes_cycle(program.sort_of(tree, facts, row), pass) {
-            facts.declarations.rows[row].cycle = first
+            facts.declarations[row].cycle = first
         }
         if pass == pass_all {
-            drop insert(mut order.sorted, row)
+            append(mut order.sorted, row)
         }
         if row == root {
             return
@@ -271,12 +277,12 @@ fn close(
 // The next module that this one imports. The imports of a module are its first declarations.
 fn next_module(tree: ref parser.Tree, facts: ref program.Facts, order: mut Order, file: i32) -> Option[i32] {
     for {
-        let next = order.marks.rows[file].next
-        if next == facts.files.rows[file].end or program.sort_of(tree, facts, next) != parser.node_import {
+        let next = order.marks[file].next
+        if next == facts.files[file].end or program.sort_of(tree, facts, next) != parser.node_import {
             return None
         }
-        order.marks.rows[file].next += 1
-        let target = facts.declarations.rows[next].target
+        order.marks[file].next += 1
+        let target = facts.declarations[next].target
         if target != parser.nothing {
             return Some(target)
         }
@@ -295,34 +301,34 @@ fn next_needed(
         return next_module(tree, facts, mut order, row)
     }
     let is_const = program.sort_of(tree, facts, row) == parser.node_const
-    let end = facts.declarations.rows[row].node
-    for order.marks.rows[row].next < end {
-        let node = order.marks.rows[row].next
-        let field = order.marks.rows[row].field
+    let end = facts.declarations[row].node
+    for order.marks[row].next < end {
+        let node = order.marks[row].next
+        let field = order.marks[row].field
         if field != parser.nothing {
             if node > field {
-                order.marks.rows[row].field = tree.nodes.rows[field].next
+                order.marks[row].field = tree.nodes[field].next
                 continue
             }
-            if facts.nodes.rows[field].symbol == parser.nothing {
+            if facts.nodes[field].symbol == parser.nothing {
                 // It repeats a name, so it is no field or case, and the type does not need it.
-                order.marks.rows[row].next = field + 1
+                order.marks[row].next = field + 1
                 continue
             }
         }
-        order.marks.rows[row].next += 1
-        let kind = tree.nodes.rows[node].kind
+        order.marks[row].next += 1
+        let kind = tree.nodes[node].kind
         let is_value = kind == parser.node_name and pass == pass_all
         // A name in a literal only means what it can be there: `S.A(1)` does not use the struct `S`.
         let makes_struct = is_const and kind == parser.node_struct_lit
         let makes_union = is_const and kind == parser.node_value
         if is_value or kind == parser.node_type or makes_struct or makes_union {
-            let needed = facts.nodes.rows[node].declared
+            let needed = facts.nodes[node].declared
             if needed != parser.nothing {
                 let sort = program.sort_of(tree, facts, needed)
                 var uses = is_value and sort == parser.node_const
                 if kind == parser.node_type {
-                    uses = program.has_parts(sort) and (is_const or not facts.nodes.rows[node].bad)
+                    uses = program.has_parts(sort) and (is_const or not facts.nodes[node].bad)
                 } else if makes_struct or makes_union {
                     uses = sort == select(makes_union, parser.node_union, parser.node_struct)
                 }
@@ -339,24 +345,24 @@ fn next_needed(
 // error in its type has no value, so it needs no others: this is done again when the errors are
 // known.
 pub fn find_needed(tree: ref parser.Tree, facts: mut program.Facts, order: ref Order) {
-    let count = facts.declarations.rows.len
+    let count = facts.declarations.len
     for i in 0..count {
-        facts.declarations.rows[i].needed = false
+        facts.declarations[i].needed = false
     }
     for i in 0..count {
-        let declaration = facts.declarations.rows[i]
+        let declaration = facts.declarations[i]
         for node in declaration.first..declaration.node {
-            if tree.nodes.rows[node].kind == parser.node_array_type {
-                let length = tree.nodes.rows[node].child
+            if tree.nodes[node].kind == parser.node_array_type {
+                let length = tree.nodes[node].child
                 need(tree, mut facts, program.first_part(tree, length), length + 1)
             }
         }
     }
     // Each one comes after those it needs.
-    var i = order.sorted.rows.len
+    var i = order.sorted.len
     for i > 0 {
         i -= 1
-        let declaration = facts.declarations.rows[order.sorted.rows[i]]
+        let declaration = facts.declarations[order.sorted[i]]
         let code = declaration.fault.code
         if declaration.needed and (code == 0 or code == 7001) {
             need(tree, mut facts, declaration.first, declaration.node)
@@ -366,10 +372,10 @@ pub fn find_needed(tree: ref parser.Tree, facts: mut program.Facts, order: ref O
 
 fn need(tree: ref parser.Tree, facts: mut program.Facts, first: i32, end: i32) {
     for node in first..end {
-        if tree.nodes.rows[node].kind == parser.node_name {
-            let row = facts.nodes.rows[node].declared
+        if tree.nodes[node].kind == parser.node_name {
+            let row = facts.nodes[node].declared
             if row != parser.nothing {
-                facts.declarations.rows[row].needed = true
+                facts.declarations[row].needed = true
             }
         }
     }

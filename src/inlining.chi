@@ -42,10 +42,10 @@ pub struct Edge {
 }
 
 pub struct Calls {
-    rows: Pool[Row]
-    edges: Pool[Edge]
+    rows: List[Row]
+    edges: List[Edge]
     // The functions that are looked at, one after the other. Each comes at most once.
-    queue: Pool[i32]
+    queue: List[i32]
 }
 
 // A call has three tokens or more.
@@ -53,20 +53,20 @@ pub fn edge_capacity(length: i64) -> i64 {
     return parser.node_capacity(length) / 3 + 1
 }
 
-pub fn pool_bytes(length: i64) -> i64 {
-    return program.declaration_capacity(length) * (40 + 12 + 4 + 12) + edge_capacity(length) * (16 + 12)
+pub fn table_bytes(length: i64) -> i64 {
+    return program.declaration_capacity(length) * (40 + 4) + edge_capacity(length) * 16
 }
 
 // Finds who calls whom, after the costs are known.
-pub fn begin(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) {
-    for i in 0..i32(facts.declarations.rows.len) {
-        let declared = facts.declarations.rows[i]
+pub fn begin(tokens: ref []lexer.Token, tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) {
+    for i in 0..i32(facts.declarations.len) {
+        let declared = facts.declarations[i]
         var count: i32 = 0
         if program.sort_of(tree, facts, i) == parser.node_fn {
-            count = count_tokens(tokens, tree.nodes.rows[declared.node])
+            count = count_tokens(tokens, tree.nodes[declared.node])
         }
         let row = Row{need: declared.cost, places: 0, waits: 0, tokens: count, added: 0, first: parser.nothing, last: parser.nothing}
-        drop insert(mut calls.rows, row)
+        append(mut calls.rows, row)
     }
     find_calls(tree, facts, mut calls)
 }
@@ -74,22 +74,22 @@ pub fn begin(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref pr
 pub fn choose(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: mut program.Facts,
     calls: mut Calls,
 ) {
-    for i in 0..i32(facts.declarations.rows.len) {
-        if program.sort_of(tree, facts, i) == parser.node_fn and calls.rows.rows[i].waits == 0 {
-            drop insert(mut calls.queue, i)
+    for i in 0..i32(facts.declarations.len) {
+        if program.sort_of(tree, facts, i) == parser.node_fn and calls.rows[i].waits == 0 {
+            append(mut calls.queue, i)
         }
     }
     sort(source, parts, tokens, tree, facts, mut calls.queue)
     var at = 0
-    for at < calls.queue.rows.len {
-        let function = calls.queue.rows[at]
+    for at < calls.queue.len {
+        let function = calls.queue[at]
         if program.can_be_inlined(tree, facts, function) and fits(facts, calls, function) {
-            facts.declarations.rows[function].inlined = true
+            facts.declarations[function].inlined = true
             put_into_callers(mut calls, function)
         }
         at += 1
@@ -101,37 +101,37 @@ pub fn choose(
 fn sort(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
-    queue: mut Pool[i32],
+    queue: mut []i32,
 ) {
-    var start = queue.rows.len / 2
-    var end = queue.rows.len
+    var start = queue.len / 2
+    var end = queue.len
     for end > 1 {
         if start > 0 {
             start -= 1
         } else {
             end -= 1
-            let last = queue.rows[end]
-            queue.rows[end] = queue.rows[0]
-            queue.rows[0] = last
+            let last = queue[end]
+            queue[end] = queue[0]
+            queue[0] = last
         }
         // The one at `start` goes down until none below it comes later.
-        let moved = queue.rows[start]
+        let moved = queue[start]
         var at = start
         for 2 * at + 1 < end {
             var child = 2 * at + 1
-            if child + 1 < end and is_before(source, parts, tokens, tree, facts, queue.rows[child], queue.rows[child + 1]) {
+            if child + 1 < end and is_before(source, parts, tokens, tree, facts, queue[child], queue[child + 1]) {
                 child += 1
             }
-            if not is_before(source, parts, tokens, tree, facts, moved, queue.rows[child]) {
+            if not is_before(source, parts, tokens, tree, facts, moved, queue[child]) {
                 break
             }
-            queue.rows[at] = queue.rows[child]
+            queue[at] = queue[child]
             at = child
         }
-        queue.rows[at] = moved
+        queue[at] = moved
     }
 }
 
@@ -139,7 +139,7 @@ fn sort(
 fn is_before(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     one: i32,
@@ -161,13 +161,13 @@ fn is_before(
 fn byte_of_name(
     source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
     at: i64,
 ) -> u8 {
-    let declared = facts.declarations.rows[function]
+    let declared = facts.declarations[function]
     var i = at
     if declared.file > 0 {
         let module_length = i64(parts[declared.file].name_length)
@@ -179,7 +179,7 @@ fn byte_of_name(
             return '_'
         }
     }
-    let name = tokens.rows[tree.nodes.rows[declared.node].name]
+    let name = tokens[tree.nodes[declared.node].name]
     if i >= i64(name.length) {
         return 0
     }
@@ -187,10 +187,10 @@ fn byte_of_name(
 }
 
 // From the first token of a declaration to its last one, without the ends of lines.
-fn count_tokens(tokens: ref Pool[lexer.Token], node: parser.Node) -> i32 {
+fn count_tokens(tokens: ref []lexer.Token, node: parser.Node) -> i32 {
     var count: i32 = 0
     for token in node.first..node.last + 1 {
-        if tokens.rows[token].kind != lexer.kind_newline {
+        if tokens[token].kind != lexer.kind_newline {
             count += 1
         }
     }
@@ -198,12 +198,12 @@ fn count_tokens(tokens: ref Pool[lexer.Token], node: parser.Node) -> i32 {
 }
 
 fn find_calls(tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) {
-    for caller in 0..i32(facts.declarations.rows.len) {
+    for caller in 0..i32(facts.declarations.len) {
         if program.sort_of(tree, facts, caller) == parser.node_fn {
-            let declared = facts.declarations.rows[caller]
+            let declared = facts.declarations[caller]
             for node in declared.first..declared.node {
                 if program.calls_function(tree, facts, node) {
-                    add_call(mut calls, caller, facts.nodes.rows[node].symbol)
+                    add_call(mut calls, caller, facts.nodes[node].symbol)
                 }
             }
         }
@@ -211,27 +211,27 @@ fn find_calls(tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls)
 }
 
 fn add_call(calls: mut Calls, caller: i32, callee: i32) {
-    calls.rows.rows[callee].places += 1
-    let last = calls.rows.rows[callee].last
-    if last != parser.nothing and calls.edges.rows[last].caller == caller {
-        calls.edges.rows[last].places += 1
+    calls.rows[callee].places += 1
+    let last = calls.rows[callee].last
+    if last != parser.nothing and calls.edges[last].caller == caller {
+        calls.edges[last].places += 1
         return
     }
-    let row = i32(calls.edges.rows.len)
-    drop insert(mut calls.edges, Edge{caller: caller, callee: callee, places: 1, next: parser.nothing})
+    let row = i32(calls.edges.len)
+    append(mut calls.edges, Edge{caller: caller, callee: callee, places: 1, next: parser.nothing})
     if last == parser.nothing {
-        calls.rows.rows[callee].first = row
+        calls.rows[callee].first = row
     } else {
-        calls.edges.rows[last].next = row
+        calls.edges[last].next = row
     }
-    calls.rows.rows[callee].last = row
-    calls.rows.rows[caller].waits += 1
+    calls.rows[callee].last = row
+    calls.rows[caller].waits += 1
 }
 
 // Whether it can be put into all functions that call it: one place does, or it is small, and each of them has room for
 // what it needs.
 fn fits(facts: ref program.Facts, calls: ref Calls, function: i32) -> bool {
-    let here = calls.rows.rows[function]
+    let here = calls.rows[function]
     let is_small = here.tokens <= small
     if here.places == 0 or here.places > 1 and not is_small {
         return false
@@ -239,9 +239,9 @@ fn fits(facts: ref program.Facts, calls: ref Calls, function: i32) -> bool {
     let most = select(here.places == 1, 4, 2)
     var edge = here.first
     for edge != parser.nothing {
-        let call = calls.edges.rows[edge]
-        let caller = calls.rows.rows[call.caller]
-        if caller.need + need_of(here) > most * facts.declarations.rows[call.caller].cost {
+        let call = calls.edges[edge]
+        let caller = calls.rows[call.caller]
+        if caller.need + need_of(here) > most * facts.declarations[call.caller].cost {
             return false
         }
         // No function has as many places as would make this too large.
@@ -260,17 +260,17 @@ fn need_of(here: Row) -> i64 {
 
 // A function whose calls are all put into it can be looked at. One on a circle of calls never gets there.
 fn put_into_callers(calls: mut Calls, function: i32) {
-    let here = calls.rows.rows[function]
+    let here = calls.rows[function]
     var edge = here.first
     for edge != parser.nothing {
-        let call = calls.edges.rows[edge]
+        let call = calls.edges[edge]
         let tokens = call.places * here.tokens
-        calls.rows.rows[call.caller].need += need_of(here)
-        calls.rows.rows[call.caller].tokens += tokens
-        calls.rows.rows[call.caller].added += select(here.tokens <= small, tokens, 0)
-        calls.rows.rows[call.caller].waits -= 1
-        if calls.rows.rows[call.caller].waits == 0 {
-            drop insert(mut calls.queue, call.caller)
+        calls.rows[call.caller].need += need_of(here)
+        calls.rows[call.caller].tokens += tokens
+        calls.rows[call.caller].added += select(here.tokens <= small, tokens, 0)
+        calls.rows[call.caller].waits -= 1
+        if calls.rows[call.caller].waits == 0 {
+            append(mut calls.queue, call.caller)
         }
         edge = call.next
     }

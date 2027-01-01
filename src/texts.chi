@@ -16,7 +16,7 @@ pub fn write_label(letter: ref str, row: i32, out: mut []u8, used: mut i64) {
 // base type.
 pub fn write_type(facts: ref program.Facts, t: types.Type, out: mut []u8, used: mut i64) {
     let kind = types.base_of(facts.types, t)
-    let form = facts.types.rows[i32(kind)].form
+    let form = facts.types[i32(kind)].form
     if kind == types.type_none {
         output.write_text("void", mut out, mut used)
     } else if kind == types.type_bool {
@@ -68,15 +68,15 @@ pub fn write_declaration(
 // The name of a function in C. The number of a module is shorter than its name, and as different.
 pub fn write_function_name(
     source: ref []u8,
-    tokens: ref Pool[lexer.Token],
+    tokens: ref []lexer.Token,
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
     out: mut []u8,
     used: mut i64,
 ) {
-    let name = tokens.rows[tree.nodes.rows[facts.declarations.rows[function].node].name]
-    let file = facts.declarations.rows[function].file
+    let name = tokens[tree.nodes[facts.declarations[function].node].name]
+    let file = facts.declarations[function].file
     output.write_text("chdu_", mut out, mut used)
     if file > 0 {
         output.write_number(i64(file), mut out, mut used)
@@ -97,7 +97,7 @@ pub fn write_payload(facts: ref program.Facts, t: types.Type, number: i32, out: 
 // Whether a payload of this type is a struct, a union, an `Option` or a `Result`. The time of clang
 // for unions in unions grows without the array (14.3).
 pub fn is_wrapped(facts: ref program.Facts, kind: types.Type) -> bool {
-    return facts.types.rows[i32(kind)].form == types.form_struct or types.case_count(facts.types, kind) > 0
+    return facts.types[i32(kind)].form == types.form_struct or types.case_count(facts.types, kind) > 0
 }
 
 // The step to an element of an array.

@@ -34,7 +34,7 @@ pub struct State {
 pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
     return State{
         declaration: declaration,
-        file: facts.declarations.rows[declaration].file,
+        file: facts.declarations[declaration].file,
         result: types.type_none,
         doubt: doubt,
         constant: false,
@@ -43,7 +43,7 @@ pub fn begin(facts: ref program.Facts, declaration: i32, doubt: bool) -> State {
         outside: false,
         exported: false,
         errors: 0,
-        fault: facts.declarations.rows[declaration].fault,
+        fault: facts.declarations[declaration].fault,
     }
 }
 
@@ -88,10 +88,10 @@ pub let means_private: Meaning = 11
 
 // What the name of a node means: one alone, or one with a module before it.
 pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, node: i32, s: ref State) -> Meaning {
-    let fact = facts.nodes.rows[node]
+    let fact = facts.nodes[node]
     if fact.prefix == parser.nothing {
         let id = fact.id
-        if names.list.rows[id].local != parser.nothing {
+        if names.list[id].local != parser.nothing {
             return means_local
         }
         if id < symbols.name_clock_end {
@@ -107,7 +107,7 @@ pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
         if s.doubt and id == symbols.name_main and s.file == 0 and facts.missing == 3006 {
             return means_doubtful
         }
-    } else if is_lost(facts, fact.prefix) or s.doubt and facts.declarations.rows[fact.prefix].doubtful {
+    } else if is_lost(facts, fact.prefix) or s.doubt and facts.declarations[fact.prefix].doubtful {
         return means_doubtful
     }
     if fact.declared == parser.nothing {
@@ -119,13 +119,13 @@ pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
 // Whether an import has no file. Its error is found before all others, so a declaration that uses it never has an error
 // because of that, and its own name is not in doubt (23.11).
 fn is_lost(facts: ref program.Facts, import_row: i32) -> bool {
-    let target = facts.declarations.rows[import_row].target
-    return target == parser.nothing or not facts.files.rows[target].exists
+    let target = facts.declarations[import_row].target
+    return target == parser.nothing or not facts.files[target].exists
 }
 
 // Whether a declaration of this module tries to take a predeclared name. Then it is a doubtful one here (23.11).
 pub fn is_taken(facts: ref program.Facts, id: i32, s: ref State) -> bool {
-    if not facts.files.rows[s.file].takes_known {
+    if not facts.files[s.file].takes_known {
         return false
     }
     let row = program.declared_in(facts, s.file, id)
@@ -133,9 +133,9 @@ pub fn is_taken(facts: ref program.Facts, id: i32, s: ref State) -> bool {
 }
 
 fn meaning_of_declaration(tree: ref parser.Tree, facts: ref program.Facts, fact: program.Fact, s: ref State) -> Meaning {
-    let declared = facts.declarations.rows[fact.declared]
+    let declared = facts.declarations[fact.declared]
     let outside = fact.prefix != parser.nothing
-    let here = tree.nodes.rows[declared.node]
+    let here = tree.nodes[declared.node]
     if s.doubt and declared.doubtful and fact.declared != s.declaration {
         return means_doubtful
     }
@@ -178,10 +178,10 @@ pub fn bind(
     node: i32,
     s: mut State,
 ) {
-    let id = facts.nodes.rows[node].id
-    let here = tree.nodes.rows[node]
+    let id = facts.nodes[node].id
+    let here = tree.nodes[node]
     let token = select(here.kind == parser.node_pattern, program.payload_token(here), here.name)
-    let name = names.list.rows[id]
+    let name = names.list[id]
     if id < symbols.name_clock_end or name.local != parser.nothing or program.declared_in(facts, s.file, id) != parser.nothing {
         report(mut s, 3002, token)
         return
@@ -189,21 +189,21 @@ pub fn bind(
     if not name.snake {
         report(mut s, 3003, token)
     }
-    names.list.rows[id].local = node
+    names.list[id].local = node
 }
 
 // Hides a local, if it is visible.
 pub fn unbind(names: mut symbols.Names, facts: ref program.Facts, node: i32) {
-    let id = facts.nodes.rows[node].id
-    if names.list.rows[id].local == node {
-        names.list.rows[id].local = parser.nothing
+    let id = facts.nodes[node].id
+    if names.list[id].local == node {
+        names.list[id].local = parser.nothing
     }
 }
 
 // The first token of an expression that is no `(` (13.3).
-pub fn anchor(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, node: i32) -> i32 {
-    var token = tree.nodes.rows[node].first
-    for tokens.rows[token].kind == lexer.kind_open_paren {
+pub fn anchor(tokens: ref []lexer.Token, tree: ref parser.Tree, node: i32) -> i32 {
+    var token = tree.nodes[node].first
+    for tokens[token].kind == lexer.kind_open_paren {
         token += 1
     }
     return token

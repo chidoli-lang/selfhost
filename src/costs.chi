@@ -12,23 +12,23 @@ let base_cost = 256
 // The address of a place that is passed with `ref` or `mut`, or a string.
 let address_cost = 16
 
-pub fn find_costs(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: mut program.Facts) {
-    for i in 0..facts.declarations.rows.len {
-        let function = facts.declarations.rows[i]
+pub fn find_costs(tokens: ref []lexer.Token, tree: ref parser.Tree, facts: mut program.Facts) {
+    for i in 0..facts.declarations.len {
+        let function = facts.declarations[i]
         if program.sort_of(tree, facts, i32(i)) == parser.node_fn {
             var cost = base_cost + types.size_of(facts.types, function.kind)
             for node in function.first..function.node {
                 cost += cost_of(tokens, tree, facts, node)
             }
-            facts.declarations.rows[i].cost = cost
+            facts.declarations[i].cost = cost
         }
     }
 }
 
 // What a parameter, a local or an expression adds.
-fn cost_of(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i64 {
-    let kind = tree.nodes.rows[node].kind
-    let fact = facts.nodes.rows[node]
+fn cost_of(tokens: ref []lexer.Token, tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i64 {
+    let kind = tree.nodes[node].kind
+    let fact = facts.nodes[node]
     let size = types.size_of(facts.types, fact.kind)
     if kind == parser.node_param {
         return select(program.has_mode(tokens, tree, node), address_cost, size)
