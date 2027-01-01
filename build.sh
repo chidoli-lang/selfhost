@@ -11,5 +11,5 @@ mkdir -p "$out"
 for name; do
     "$chidoli" check --c-header "src/${name}_main.chi" > "$out/$name.h"
     "$chidoli" build --library "src/${name}_main.chi" -o "$out/${name}_main.o"
-    ${CC:-clang} -std=c11 -O2 -Wall -Wextra -Werror -I "$out" "src/$name.c" "$out/${name}_main.o" -o "$out/$name"
+    ${CC:-clang} -std=c11 -O2 -Wall -Wextra -Werror -I "$out" "src/$name.c" "$out/${name}_main.o" -o "$out/$name" -lm
 done

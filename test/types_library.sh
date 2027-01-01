@@ -73,7 +73,7 @@ awk -v folder="$folder" '
             }
         }
         chi("export \"r_byte\" fn byte(a: mut []u8, b: mut []u8, c: ref []u8, d: ref []u8) {;};")
-        print "int main(void) {\n  char *m = memory(4096), *work = memory(64);\n  uintptr_t high = UINTPTR_MAX - 63;" > caller
+        print "int main(void) {\n  // The largest slice from `m` lies in this block, so it meets nothing else, wherever the block is.\n  char *m = malloc(1073741824 + 4096), *work = memory(64);\n  if (m == NULL) return 9;\n  memset(m, 0xAB, 4096);\n  uintptr_t high = UINTPTR_MAX - 63;" > caller
         print "  _Alignas(8) uint16_t out[4] = {1};\n  _Alignas(8) uint8_t c[8] = {1};\n  struct World *w = NULL, *v = NULL;" > caller
         print "  SHOW(r_byte(NULL, -1, NULL, 0, NULL, 0, NULL, 0));\n  SHOW(r_start(work, 64, 1048576));\n  SHOW(r_open(m + 1024, 96, &w));\n  SHOW(r_open(m + 1152, 96, &v));\n  if (w == NULL || v == NULL) return 9;" > caller
         for (i = 1; i <= kinds; i++) {
@@ -97,11 +97,15 @@ awk -v folder="$folder" '
                     gsub(/N/, n, text); gsub("U" n "LL", "NULL", text); gsub(n "ULL", "NULL", text); gsub("I" n "T", "INT", text); gsub("M" "I" n, "MIN", text)
                     gsub(/A/, align, text); gsub("M" align "X", "MAX", text)
                     # A text that is accepted is read.
-                    if (part[1] == "text" && text ~ /^(high.*(-1|,0)|work[+]64,1)$/) continue
+                    if (part[1] == "text" && text ~ /^(high.*(-1|,0)|work[+]64,1|m,1073741824.1)$/) continue
                     length_of = ""
                     if (several) { length_of = ", " substr(text, index(text, ",") + 1); text = substr(text, 1, index(text, ",") - 1) }
                     print "  SHOW(" name "((void *)(" text ")" length_of ", " good ", c, out));" > caller
                     print "  SHOW(" name "(" good ", (void *)(" text ")" length_of ", c, out));" > caller
+                }
+                # The last byte of the largest slice, and the one after it.
+                if (several && part[1] != "text") for (p = 1; p >= 0; p--) {
+                    print "  SHOW(" name "((void *)m, 1073741824/" n ", NULL, 0, (uint8_t *)m + 1073741824 - " p ", out));" > caller
                 }
                 # The places of the other two.
                 split("c NULL work (uint8_t*)m (uint8_t*)(m+255) (uint8_t*)(m+256) (uint8_t*)out (uint8_t*)high (uint8_t*)UINTPTR_MAX (uint8_t*)(m+1024)", third, " ")

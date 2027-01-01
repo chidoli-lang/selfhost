@@ -52,7 +52,7 @@ run() {
     shift
     # shellcheck disable=SC2086
     "$cc" -std=c11 -O1 -pthread -I test/libraries "-DHEADER=\"$temp/$which.h\"" "-DSECOND=\"$temp/$which.second.h\"" \
-        "-DSTACK=$stack" "$@" "$caller" "$temp/$which.o" ${second:+"$temp/$which.$second"} -o "$temp/$which" > "$temp/$which.out" 2>&1 || return 1
+        "-DSTACK=$stack" "$@" "$caller" "$temp/$which.o" ${second:+"$temp/$which.$second"} -o "$temp/$which" -lm > "$temp/$which.out" 2>&1 || return 1
     (ulimit -t 60 -f 200000; exec "$temp/$which") > "$temp/text" 2>&1
     echo "exit code $?" >> "$temp/text"
     # The text of a stop is free (13.2).
