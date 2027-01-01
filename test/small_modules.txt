@@ -727,3 +727,250 @@ export "s_f" fn f() {
 export "s_g" fn f() {
     arena a(8) {}
 }
+=== s11_fields_of_module
+import a
+fn main() {
+    arena work(256) {
+        var names = a.Names{list: alloc_list(mut work, 4), heads: alloc_zeroed(mut work, 2)}
+        a.add(mut names, 5)
+        append(mut names.list, a.Name{start: 6})
+        print(a.count(names.list))
+        print(names.list[1].start + names.heads[0])
+    }
+}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_hidden_element
+import a
+fn main() {
+    arena work(256) {
+        var names = a.Names{list: alloc_list(mut work, 4), heads: alloc_zeroed(mut work, 2)}
+        a.add(mut names, 5)
+        append(mut names.list, a.Name{start: 6})
+        print(a.count(names.list))
+        print(names.list[1].start + names.heads[0])
+    }
+}
+--- a.chi
+struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_hidden_struct
+import a
+fn main() {
+    arena work(256) {
+        var names = a.Names{list: alloc_list(mut work, 4), heads: alloc_zeroed(mut work, 2)}
+        a.add(mut names, 5)
+        append(mut names.list, a.Name{start: 6})
+        print(a.count(names.list))
+        print(names.list[1].start + names.heads[0])
+    }
+}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_own_struct
+import a
+struct Mine {
+    rows: List[a.Name]
+    marks: []a.Name
+}
+fn main() {
+    arena work(256) {
+        var mine = Mine{rows: alloc_list(mut work, 4), marks: alloc_zeroed(mut work, 2)}
+        append(mut mine.rows, mine.marks[1])
+        print(a.count(mine.rows) + a.count(mine.marks))
+    }
+}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_nested
+import a
+struct Mine {
+    names: a.Names
+}
+fn main() {}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_as_element
+import a
+struct Mine {
+    names: List[a.Names]
+}
+fn main() {}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_overlap
+import a
+fn main() {
+    arena work(256) {
+        var names = a.Names{list: alloc_list(mut work, 4), heads: alloc_zeroed(mut work, 2)}
+        append(mut names.list, names.list[0])
+        append(mut names.list, a.Name{start: 6})
+        print(a.count(names.list))
+        print(names.list[1].start + names.heads[0])
+    }
+}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_returned
+import a
+fn make(s: mut Arena) -> a.Names {
+    return a.Names{list: alloc_list(mut s, 1), heads: alloc_zeroed(mut s, 1)}
+}
+fn main() {}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_wrong_module
+import a
+fn main() {
+    arena work(256) {
+        var names = a.Names{list: alloc_list(mut work, 4), heads: alloc_zeroed(mut work, 2)}
+        a.add(mut names, 5)
+        append(mut names.list, a.Name{start: 6})
+        print(a.count(names.list))
+        print(names.list[1].start + names.heads[0])
+    }
+}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Nope]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}
+=== s11_fields_moved
+import a
+fn main() {
+    arena work(256) {
+        var names = a.Names{list: alloc_list(mut work, 4), heads: alloc_zeroed(mut work, 2)}
+        let other = names.heads
+        append(mut names.list, a.Name{start: 6})
+        print(a.count(names.list))
+        print(names.list[1].start + names.heads[0])
+    }
+}
+--- a.chi
+pub struct Name {
+    start: i64
+}
+pub struct Names {
+    list: List[Name]
+    heads: []i64
+}
+pub fn add(names: mut Names, start: i64) {
+    append(mut names.list, Name{start: start})
+    names.heads[0] += 1
+}
+pub fn count(rows: ref []Name) -> i64 {
+    return rows.len
+}

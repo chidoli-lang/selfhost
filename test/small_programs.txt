@@ -1,4 +1,4 @@
-Small programs for questions of steps 7 and 8 (`s8_*`), compared by test/compile_edge.sh. Each begins with a line
+Small programs for questions of steps 7, 8 and 11 (`s8_*`, `s11_*`), compared by test/compile_edge.sh. Each begins with a line
 `=== <name>`. A function has one error at most, because of several any one may be reported (13.3).
 === q1_option_alone
 fn f(a: Option) {}
@@ -7936,3 +7936,3052 @@ export "s_h" fn h(w: mut World, n: i64) -> i64 {
     drop insert(mut w.p, n)
     return n
 }
+=== s11_exact
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_exact_less
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 9, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_empty
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 0), heads: alloc_zeroed(mut work, 0), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_empty_append
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 0), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 1, length: 2})
+    }
+    }
+}
+=== s11_empty_index
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_zeroed(mut work, 0), lookups: 0}
+        let i = names.list.len
+        print(names.heads[i])
+    }
+    }
+}
+=== s11_negative
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, pick(mut other) - 2), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_parens
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: (alloc_list(mut work, 16)), heads: ((alloc_zeroed(mut work, 8))), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_parens_whole
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = (Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0})
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_let
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        let names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_let_append
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        let names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 1, length: 2})
+    }
+    }
+}
+=== s11_typed
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names: Names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_typed_wrong
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names: Name = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+    }
+    }
+}
+=== s11_two_arenas
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut other, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_count_other
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, pick(mut other)), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_count_same
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, pick(mut work)), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_fill_other
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, pick(mut other)), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_fill_same
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, pick(mut work)), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_field_other
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: pick(mut other)}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_field_same
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: pick(mut work)}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_list_place
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var rows: List[Name] = alloc_list(mut work, 4)
+        var names = Names{list: rows, heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_slice_place
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var rows: []i64 = alloc_zeroed(mut work, 4)
+        var names = Names{list: alloc_list(mut work, 16), heads: rows, lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_array_place
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var rows: [8]i64 = zeroed()
+        var names = Names{list: alloc_list(mut work, 16), heads: rows, lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_list_for_slice
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_list(mut work, 8), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_slice_for_list
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_zeroed(mut work, 8), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_pool_for_list
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_pool(mut work, 8), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_fill_wrong
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, 0.5), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_order
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{heads: alloc_zeroed(mut work, 8), list: alloc_list(mut work, 4), lookups: 0}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_missing
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 4), heads: alloc_zeroed(mut work, 8)}
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_no_value
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names: Names
+    }
+    }
+}
+=== s11_zeroed
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names: Names = zeroed()
+    }
+    }
+}
+=== s11_temporary
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        print(Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}.lookups)
+    }
+    }
+}
+=== s11_assigned
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        names = Names{list: alloc_list(mut work, 0), heads: alloc_zeroed(mut work, 0), lookups: 0}
+    }
+    }
+}
+=== s11_second_name
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        let twice = names
+    }
+    }
+}
+=== s11_copied
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        let twice = copy(names)
+    }
+    }
+}
+=== s11_in_block
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn pick(a: mut Arena) -> i64 {
+    let s: []i64 = alloc_zeroed(mut a, 1)
+    return s.len
+}
+fn main() {
+    arena other(64) {
+    arena work(320) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        arena inner(64) {
+            let small = Names{list: alloc_list(mut inner, 2), heads: alloc_zeroed(mut inner, 4), lookups: 0}
+            print(small.list.len)
+        }
+        print(names.list.len)
+        print(names.heads.len)
+        print(names.lookups)
+    }
+    }
+}
+=== s11_element_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    names.list[0].start = 3
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_element_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    names.list[0].start = 3
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_slice_element_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    names.heads[1] += 1
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_slice_element_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    names.heads[1] += 1
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_clear_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    clear(mut names.list)
+    append(mut names.list, Name{start: 7, length: 7})
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_clear_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    clear(mut names.list)
+    append(mut names.list, Name{start: 7, length: 7})
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_add_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    add(mut names.list, names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_add_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    add(mut names.list, names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_grow_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    for i in 0..names.list.len {
+        append(mut names.list, Name{start: i, length: 0})
+    }
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_grow_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    for i in 0..names.list.len {
+        append(mut names.list, Name{start: i, length: 0})
+    }
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_cleared_in_loop_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    append(mut names.list, Name{start: 1, length: 0})
+    for i in 0..names.list.len {
+        print(names.list[i].start)
+        clear(mut names.list)
+    }
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_cleared_in_loop_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    append(mut names.list, Name{start: 1, length: 0})
+    for i in 0..names.list.len {
+        print(names.list[i].start)
+        clear(mut names.list)
+    }
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_read_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    print(names.list[0].length + names.heads[0])
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_read_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    print(names.list[0].length + names.heads[0])
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_seen_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    print(seen(names.list))
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_seen_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    print(seen(names.list))
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_name_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    let l = names.list
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_name_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    let l = names.list
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_name_slice_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    let h = names.heads
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_name_slice_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    let h = names.heads
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_copy_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    let h = copy(names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_copy_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    let h = copy(names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_replace_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    names.heads = alloc_zeroed(mut a, 2)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_replace_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    names.heads = alloc_zeroed(mut a, 2)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_replace_list_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    names.list = alloc_list(mut a, 2)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_replace_list_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    names.list = alloc_list(mut a, 2)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_append_own_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    append(mut names.list, names.list[0])
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_append_own_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    append(mut names.list, names.list[0])
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_append_other_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    append(mut names.list, Name{start: names.heads[0], length: names.lookups})
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_append_other_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    append(mut names.list, Name{start: names.heads[0], length: names.lookups})
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_both_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    both(mut names, names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_both_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    both(mut names, names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_two_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    two(mut names.heads, mut names.list, mut names.lookups)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_two_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    two(mut names.heads, mut names.list, mut names.lookups)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_two_same_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    two(mut names.heads, mut names.list, mut names.heads[0])
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_two_same_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    two(mut names.heads, mut names.list, mut names.heads[0])
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_whole_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    names.lookups = names.list
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_whole_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    names.lookups = names.list
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_print_list_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    print(names.list)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_print_list_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    print(names.list)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_compare_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    print(names.heads == names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_compare_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    print(names.heads == names.heads)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_rows_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    print(names.list.rows.len)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_rows_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    print(names.list.rows.len)
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_full_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    for i in 0..16 {
+        append(mut names.list, Name{start: i, length: 0})
+    }
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_full_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    for i in 0..16 {
+        append(mut names.list, Name{start: i, length: 0})
+    }
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_beyond_mut
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: mut Names, a: mut Arena) {
+    names.heads[names.heads.len] = 1
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(mut names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_beyond_ref
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn add(rows: mut List[Name], heads: ref []i64) {
+    let length = rows.len
+    append(mut rows, Name{start: heads[0], length: length})
+}
+fn both(names: mut Names, heads: ref []i64) {
+    names.lookups += heads[1]
+}
+fn seen(rows: ref []Name) -> i64 {
+    return rows.len
+}
+fn two(a: mut []i64, b: mut List[Name], n: mut i64) {
+    n += b.len + a[0]
+}
+fn f(names: ref Names, a: mut Arena) {
+    names.heads[names.heads.len] = 1
+}
+fn main() {
+    arena work(512) {
+        var names = Names{list: alloc_list(mut work, 16), heads: alloc_filled(mut work, 8, -1), lookups: 0}
+        append(mut names.list, Name{start: 4, length: 2})
+        f(names, mut work)
+        print(names.list.len)
+        print(names.list[0].start)
+        print(names.heads[1])
+        print(names.lookups)
+    }
+}
+=== s11_field_str
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: str
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_nested
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: Names
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_array_of_slices
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: [4][]i64
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_option
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: Option[List[i64]]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_own
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[Bad]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_slice_own
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: []Bad
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_handle_own
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[Handle[Bad]]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_arena
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: Arena
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_list_of_names
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[Names]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_list_of_lists
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[List[i64]]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_slice_of_str
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: []str
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_list_of_name
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[Name]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_list_of_options
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[Option[Name]]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_slice_of_arrays
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: [][4]Name
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_unknown
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[Nope]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_list_alone
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_field_two_types
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+struct Bad {
+    first: i64
+    field: List[i64, i64]
+}
+fn f(b: ref Bad) -> i64 {
+    return b.first
+}
+fn main() {}
+=== s11_struct_result
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn make(a: mut Arena) -> Names {
+    return Names{list: alloc_list(mut a, 4), heads: alloc_zeroed(mut a, 4), lookups: 0}
+}
+fn main() {}
+=== s11_struct_value
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn f(n: Names) {}
+fn main() {}
+=== s11_struct_in_list
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn f(n: ref List[Names]) {}
+fn main() {}
+=== s11_struct_in_slice
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn f(n: ref []Names) {}
+fn main() {}
+=== s11_struct_payload
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+union U {
+    A(Names)
+    B
+}
+fn main() {}
+=== s11_struct_option
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn f(n: Option[Names]) {}
+fn main() {}
+=== s11_struct_distinct
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+type Other = distinct Names
+fn main() {}
+=== s11_struct_constant
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+let all: Names = zeroed()
+fn main() {}
+=== s11_struct_in_array
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn f(n: ref [2]Names) {}
+fn main() {}
+=== s11_struct_in_handle
+struct Name {
+    start: i64
+    length: i64
+}
+struct Names {
+    list: List[Name]
+    heads: []i64
+    lookups: i64
+}
+fn f(n: Handle[Names]) {}
+fn main() {}

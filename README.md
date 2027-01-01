@@ -24,7 +24,10 @@ size in Chidoli, and two detours are proposed as changes of the language.
 The second goal is a [compiler](docs/compiler.md) for the part of the language that `src/` itself uses. It **compiles its
 own source**: `test/self.sh` builds the lexer, the parser, the formatter and the compiler with it, and they write the same bytes
 as those that the official compiler builds. It compiles programs and libraries of several modules. What it does not know it reports
-as `unsupported`. Step 10, the last one, [judges](log/10-judgement.md) this goal. The compiler in Go stays the official one.
+as `unsupported`. Step 10 [judges](log/10-judgement.md) this goal. The compiler in Go stays the official one.
+
+The third goal is the [whole language](docs/whole-language.md). Its first step, 11, is done: [v0.6.1](log/11-version-0.6.1.md), with
+lists and slices as fields of a struct. This version is not accepted yet.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for
@@ -58,11 +61,11 @@ compare them with the official compiler:
 | `test/compile_stack.sh` | Not with the official compiler: the real frame of each function in the C with its cost, so that a program never ends by a crash |
 | `test/writes.sh` | Not with the official compiler: how many writes `print` needs, and that short ones lose nothing |
 
-They need, from commit `a2ddf803` (v0.6.0) of
+They need, from commit `ef745685` (v0.6.1, not accepted yet) of
 [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli):
 
 - `.tools/chidoli`: the compiler
-- `.tools/tests/`: a copy of `tests/v0.6.0/`
+- `.tools/tests/`: a copy of `tests/v0.6.1/`
 
 `out/compile` only writes C. `./cc.sh file.c -o program` builds it with the functions inlined that 11.8 chooses, and checks the
 frames.
