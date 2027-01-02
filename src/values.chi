@@ -43,7 +43,7 @@ fn is_made(facts: ref program.Facts, node: i32, kind: parser.NodeKind) -> bool {
         // `None` and `Ok` are the only names that are no places.
         return fact.symbol == parser.nothing
     }
-    if kind == parser.node_value {
+    if kind == parser.node_value or program.is_swizzle(facts, node) {
         return true
     }
     return kind == parser.node_binary or kind == parser.node_unary or is_aggregate(kind)
@@ -140,7 +140,8 @@ pub fn write_value(
 ) {
     let node = program.inside(tree, expression)
     let kind = tree.nodes[node].kind
-    if kind == parser.node_index or kind == parser.node_member and facts.nodes[node].symbol != parser.nothing {
+    let reached = kind == parser.node_member and facts.nodes[node].symbol != parser.nothing
+    if kind == parser.node_index or reached and not program.is_swizzle(facts, node) {
         write_steps(tree, facts, node, mut out)
     } else if is_made(facts, node, kind) or has_temporary(tree, facts, node) {
         write_result(tree, facts, node, mut out)
@@ -194,6 +195,16 @@ pub fn write_slice(
     output.write_text("}", mut out)
 }
 
+// What stands before all steps of a place, or of a value that is taken apart, without parentheses. A swizzle before it
+// is a value of its own.
+fn start_of(tree: ref parser.Tree, facts: ref program.Facts, last: i32) -> i32 {
+    var node = program.inside(tree, tree.nodes[last].child)
+    for program.is_step(tree.nodes[node].kind) and not program.is_swizzle(facts, node) {
+        node = program.inside(tree, tree.nodes[node].child)
+    }
+    return node
+}
+
 // A field or an element, with all that is before it. No index of a `[0]T` is right, so C never comes
 // to what follows one; it only needs something with a type there.
 //
@@ -205,7 +216,7 @@ fn write_steps(
     last: i32,
     out: mut List[u8],
 ) {
-    let start = program.start_of(tree, last)
+    let start = start_of(tree, facts, last)
     var empty = parser.nothing
     // The index into a slice, a list or the rows of a pool.
     var element = parser.nothing

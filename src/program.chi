@@ -46,6 +46,9 @@ pub let role_unmarked: Role = 7
 // See `Fact.symbol`. No row has this number, and `nothing` is another one.
 pub let symbol_rows: i32 = -2
 
+// The same for a swizzle (22.6).
+pub let symbol_swizzle: i32 = -3
+
 // What is known about the type arguments of a call, a struct literal or a `Union.Case` that is not finished (24.4). They
 // are found in `settled`.
 pub struct Opening {
@@ -83,7 +86,7 @@ pub struct Fact {
     // - a pattern: the number of the name of its union, or `nothing` without one;
     // - a field access, the field in a struct or in a struct literal, the case in a union: a row of
     //   the fields, or `nothing` for a length and for a field or a case that repeats a name, or
-    //   `symbol_rows` for the rows of a pool;
+    //   `symbol_rows` for the rows of a pool and `symbol_swizzle` for letters of a vector;
     // - a type argument as it is written: the type parameter that it stands for, a row of `types`;
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
@@ -755,16 +758,6 @@ pub fn root_of(tree: ref parser.Tree, place: i32) -> i32 {
     return first_part(tree, place)
 }
 
-// What stands before all steps of a place, or of a value that is taken apart, without
-// parentheses.
-pub fn start_of(tree: ref parser.Tree, expression: i32) -> i32 {
-    var node = inside(tree, expression)
-    for is_step(tree.nodes[node].kind) {
-        node = inside(tree, tree.nodes[node].child)
-    }
-    return node
-}
-
 // The step that goes on from this node, or `nothing` if the place ends here. Parentheses
 // change nothing.
 pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
@@ -783,6 +776,23 @@ pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
 // Whether a step is the length of an array, a string and so on. Only for a right program.
 pub fn is_length(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
     return tree.nodes[node].kind == parser.node_member and facts.nodes[node].symbol == parser.nothing
+}
+
+// The place of the field of a vector with this name of one letter, or a number that is no place.
+pub fn letter_place(letter: u8) -> i32 {
+    if letter == 'w' {
+        return 3
+    }
+    return select(letter >= 'x' and letter <= 'z', i32(letter) - 120, 4)
+}
+
+pub fn is_swizzle(facts: ref Facts, node: i32) -> bool {
+    return facts.nodes[node].symbol == symbol_swizzle
+}
+
+// Whether the operator is `*` or `/`. They have rules of their own if an operand is a vector (22.4).
+pub fn is_scaling(operator: lexer.Kind) -> bool {
+    return operator == lexer.kind_star or operator == lexer.kind_slash
 }
 
 // Whether the value of a place is read here, and not only its address used.

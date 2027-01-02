@@ -220,7 +220,9 @@ fn enter(
             expect(tree, mut facts, right, default(types.type_u32))
             return here.child
         }
-        let whole = select_wish(program.is_comparison(operator), no_wish, passed_on(wish))
+        // A product can be a vector only if one operand is a number, so a vector is asked of the result (22.4).
+        let alone = program.is_comparison(operator) or program.is_scaling(operator) and types.is_vector(wish.kind)
+        let whole = select_wish(alone, no_wish, passed_on(wish))
         return expect_pair(tree, mut facts, here.child, whole)
     }
     // A field or an element. The places before a target or a `mut` argument belong to it.
@@ -673,6 +675,8 @@ fn literal_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: m
         settled = true
     } else if fact.bad {
         return types.type_unknown
+    } else if fact.symbol == parser.nothing {
+        return types.vector_named(fact.id)
     } else if facts.declarations[fact.symbol].generics == 0 {
         return facts.declarations[fact.symbol].kind
     }
@@ -862,6 +866,13 @@ fn enter_built_in(
         expect(tree, mut facts, tree.nodes[here.child].next, default(types.type_u32))
     } else if id < symbols.name_pairs_end {
         return expect_pair(tree, mut facts, here.child, passed_on(wish))
+    } else if id == symbols.name_dot {
+        return expect_pair(tree, mut facts, here.child, no_wish)
+    } else if id == symbols.name_cross {
+        expect(tree, mut facts, here.child, want(types.type_vec3, program.role_operand))
+        expect(tree, mut facts, tree.nodes[here.child].next, want(types.type_vec3, program.role_operand))
+    } else if id == symbols.name_sqrt {
+        expect(tree, mut facts, here.child, passed_on(wish))
     } else if library.has_modes(id) {
         enter_library(tree, mut facts, node, mut s)
     } else {
@@ -1040,6 +1051,13 @@ fn enter_case(
         state.report(mut s, 4005, token)
         return here.child
     }
+    // Whether there is a payload is the same for all type arguments, so it is asked before them.
+    let has_payload = types.payload_of(facts.types, facts.fields, declared, number) != types.type_none
+    let expected: i32 = select(has_payload, 1, 0)
+    if count != expected or program.has_payload_name(tree, here) != has_payload {
+        state.report(mut s, 4007, token)
+        return here.child
+    }
     let kind = expected_literal(mut facts, node, declared, here.name, mut s)
     if kind == types.type_unknown {
         return here.child
@@ -1047,14 +1065,9 @@ fn enter_case(
     if kind == types.type_none {
         return enter_open_case(tree, mut facts, node, number, mut s)
     }
-    let payload = types.payload_of(facts.types, facts.fields, kind, number)
-    let expected: i32 = select(payload == types.type_none, 0, 1)
-    if count != expected or program.has_payload_name(tree, here) != (expected == 1) {
-        state.report(mut s, 4007, token)
-        return here.child
-    }
     facts.nodes[node].bad = false
-    if expected == 1 {
+    if has_payload {
+        let payload = types.payload_of(facts.types, facts.fields, kind, number)
         expect(tree, mut facts, here.child, want_part(payload, s))
     }
     return here.child
@@ -1065,11 +1078,6 @@ fn enter_open_case(tree: ref parser.Tree, facts: mut program.Facts, node: i32, n
     let here = tree.nodes[node]
     let declaration = facts.nodes[node].symbol
     let field = facts.types[i32(facts.declarations[declaration].kind)].first + number
-    let has_payload = facts.fields[field].kind != types.type_none
-    if program.has_payload_name(tree, here) != has_payload or (here.child != parser.nothing) != has_payload {
-        state.report(mut s, 4007, program.case_token(tree, here))
-        return here.child
-    }
     if not names_all(mut facts, declaration, field, 1) {
         state.report(mut s, 4009, here.name)
         return here.child
@@ -1082,6 +1090,14 @@ fn enter_open_case(tree: ref parser.Tree, facts: mut program.Facts, node: i32, n
 // official compiler does not compare them then. It has the error of the length only, where 13.3 allows both.
 fn want_part(kind: types.Type, s: ref state.State) -> Wish {
     return want(select(s.length, types.type_unknown, kind), program.role_used)
+}
+
+// The type that a declaration declares, or an unknown one without a declaration.
+fn type_declared(facts: ref program.Facts, declaration: i32) -> types.Type {
+    if declaration == parser.nothing {
+        return types.type_unknown
+    }
+    return facts.declarations[declaration].kind
 }
 
 fn enter_struct(
@@ -1097,11 +1113,12 @@ fn enter_struct(
     facts.nodes[node].symbol = declaration
     facts.nodes[node].bad = true
     let count = expect_nothing(tree, mut facts, here.child)
-    if meaning != state.means_struct {
+    let vector = meaning == state.means_built_in_type and symbols.is_vector(facts.nodes[node].id)
+    if meaning != state.means_struct and not vector {
         state.report_role(meaning, here.name, mut s)
         return here.child
     }
-    let declared = facts.declarations[declaration].kind
+    let declared = select(vector, types.vector_named(facts.nodes[node].id), type_declared(facts, declaration))
     var row = facts.types[i32(declared)]
     var right = count == row.length
     var field = row.first
@@ -1276,7 +1293,7 @@ fn left_of_pair(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i
             return tree.nodes[here.child].next
         }
         let checked = id >= symbols.name_checked_add and id < symbols.name_checked_end
-        if checked or id >= symbols.name_wrapping_add and id < symbols.name_pairs_end {
+        if checked or id >= symbols.name_wrapping_add and id < symbols.name_pairs_end or id == symbols.name_dot {
             return here.child
         }
     }
@@ -1325,8 +1342,17 @@ fn follow(
         let kind = facts.nodes[first].kind
         facts.nodes[second].wanted = partner_type(facts, first, second, before)
         // What is on the right of `*` and `/` also depends on whether the left is a vector (22.4).
-        let operator = tree.tokens[whole.name].kind
-        let scales = whole.kind == parser.node_binary and (operator == lexer.kind_star or operator == lexer.kind_slash)
+        let scales = whole.kind == parser.node_binary and program.is_scaling(tree.tokens[whole.name].kind)
+        if scales and types.is_vector(kind) {
+            // A vector right of `/` is wrong whatever is before it. Otherwise only an `f32` is right, and that is no comparison
+            // with the vector.
+            let wrong = first == right and tree.tokens[whole.name].kind == lexer.kind_slash
+            let wish = select_wish(wrong, unknown_wish, want(types.type_f32, program.role_operand))
+            facts.nodes[second].wanted = wish.kind
+            facts.nodes[second].required = wish.required
+            facts.nodes[second].second = false
+            return second
+        }
         let required = facts.nodes[second].required
         let unsure = types.is_known(before) and (types.is_unsure(facts.types, before) or types.is_unsure(facts.types, kind))
         if (required or scales) and not types.is_known(kind) or required and unsure {
@@ -1354,6 +1380,31 @@ pub fn fails(facts: ref program.Facts, node: i32) -> bool {
 
 pub fn has_type(facts: ref program.Facts, node: i32) -> bool {
     return types.is_known(facts.nodes[node].kind) and not facts.nodes[node].bad
+}
+
+// Whether this vector is the second one of a product, or right of a `/`.
+fn is_wrong_factor(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    var part = node
+    for tree.nodes[tree.nodes[part].parent].kind == parser.node_paren {
+        part = tree.nodes[part].parent
+    }
+    let around = tree.nodes[tree.nodes[part].parent]
+    if around.kind != parser.node_binary and around.kind != parser.node_assign {
+        return false
+    }
+    let operator = tree.tokens[around.name].kind
+    if around.kind == parser.node_assign {
+        let scales = operator == lexer.kind_star_assign or operator == lexer.kind_slash_assign
+        return scales and part != around.child and types.is_vector(facts.nodes[around.child].kind)
+    }
+    if not program.is_scaling(operator) {
+        return false
+    }
+    if part != around.child and operator == lexer.kind_slash {
+        return true
+    }
+    let first = first_of_pair(tree, facts, around.child)
+    return part != first and types.is_vector(facts.nodes[first].kind)
 }
 
 // Finds the type of an expression whose operands have theirs.
@@ -1403,11 +1454,12 @@ fn leave(
     } else if here.kind == parser.node_binary {
         let operator = tree.tokens[here.name].kind
         kind = binary_type(tree, facts, here, mut s)
-        passed = operator >= lexer.kind_plus and operator <= lexer.kind_shr
+        let alone = program.is_scaling(operator) and types.is_vector(facts.nodes[node].wanted)
+        passed = operator >= lexer.kind_plus and operator <= lexer.kind_shr and not alone
     } else if here.kind == parser.node_call {
         kind = call_type(tree, mut facts, node, mut s)
         let id = facts.nodes[node].id
-        passed = id >= symbols.name_select and id < symbols.name_checked_end and id != symbols.name_copy
+        passed = id >= symbols.name_select and id < symbols.name_checked_end and id != symbols.name_copy or id == symbols.name_sqrt
     } else if here.kind == parser.node_name {
         kind = name_type(tree, names, mut facts, node, here.name, mut s)
         passed = names_case(tree, names, facts, node, s)
@@ -1447,9 +1499,11 @@ fn leave(
     // - `passed`: the operands had to have it too, so one of them has the error already;
     // - `second`: this is compared with the first operand of its pair, by `pair_type`;
     // - `bad`: a literal expression has an error of its own already;
+    // - `judged`: the operator before it takes no vector at all (22.4);
     // - otherwise here.
     let fact = facts.nodes[node]
-    if fact.required and not passed and not fact.second and not fact.bad {
+    let judged = types.is_vector(kind) and is_wrong_factor(tree, facts, node)
+    if fact.required and not passed and not fact.second and not fact.bad and not judged {
         let given = as_argument(tree, mut facts, node, kind)
         if types.is_known(fact.wanted) and types.is_known(kind) and types.differ(facts.types, given, fact.wanted) {
             state.report(mut s, 4001, state.anchor(tree, node))
@@ -1722,9 +1776,38 @@ fn member_type(
             facts.nodes[node].place = base.place
             return facts.fields[field].kind
         }
+        let count = letters_of(tree, here.name, base.kind, facts)
+        if count > 1 {
+            return swizzle_type(tree, mut facts, node, count, mut s)
+        }
     }
     state.report(mut s, 4005, here.name)
     return types.type_unknown
+}
+
+// How many letters a name has after a vector if each one is the name of a field of it, and at most four (22.6). Otherwise 0.
+fn letters_of(tree: ref parser.Tree, name: i32, kind: types.Type, facts: ref program.Facts) -> i32 {
+    let token = tree.tokens[name]
+    if not types.is_vector(kind) or token.length > 4 {
+        return 0
+    }
+    for i in 0..i64(token.length) {
+        if program.letter_place(tree.source[i64(token.start) + i]) >= facts.types[i32(kind)].length {
+            return 0
+        }
+    }
+    return token.length
+}
+
+fn swizzle_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, count: i32, s: mut state.State) -> types.Type {
+    let role = facts.nodes[node].role
+    if role == program.role_target or role == program.role_mut {
+        state.report(mut s, 5008, tree.nodes[node].first)
+        facts.nodes[node].bad = true
+        return types.type_unknown
+    }
+    facts.nodes[node].symbol = program.symbol_swizzle
+    return types.vector_of(count)
 }
 
 // The rows of a pool are no value: only their elements, their length and the whole of them as a slice for
@@ -1857,6 +1940,45 @@ pub fn check_shift(facts: ref program.Facts, value: i32, amount: i32, operator: 
     return true
 }
 
+// The type of a product or a quotient with a vector in it (22.4). `first` is the operand that was typed first.
+fn scaled_type(
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    here: parser.Node,
+    first: i32,
+    s: mut state.State,
+) -> types.Type {
+    let right = tree.nodes[here.child].next
+    let second = select(first == right, here.child, right)
+    let divides = tree.tokens[here.name].kind == lexer.kind_slash and types.is_vector(facts.nodes[right].kind)
+    // A literal before the `/` has no type then, and no error.
+    let counts = has_type(facts, second) or divides and first == right
+    if not has_type(facts, first) or not counts {
+        return types.type_unknown
+    }
+    let a = facts.nodes[first].kind
+    let b = facts.nodes[second].kind
+    if divides or types.is_vector(a) and types.is_vector(b) {
+        state.report(mut s, 4002, here.name)
+        return types.type_unknown
+    }
+    let whole = facts.nodes[tree.nodes[first].parent]
+    let other = whole.required and types.is_known(whole.wanted) and not types.is_vector(whole.wanted)
+    if types.is_vector(a) {
+        // That it is asked for was asked already.
+        if b != types.type_f32 {
+            state.report(mut s, 4001, state.anchor(tree, second))
+            return types.type_unknown
+        }
+        return a
+    }
+    if a != types.type_f32 or other {
+        state.report(mut s, 4001, state.anchor(tree, select(a != types.type_f32, first, second)))
+        return types.type_unknown
+    }
+    return b
+}
+
 fn binary_type(
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -1879,6 +2001,9 @@ fn binary_type(
         return select(right_types and has_type(facts, right), facts.nodes[left].kind, types.type_unknown)
     }
     let first = first_of_pair(tree, facts, left)
+    if program.is_scaling(operator) and (types.is_vector(facts.nodes[left].kind) or types.is_vector(facts.nodes[right].kind)) {
+        return scaled_type(tree, facts, here, first, mut s)
+    }
     let kind = pair_type(tree, facts, first, select(first == left, right, left), mut s)
     if not types.is_known(kind) {
         return types.type_unknown
@@ -1943,6 +2068,9 @@ fn call_type(
         }
         return types.type_unknown
     }
+    if library.is_of_math(fact.id) {
+        return math_type(tree, facts, node, mut s)
+    }
     if library.has_modes(fact.id) {
         return library_type(tree, mut facts, node, mut s)
     }
@@ -1954,6 +2082,32 @@ fn call_type(
         return case_type(tree, mut facts, node, mut s)
     }
     return built_in_type(tree, mut facts, node, mut s)
+}
+
+// The type of a call of one of the functions of 22.5.
+fn math_type(tree: ref parser.Tree, facts: ref program.Facts, node: i32, s: mut state.State) -> types.Type {
+    let left = tree.nodes[node].child
+    let id = facts.nodes[node].id
+    if id == symbols.name_cross {
+        return types.type_vec3
+    }
+    if id == symbols.name_sqrt {
+        let kind = facts.nodes[left].kind
+        if not has_type(facts, left) {
+            return types.type_unknown
+        }
+        if not types.is_float(kind) {
+            state.report(mut s, 4001, state.anchor(tree, left))
+            return types.type_unknown
+        }
+        return kind
+    }
+    let first = first_of_pair(tree, facts, left)
+    let kind = pair_type(tree, facts, first, select(first == left, tree.nodes[left].next, left), mut s)
+    if types.is_known(kind) and not types.is_vector(kind) {
+        state.report(mut s, 4001, state.anchor(tree, left))
+    }
+    return types.type_f32
 }
 
 // The type of a call of one of the functions of arenas, lists and pools.

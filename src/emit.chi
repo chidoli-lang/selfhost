@@ -113,6 +113,7 @@ pub fn write_program(
     write_paths(tree.source, path, parts, mut out)
     runtime.write_operations(mut out)
     data.write_types(facts, mut out)
+    data.write_vectors(facts, mut out)
     data.write_constants(tree, facts, sorted, mut out)
     // A function may be called before its declaration.
     for i in 0..i32(facts.declarations.len) {
@@ -826,6 +827,8 @@ fn write_part(
     output.write_text(" = ", mut out)
     if here.kind == parser.node_unary and not facts.nodes[node].plain {
         write_unary(tree, facts, here, mut out)
+    } else if program.is_swizzle(facts, node) {
+        write_swizzle(tree, facts, node, mut out)
     } else if here.kind == parser.node_binary {
         let right = tree.nodes[here.child].next
         let operator = tree.tokens[here.name].kind
@@ -835,6 +838,24 @@ fn write_part(
         values.write_text(tree, facts, node, mut out)
     }
     output.write_text(";\n", mut out)
+}
+
+// A vector of components of another one (22.6).
+fn write_swizzle(tree: ref parser.Tree, facts: ref program.Facts, node: i32, out: mut List[u8]) {
+    let here = tree.nodes[node]
+    let letters = tree.tokens[here.name]
+    let fields = facts.types[i32(facts.nodes[here.child].kind)].first
+    output.write_text("(", mut out)
+    texts.write_type(facts, facts.nodes[node].kind, mut out)
+    output.write_text("){", mut out)
+    for i in 0..i64(letters.length) {
+        if i > 0 {
+            output.write_text(", ", mut out)
+        }
+        values.write_value(tree, facts, here.child, mut out)
+        texts.write_label(".f", fields + program.letter_place(tree.source[i64(letters.start) + i]), mut out)
+    }
+    output.write_text("}", mut out)
 }
 
 // Makes a value with this case. `payload` is an expression that is done, or `nothing`.
@@ -989,6 +1010,10 @@ fn write_unary(
         values.write_position(tree, facts, here.name, mut out)
         return
     }
+    if types.is_vector(kind) {
+        data.write_vector_operation(tree, facts, operator, here.child, parser.nothing, mut out)
+        return
+    }
     if operator == lexer.kind_not {
         output.write_text("!", mut out)
     } else if operator == lexer.kind_minus {
@@ -1021,6 +1046,10 @@ fn write_operation(
         output.write_text(", ", mut out)
         values.write_value(tree, facts, right, mut out)
         output.write_text(")", mut out)
+        return
+    }
+    if types.is_vector(kind) or types.is_vector(facts.nodes[right].kind) {
+        data.write_vector_operation(tree, facts, operator, left, right, mut out)
         return
     }
     let shift = operator == lexer.kind_shl or operator == lexer.kind_shr
@@ -1166,7 +1195,8 @@ fn write_call(
     } else if fact.id <= symbols.name_bool {
         write_conversion(tree, facts, node, mut out)
     } else {
-        write_runtime_call(tree, facts, node, fact.kind, mut out)
+        let first = facts.nodes[here.child].kind
+        write_runtime_call(tree, facts, node, select(fact.id == symbols.name_dot, first, fact.kind), mut out)
         if fact.id == symbols.name_wrapping_shl {
             values.write_position(tree, facts, here.name, mut out)
         } else {

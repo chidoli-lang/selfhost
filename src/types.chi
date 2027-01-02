@@ -311,6 +311,16 @@ pub fn begin(
     }
 }
 
+// The vector type with this name.
+pub fn vector_named(id: i32) -> Type {
+    return vector_of(id - symbols.name_vec2 + 2)
+}
+
+// The vector with this many fields.
+pub fn vector_of(count: i32) -> Type {
+    return select(count == 2, type_vec2, select(count == 3, type_vec3, type_vec4))
+}
+
 pub fn is_vector(t: Type) -> bool {
     return t >= type_vec2 and t <= type_vec4
 }
@@ -930,7 +940,7 @@ fn add_part(whole: mut Row, kind: Type, part: Row) {
 
 // Whether this is a managed struct that C can have (35.2, 38.7): a generic one is none.
 pub fn is_world(table: ref []Row, t: Type) -> bool {
-    return class_of(table, t) == class_managed and table[i32(t)].given == type_none
+    return table[i32(t)].managed and table[i32(t)].given == type_none
 }
 
 // Whether a part has no size because of an error. Then nothing is known about the size of the whole.

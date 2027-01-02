@@ -708,6 +708,9 @@ fn named_type(
         if id == symbols.name_arena {
             return types.type_arena
         }
+        if symbols.is_vector(id) {
+            return types.vector_named(id)
+        }
         return types.type_i8 + types.Type(id)
     }
     if meaning == state.means_type_parameter {

@@ -86,10 +86,10 @@ fn step_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
     return facts.nodes[node].symbol
 }
 
-// The next node of a path, or `nothing`. A length is no part of it.
+// The next node of a path, or `nothing`. A length and a swizzle are no parts of it.
 fn next_of_path(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
     let next = program.next_step(tree, node)
-    if next != parser.nothing and program.is_length(tree, facts, next) {
+    if next != parser.nothing and (program.is_length(tree, facts, next) or program.is_swizzle(facts, next)) {
         return parser.nothing
     }
     return next

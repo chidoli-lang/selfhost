@@ -24,6 +24,11 @@ pub fn has_modes(id: i32) -> bool {
     return id >= symbols.name_alloc_zeroed and id < symbols.name_known_end
 }
 
+// Those of 22.5.
+pub fn is_of_math(id: i32) -> bool {
+    return id >= symbols.name_dot and id <= symbols.name_sqrt
+}
+
 // Those whose type is made of the types of their arguments, so that it can be too large where they stand (5.6).
 pub fn makes_type(id: i32) -> bool {
     let of_pool = id == symbols.name_get or id == symbols.name_set or id == symbols.name_remove
@@ -31,6 +36,9 @@ pub fn makes_type(id: i32) -> bool {
 }
 
 pub fn argument_count(id: i32) -> i32 {
+    if is_of_math(id) {
+        return select(id == symbols.name_sqrt, 1, 2)
+    }
     if id == symbols.name_zeroed {
         return 0
     }

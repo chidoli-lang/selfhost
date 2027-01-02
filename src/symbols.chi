@@ -108,6 +108,7 @@ pub let name_bytes_end: i32 = 64
 
 pub let name_attempt_end: i32 = 66
 
+// The vectors, and the functions for them and for roots (22).
 pub let name_vec2: i32 = 66
 
 pub let name_vec4: i32 = 68
@@ -121,6 +122,11 @@ pub let name_sqrt: i32 = 71
 pub let name_math_end: i32 = 72
 
 pub let name_lanes_end: i32 = 89
+
+// Whether this names a vector type.
+pub fn is_vector(id: i32) -> bool {
+    return id >= name_vec2 and id <= name_vec4
+}
 
 // Also the number of all predeclared names.
 pub let name_clock_end: i32 = 90

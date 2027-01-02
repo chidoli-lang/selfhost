@@ -85,6 +85,138 @@ fn write_cases(facts: ref program.Facts, t: types.Type, out: mut List[u8]) {
     }
 }
 
+// Vectors (22).
+//
+// The functions of the vectors, each component as one operation of C. A product is written with the vector first.
+pub fn write_vectors(facts: ref program.Facts, out: mut List[u8]) {
+    for t in i32(types.type_vec2)..i32(types.type_vec4) + 1 {
+        write_components(facts, t, "add", "a.f", " + b.f", true, mut out)
+        write_components(facts, t, "sub", "a.f", " - b.f", true, mut out)
+        write_components(facts, t, "mul", "a.f", " * b", false, mut out)
+        write_components(facts, t, "div", "a.f", " / b", false, mut out)
+        write_components(facts, t, "neg", "-a.f", "", false, mut out)
+        write_dot(facts, t, mut out)
+    }
+    write_cross(facts, i32(types.type_vec3), mut out)
+}
+
+fn write_head(result: ref str, kind: i32, name: ref str, t: i32, out: mut List[u8]) {
+    output.write_text("CHD_IN ", mut out)
+    output.write_text(result, mut out)
+    if kind != 0 {
+        texts.write_label("y", kind, mut out)
+    }
+    output.write_text(" chd_", mut out)
+    output.write_text(name, mut out)
+    texts.write_label("_y", t, mut out)
+    texts.write_label("(y", t, mut out)
+    output.write_text(" a", mut out)
+}
+
+fn write_components(
+    facts: ref program.Facts,
+    t: i32,
+    name: ref str,
+    before: ref str,
+    after: ref str,
+    both: bool,
+    out: mut List[u8],
+) {
+    write_head("", t, name, t, mut out)
+    if both {
+        texts.write_label(", y", t, mut out)
+        output.write_text(" b", mut out)
+    } else if after.len > 0 {
+        output.write_text(", f32 b", mut out)
+    }
+    texts.write_label(") { return (y", t, mut out)
+    output.write_text("){", mut out)
+    let row = facts.types[t]
+    for field in row.first..row.first + row.length {
+        if field > row.first {
+            output.write_text(", ", mut out)
+        }
+        texts.write_label(before, field, mut out)
+        if both {
+            texts.write_label(after, field, mut out)
+        } else {
+            output.write_text(after, mut out)
+        }
+    }
+    output.write_text("}; }\n", mut out)
+}
+
+fn write_dot(facts: ref program.Facts, t: i32, out: mut List[u8]) {
+    write_head("f32", 0, "dot", t, mut out)
+    texts.write_label(", y", t, mut out)
+    output.write_text(" b) { return ", mut out)
+    let row = facts.types[t]
+    for field in row.first..row.first + row.length {
+        if field > row.first {
+            output.write_text(" + ", mut out)
+        }
+        texts.write_label("a.f", field, mut out)
+        texts.write_label(" * b.f", field, mut out)
+    }
+    output.write_text("; }\n", mut out)
+}
+
+fn write_cross(facts: ref program.Facts, t: i32, out: mut List[u8]) {
+    write_head("", t, "cross", t, mut out)
+    texts.write_label(", y", t, mut out)
+    texts.write_label(" b) { return (y", t, mut out)
+    output.write_text("){", mut out)
+    let first = facts.types[t].first
+    for i in 0..3 {
+        let next = first + i32((i + 1) % 3)
+        let last = first + i32((i + 2) % 3)
+        if i > 0 {
+            output.write_text(", ", mut out)
+        }
+        texts.write_label("a.f", next, mut out)
+        texts.write_label(" * b.f", last, mut out)
+        texts.write_label(" - a.f", last, mut out)
+        texts.write_label(" * b.f", next, mut out)
+    }
+    output.write_text("}; }\n", mut out)
+}
+
+// An operation with a vector, whose operands are done. `right` is `nothing` for a `-` before one.
+pub fn write_vector_operation(
+    tree: ref parser.Tree,
+    facts: ref program.Facts,
+    operator: lexer.Kind,
+    left: i32,
+    right: i32,
+    out: mut List[u8],
+) {
+    let swapped = not types.is_vector(facts.nodes[left].kind)
+    let vector = select(swapped, right, left)
+    write_operator_head(facts, operator, vector, right == parser.nothing, mut out)
+    values.write_value(tree, facts, vector, mut out)
+    if right != parser.nothing {
+        output.write_text(", ", mut out)
+        values.write_value(tree, facts, select(swapped, left, right), mut out)
+    }
+    output.write_text(")", mut out)
+}
+
+fn write_operator_head(facts: ref program.Facts, operator: lexer.Kind, vector: i32, alone: bool, out: mut List[u8]) {
+    if alone {
+        output.write_text("chd_neg", mut out)
+    } else if operator == lexer.kind_plus {
+        output.write_text("chd_add", mut out)
+    } else if operator == lexer.kind_minus {
+        output.write_text("chd_sub", mut out)
+    } else if operator == lexer.kind_star {
+        output.write_text("chd_mul", mut out)
+    } else {
+        output.write_text("chd_div", mut out)
+    }
+    texts.write_label("_y", i32(facts.nodes[vector].kind), mut out)
+    output.write_text("(", mut out)
+}
+
 // Constants.
 //
 pub fn write_constants(
@@ -127,7 +259,8 @@ fn is_flat(tree: ref parser.Tree, facts: ref program.Facts, value: i32) -> bool 
     for node in program.first_part(tree, value)..value + 1 {
         let kind = tree.nodes[node].kind
         let has_parts = not types.is_scalar(facts.types, facts.nodes[node].kind)
-        if has_parts and (kind == parser.node_call or kind == parser.node_name or kind == parser.node_value) {
+        let computed = kind == parser.node_binary or kind == parser.node_unary
+        if has_parts and (computed or kind == parser.node_call or kind == parser.node_name or kind == parser.node_value) {
             return false
         }
     }
@@ -294,6 +427,10 @@ fn fill_numbers(
         }
         return here.child
     }
+    if here.kind == parser.node_binary or here.kind == parser.node_unary {
+        write_computed(tree, facts, node, mut out)
+        return parser.nothing
+    }
     let copied = here.kind == parser.node_call and fact.id == symbols.name_copy
     if copied or here.kind == parser.node_name {
         // The whole value of another constant.
@@ -339,6 +476,67 @@ fn fill_numbers(
         part = tree.nodes[part].next
     }
     return next_with_parts(tree, facts, here.child)
+}
+
+// The value of operators with vectors. Each vector in it gets a variable, so nothing in the C is deeper than another part.
+fn write_computed(tree: ref parser.Tree, facts: ref program.Facts, root: i32, out: mut List[u8]) {
+    for node in program.first_part(tree, root)..root + 1 {
+        let here = tree.nodes[node]
+        let kind = facts.nodes[node].kind
+        if not types.is_vector(kind) or here.kind == parser.node_paren {
+            continue
+        }
+        output.write_text("  const ", mut out)
+        texts.write_type(facts, kind, mut out)
+        texts.write_label(" t", node, mut out)
+        output.write_text(" = ", mut out)
+        if here.kind == parser.node_struct_lit {
+            write_fields(tree, facts, here.child, mut out)
+        } else if here.kind == parser.node_name {
+            texts.write_label("g", facts.nodes[node].symbol, mut out)
+        } else if here.kind == parser.node_call {
+            if here.child == parser.nothing {
+                output.write_text("{0}", mut out)
+            } else {
+                texts.write_label("t", program.inside(tree, here.child), mut out)
+            }
+        } else {
+            write_computed_operation(tree, facts, here, mut out)
+        }
+        output.write_text(";\n", mut out)
+    }
+    texts.write_label("  *d", root, mut out)
+    texts.write_label(" = t", root, mut out)
+    output.write_text(";\n", mut out)
+}
+
+fn write_fields(tree: ref parser.Tree, facts: ref program.Facts, first: i32, out: mut List[u8]) {
+    var field = first
+    output.write_text("{", mut out)
+    for field != parser.nothing {
+        write_number(tree, facts, tree.nodes[field].child, mut out)
+        output.write_text(", ", mut out)
+        field = tree.nodes[field].next
+    }
+    output.write_text("}", mut out)
+}
+
+fn write_computed_operation(tree: ref parser.Tree, facts: ref program.Facts, here: parser.Node, out: mut List[u8]) {
+    let right = tree.nodes[here.child].next
+    let swapped = not types.is_vector(facts.nodes[here.child].kind)
+    let vector = select(swapped, right, here.child)
+    write_operator_head(facts, tree.tokens[here.name].kind, vector, right == parser.nothing, mut out)
+    texts.write_label("t", program.inside(tree, vector), mut out)
+    if right != parser.nothing {
+        let other = program.inside(tree, select(swapped, here.child, right))
+        output.write_text(", ", mut out)
+        if types.is_vector(facts.nodes[other].kind) {
+            texts.write_label("t", other, mut out)
+        } else {
+            write_number(tree, facts, other, mut out)
+        }
+    }
+    output.write_text(")", mut out)
 }
 
 // The start of a loop that sets all elements from `first` on.

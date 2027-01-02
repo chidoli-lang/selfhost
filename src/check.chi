@@ -176,9 +176,17 @@ fn check_assign(
     }
     // This is a pair, but its first operand has the expected type, so a value that does not fit
     // gives the same error.
-    let same = expressions.want(kind, program.role_operand)
+    // A vector is multiplied by a number (22.4).
+    let scales = program.is_scaling(operator_of(sign)) and types.is_vector(kind)
+    let same = expressions.want(select(scales, types.type_f32, kind), program.role_operand)
     expressions.check_expression(tree, names, mut facts, value, same, mut s)
     if not types.is_known(kind) or not expressions.has_type(facts, value) {
+        return
+    }
+    if scales {
+        if types.is_vector(facts.nodes[value].kind) {
+            state.report(mut s, 4002, operator)
+        }
         return
     }
     if not literals.takes(facts.types, operator_of(sign), types.base_of(facts.types, kind)) {
