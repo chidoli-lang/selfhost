@@ -27,7 +27,7 @@ as those that the official compiler builds. It compiles programs and libraries o
 as `unsupported`. Step 10 [judges](log/10-judgement.md) this goal. The compiler in Go stays the official one.
 
 The third goal is the [whole language](docs/whole-language.md). Its first step, 11, is done: [v0.6.1](log/11-version-0.6.1.md), with
-lists and slices as fields of a struct. This version is not accepted yet. So is the first half of step 12: [generic functions and
+lists and slices as fields of a struct. So is the first half of step 12: [generic functions and
 types, and vectors](log/12a-generics-and-math.md). A [step for speed](log/12-speed.md) followed. Maps and columns are next.
 
 The first goal is the formatter: a lexer, a parser and the layout of
@@ -62,7 +62,7 @@ compare them with the official compiler:
 | `test/compile_stack.sh` | Not with the official compiler: the real frame of each function in the C with its cost, so that a program never ends by a crash |
 | `test/writes.sh` | Not with the official compiler: how many writes `print` needs, and that short ones lose nothing |
 
-They need, from commit `ef745685` (v0.6.1, not accepted yet) of
+They need, from commit `0594475b` (v0.6.1, as accepted) of
 [chidoli-lang/chidoli](https://github.com/chidoli-lang/chidoli):
 
 - `.tools/chidoli`: the compiler
