@@ -151,21 +151,24 @@ pub struct Place {
     column: i64
 }
 
-// What a file may have at most (12.6). It is less if other files of its program stand before it.
-pub struct Most {
+// What the files of a program before this one have. The limits of 12.6 are for all of them, and the places of a token are those
+// in the whole program.
+pub struct Before {
     bytes: i64
+    lines: i32
     // Without the inserted terminators.
     tokens: i64
 }
 
-pub let one_file = Most{bytes: max_source, tokens: max_tokens}
+pub let one_file = Before{bytes: 0, lines: 0, tokens: 0}
 
 struct State {
     at: i64
+    // Where the file begins in the program.
+    first: i64
     line: i32
     // Tokens so far, without the inserted terminators.
     count: i64
-    most: i64
     open: i64
     // Of the last word.
     hash: u32
@@ -202,17 +205,23 @@ pub fn table_bytes(length: i64) -> i64 {
 }
 
 // Adds the tokens and the comments of a file to lists with the capacities above, in the order of the source, and gives
-// the number of the tokens without the inserted terminators. `source` is the file alone. Nothing is ever taken out, so
-// the numbers of the rows stay valid.
-pub fn scan(source: ref []u8, most: Most, tokens: mut List[Token], comments: mut List[Comment]) -> Result[i64, Fault] {
-    if source.len > most.bytes {
-        return Err(Fault{code: 9001, at: most.bytes})
+// what stands before the next file. `source` is the file alone, and an error has its place in it. Nothing is ever taken
+// out, so the numbers of the rows stay valid.
+pub fn scan(
+    source: ref []u8,
+    before: Before,
+    tokens: mut List[Token],
+    comments: mut List[Comment],
+) -> Result[Before, Fault] {
+    let most = max_source - before.bytes
+    if source.len > most {
+        return Err(Fault{code: 9001, at: most})
     }
     var s = State{
         at: 0,
-        line: 1,
-        count: 0,
-        most: most.tokens,
+        first: before.bytes,
+        line: before.lines + 1,
+        count: before.tokens,
         open: 0,
         hash: hash_start,
         previous: kind_newline,
@@ -253,7 +262,7 @@ pub fn scan(source: ref []u8, most: Most, tokens: mut List[Token], comments: mut
         return Err(fault)
     }
     end_line(mut tokens, mut s)
-    return Ok(s.count)
+    return Ok(Before{bytes: before.bytes + source.len, lines: s.line, tokens: s.count})
 }
 
 // Line and column of an offset in a file that begins at `first` (13.1).
@@ -285,14 +294,14 @@ fn exceed(s: mut State) {
 
 // Ends the token that starts at `s.at` before `end`.
 fn add(tokens: mut List[Token], s: mut State, kind: Kind, end: i64) {
-    if s.count == s.most {
+    if s.count == max_tokens {
         exceed(mut s)
         return
     }
     s.count += 1
     if s.fault is None {
         let token = Token{
-            start: i32(s.at),
+            start: i32(s.first + s.at),
             length: i32(end - s.at),
             line: s.line,
             hash: s.hash,
@@ -313,7 +322,7 @@ fn end_line(tokens: mut List[Token], s: mut State) {
     }
     if s.fault is None {
         let token = Token{
-            start: i32(s.end),
+            start: i32(s.first + s.end),
             length: 0,
             line: s.line,
             hash: hash_start,
@@ -410,7 +419,7 @@ fn scan_comment(source: ref []u8, comments: mut List[Comment], s: mut State) {
         }
     }
     if s.fault is None {
-        append(mut comments, Comment{start: i32(start), length: i32(i - start), line: s.line})
+        append(mut comments, Comment{start: i32(s.first + start), length: i32(i - start), line: s.line})
     }
     s.at = i
 }

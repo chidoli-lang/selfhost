@@ -22,10 +22,10 @@ pub struct Module {
     name: i32
     name_length: i32
     hash: u32
-    // Its tokens, without the inserted terminators.
+    // The number of tokens, without the inserted terminators, and of lines in all files before it.
     tokens: i32
-    // The number of lines in all files before it, and its first row in the list of the nodes.
     lines: i32
+    // Its first row in the list of the nodes.
     nodes: i32
     // Where the name of the first import stands in this file that is one module too many, or 0.
     excess: i64
@@ -47,33 +47,25 @@ pub fn read(
 ) -> Result[lexer.Fault] {
     let file = modules[row]
     let first_token = tree.tokens.len
-    var most = lexer.Most{bytes: lexer.max_source - file.start, tokens: lexer.max_tokens}
-    for i in 0..row {
-        most.tokens -= i64(modules[i].tokens)
-    }
-    modules[row].lines = 0
-    if row > 0 {
-        modules[row].lines = modules[row - 1].lines + count_lines(text, modules[row - 1])
-    }
+    var before = lexer.Before{bytes: file.start, lines: file.lines, tokens: i64(file.tokens)}
     modules[row].nodes = i32(tree.nodes.len)
+    if file.length >= 0 {
+        arena alone(file_bytes(file.length)) {
+            // A slice of a slice cannot be written, and the lexer needs to see the end of the file.
+            var source: []u8 = alloc_zeroed(mut alone, file.length)
+            for i in 0..file.length {
+                source[i] = text[file.start + i]
+                tree.source[file.start + i] = source[i]
+            }
+            before = lexer.scan(source, before, mut tree.tokens, mut tree.comments)?
+        }
+    }
+    if row + 1 < modules.len {
+        modules[row + 1].lines = before.lines
+        modules[row + 1].tokens = i32(before.tokens)
+    }
     if file.length < 0 {
         return Ok
-    }
-    arena alone(file_bytes(file.length)) {
-        // A slice of a slice cannot be written, and the lexer needs to see the end of the file.
-        var source: []u8 = alloc_zeroed(mut alone, file.length)
-        for i in 0..file.length {
-            source[i] = text[file.start + i]
-            tree.source[file.start + i] = source[i]
-        }
-        let count = lexer.scan(source, most, mut tree.tokens, mut tree.comments)?
-        modules[row].tokens = i32(count)
-    }
-    // From now on the places are those among all files.
-    let lines = modules[row].lines
-    for i in first_token..tree.tokens.len {
-        tree.tokens[i].start += i32(file.start)
-        tree.tokens[i].line += lines
     }
     tree.state = parser.start(i32(first_token), file.start + file.length)
     let result = parser.parse(mut tree, mut work)
@@ -134,20 +126,6 @@ pub fn read_head(
         tree.tokens[i].start += i32(start)
     }
     return result
-}
-
-// The last line counts too, also if it is empty.
-fn count_lines(text: ref []u8, file: Module) -> i32 {
-    if file.length < 0 {
-        return 0
-    }
-    var count: i32 = 1
-    for i in file.start..file.start + file.length {
-        if text[i] == '\n' {
-            count += 1
-        }
-    }
-    return count
 }
 
 // Gives each name of a module its number and the module.
