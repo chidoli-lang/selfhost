@@ -4,6 +4,7 @@
 // Types can be as deep as the file is long, so every walk over them has a list instead of calls. What a walk finds is kept
 // in the rows of the types, since one type can stand in another one at two places at each level.
 
+import answers
 import lexer
 import order
 import parser
@@ -12,38 +13,49 @@ import state
 import symbols
 import types
 
-// 24.6, in phase 5 and in phase 7. The same number of tokens is spent on sizes at most.
+// 24.6: for what the bodies look into, for the uses, and once more for the types of declarations without uses.
 pub let max_tokens: i64 = 1000000
 
-// Brackets are at most this deep (3.6), and each level of them can have the type arguments of one call.
+// Sizes are found for uses and for types of declarations without uses. Each of the two has its own limit, so a right
+// program can need both together.
+let max_measured = 2 * max_tokens
+
+// Brackets are at most this deep (12.6), and each level of them can have the type arguments of one call.
 let max_open = 257
 
 let max_parameters = 64
 
-// In `find_growing`, for each type: a mark and the edges from its parts. Also enough for `find_parameters`, where there is a type
-// for two nodes at most.
-let bytes_for_type = 32 + 3 * 20
+// In `find_growing`, for each type: a mark, and if it is open the edges from its parts. Also enough for `find_parameters`, where
+// there is a type for two nodes at most.
+let bytes_for_mark = 32
+
+let bytes_for_type = bytes_for_mark + 3 * 20
 
 // What the tables need beside what each token gives. Without generic declarations it is nothing.
 //
-// A type made with type arguments has a list for each argument, a field for each in its declaration, and one
-// type for each place in it. Together they are at most half of its tokens, and there are four counts of these: uses, types of
-// declarations without uses, what bodies look into, and sizes. The copies of functions have less nodes than tokens,
-// and the shortest one has ten.
+// A type made with type arguments has a list for each argument and one type for each place in it. `P[P[..]]` has the most: a list
+// and a type for three tokens. Phase 5 makes them for what bodies look into and for sizes, and a right program needs no others
+// in phase 7, since each of its uses has a size. In a wrong one there can be more: see `is_full`.
+//
+// A type can have as many fields as tokens, since a case without a payload is one. Phase 7 looks into the uses once more, and a literal
+// in a constant has a token for each field. The copies of functions have less nodes than tokens, and the shortest one has ten.
 pub fn room_for(text: ref []u8) -> program.Room {
     if not has_any(text) {
-        return program.Room{nodes: 0, declarations: 0, types: 0, settled: 0, openings: 0, walks: 0, names: 0}
+        return program.Room{nodes: 0, declarations: 0, types: 0, fields: 0, settled: 0, openings: 0, answers: 0, kept: 0, walks: 0, names: 0}
     }
     let name = 2 * longest_name(text) + 1
     // Of the calls in a body, each one inside the last has its own list, and one more is for a walk.
     return program.Room{
         nodes: max_tokens,
         declarations: max_tokens / 10,
-        types: 2 * max_tokens,
+        types: 2 * (max_tokens + max_measured) / 3,
+        fields: 2 * max_tokens + max_measured,
         settled: (max_open + 1) * max_parameters,
         openings: max_open + 1,
-        // The uses are found after this, so half of the types are not there.
-        walks: (types.capacity(text.len, 0) + max_tokens) * bytes_for_type + 64,
+        answers: answers.rows(),
+        kept: answers.max_kept,
+        // All types that there are before phase 7. Sizes are only found for types that are not open.
+        walks: types.capacity(text.len, 0) * bytes_for_type + 2 * max_measured / 3 * bytes_for_mark + 2 * max_tokens / 3 * bytes_for_type + 64,
         // The name of a copy is written at each call, which has four tokens, and three times where it is declared.
         names: (max_tokens / 4 + 3 * (max_tokens / 10)) * name,
     }
@@ -198,12 +210,17 @@ pub fn find_parameters(tree: ref parser.Tree, names: mut symbols.Names, facts: m
 // types have an error before this is asked, and no type names a function.
 pub fn find_growing(tree: ref parser.Tree, facts: mut program.Facts) {
     let count = facts.types.len
+    var open_count = 0
+    for t in 0..count {
+        open_count += select(facts.types[t].open, 1, 0)
+    }
     // A type has two parts at most, and a list gives one edge more.
-    arena work(count * bytes_for_type + 64) {
+    let edge_count = open_count * 3
+    arena work(count * bytes_for_mark + edge_count * 20 + 64) {
         var graph = order.Order{
             marks: alloc_filled(mut work, count, order.no_mark()),
             sorted: alloc_list(mut work, 0),
-            edges: alloc_list(mut work, count * 3),
+            edges: alloc_list(mut work, edge_count),
         }
         for t in 0..i32(count) {
             let row = facts.types[t]
@@ -495,10 +512,18 @@ pub fn put_list_in(facts: mut program.Facts, t: types.Type, given: types.Type) -
     if not facts.types[i32(t)].open {
         return t
     }
+    let list = select(answers.is_long(facts, t), -1 - i32(given), parser.nothing)
+    let known = answers.find(facts, list, i32(t))
+    if known != parser.nothing {
+        return types.Type(known)
+    }
     let first = push_list(mut facts, given)
     renew(mut facts)
     let made = put_in(mut facts, t, first)
     facts.settled_count = first
+    if list != parser.nothing {
+        answers.keep(mut facts, list, i32(t), i32(made))
+    }
     return made
 }
 
@@ -524,8 +549,17 @@ fn became_of(facts: ref program.Facts, t: types.Type) -> types.Type {
     return select(row.open, row.became, t)
 }
 
+// Whether there is no room for more types. Only a program with more sizes than the limits of 24.6 allow comes to this, so there is
+// an E9001 in phase 7. It is at the place where the room ended then, which can be before the right one.
+pub fn is_full(facts: ref program.Facts) -> bool {
+    return facts.types.len >= facts.most_types
+}
+
 // A type made of what its parts became.
 fn made_again(facts: mut program.Facts, row: types.Row) -> types.Type {
+    if is_full(facts) {
+        return types.type_unknown
+    }
     if row.form == types.form_struct or row.form == types.form_union {
         let given = became_of(facts, row.given)
         return select(types.is_known(given), types.instance_of(mut facts.types, given), given)
@@ -580,6 +614,17 @@ pub fn look_into(facts: mut program.Facts, t: types.Type) {
     renew(mut facts)
     // The declaration can be unfinished, if a constant needs it in a circle.
     facts.types[i32(t)].filled = not declared.waits
+}
+
+// The type of the payload of a case of a union, as `look_into` would find it. Constants can name many cases of large unions,
+// and no limit counts them before phase 7 (24.6), so the other cases are left alone.
+pub fn payload_in(facts: mut program.Facts, t: types.Type, number: i32) -> types.Type {
+    let row = facts.types[i32(t)]
+    if row.given == types.type_none {
+        return types.payload_of(facts.types, facts.fields, t, number)
+    }
+    let written = types.payload_of(facts.types, facts.fields, types.Type(row.made), number)
+    return put_list_in(mut facts, written, row.given)
 }
 
 // Finds the size of a type, and that of the types that it contains, as far as they are not known. That of a struct or a union
@@ -641,9 +686,9 @@ fn begin_to_measure(facts: mut program.Facts, t: types.Type) -> bool {
         return false
     }
     let declared = facts.declarations[facts.types[i32(row.given)].first]
-    // In a circle of 5.4 or 24.7 this would not end. A program with too many tokens has an error anyway.
+    // In a circle of 5.4 or 24.7 this would not end. After too many tokens there is an E9001.
     facts.measured += i64(declared.tokens)
-    if declared.cycle != parser.nothing or declared.growth != parser.nothing or facts.measured > max_tokens {
+    if declared.cycle != parser.nothing or declared.growth != parser.nothing or facts.measured > max_measured {
         facts.types[i32(t)].waits = false
         return false
     }
@@ -735,7 +780,6 @@ pub fn breaks_call(tree: ref parser.Tree, facts: mut program.Facts, given: types
 // Finds the sizes of all types that have one. After the limit of 24.6 some stay without, which has an error of its own.
 pub fn measure_all(facts: mut program.Facts) {
     if facts.generic {
-        facts.measured = 0
         // No type is added that is not a part of one of these.
         for i in 0..facts.types.len {
             measure(mut facts, types.Type(i32(i)))
@@ -745,7 +789,6 @@ pub fn measure_all(facts: mut program.Facts) {
 
 // Before the uses are looked for: the marks that phase 5 left are theirs now.
 pub fn begin_uses(facts: mut program.Facts) {
-    facts.measured = 0
     for i in 0..facts.types.len {
         facts.types[i].standing = types.standing_unknown
         if facts.types[i].form == types.form_given {
@@ -806,9 +849,66 @@ pub fn set_member(facts: mut program.Facts, member: i32) {
 
 // The type `t` of a parameter or a field with what is settled, see `put_in`.
 pub fn with_settled(facts: mut program.Facts, t: types.Type) -> types.Type {
+    let question = question_about(mut facts, t)
+    let known = answers.find(facts, question, about_type)
+    if known != parser.nothing {
+        return types.Type(known)
+    }
     let first = current(facts).first
     renew(mut facts)
-    return put_in(mut facts, t, first)
+    let made = put_in(mut facts, t, first)
+    if question != parser.nothing {
+        answers.keep(mut facts, question, about_type, i32(made))
+    }
+    return made
+}
+
+// What is asked about a written type and what is settled, beside the type of a value: see answers.chi.
+//
+// What the written type is.
+let about_type: i32 = -1
+
+// What is settled after the others are unknown.
+let about_rest: i32 = -2
+
+// The number for a long type and what is settled now, or `nothing`.
+fn question_about(facts: mut program.Facts, written: types.Type) -> i32 {
+    if not answers.is_long(facts, written) {
+        return parser.nothing
+    }
+    let opening = current(facts)
+    var now = answers.start
+    for i in opening.first..opening.first + opening.count {
+        let settled = i32(facts.settled[i])
+        now = answers.number_of(mut facts, now, settled)
+    }
+    return answers.number_of(mut facts, now, -1 - i32(written))
+}
+
+// Settles the type parameters as they were after the same question. Gives what came of it, or `nothing`.
+fn settle_as_kept(facts: mut program.Facts, question: i32, about: i32) -> i32 {
+    let row = answers.find(facts, question, about)
+    if row == parser.nothing {
+        return row
+    }
+    let opening = current(facts)
+    for i in 0..opening.count {
+        facts.settled[opening.first + i] = facts.kept[row + 1 + i]
+    }
+    return i32(facts.kept[row])
+}
+
+fn keep_settled(facts: mut program.Facts, question: i32, about: i32, laid: Laid) {
+    let opening = current(facts)
+    if question == parser.nothing or facts.kept.len + 1 + i64(opening.count) > answers.max_kept {
+        return
+    }
+    let row = i32(facts.kept.len)
+    answers.keep(mut facts, question, about, row)
+    append(mut facts.kept, types.Type(i32(u8(laid))))
+    for i in opening.first..opening.first + opening.count {
+        append(mut facts.kept, facts.settled[i])
+    }
 }
 
 pub fn has_settled_all(facts: ref program.Facts) -> bool {
@@ -839,6 +939,14 @@ pub fn close(facts: mut program.Facts, declaration: i32) -> types.Type {
 
 // The type parameters in this type that are not settled are unknown from now on.
 pub fn forget(facts: mut program.Facts, written: types.Type) {
+    let question = question_about(mut facts, written)
+    if settle_as_kept(mut facts, question, about_rest) == parser.nothing {
+        forget_each(mut facts, written)
+        keep_settled(mut facts, question, about_rest, laid_right)
+    }
+}
+
+fn forget_each(facts: mut program.Facts, written: types.Type) {
     let first = current(facts).first
     renew(mut facts)
     let bottom = facts.walk_count
@@ -873,6 +981,18 @@ pub let laid_no_value: Laid = 2
 // Lays the type of a parameter or a field over that of a value, and settles what is found at its type parameters. After an error
 // nothing is settled, and nothing either if the types are `unsure`: only what is surely wrong is an error then.
 pub fn lay_over(facts: mut program.Facts, written: types.Type, given: types.Type, unsure: bool) -> Laid {
+    let question = question_about(mut facts, written)
+    let about = select(unsure, about_rest - 1 - i32(given), i32(given))
+    let known = settle_as_kept(mut facts, question, about)
+    if known != parser.nothing {
+        return Laid(u8(known))
+    }
+    let laid = lay_each(mut facts, written, given, unsure)
+    keep_settled(mut facts, question, about, laid)
+    return laid
+}
+
+fn lay_each(facts: mut program.Facts, written: types.Type, given: types.Type, unsure: bool) -> Laid {
     let first = current(facts).first
     let count = current(facts).count
     var settled_before: [max_parameters]bool = zeroed()
@@ -881,6 +1001,7 @@ pub fn lay_over(facts: mut program.Facts, written: types.Type, given: types.Type
             settled_before[i] = facts.settled[first + i] != types.type_none
         }
     }
+    renew(mut facts)
     let bottom = facts.walk_count
     push_walk(mut facts, written)
     push_walk(mut facts, given)
@@ -912,6 +1033,12 @@ pub fn lay_over(facts: mut program.Facts, written: types.Type, given: types.Type
             }
             continue
         }
+        if row.time == facts.time and row.became == other {
+            // It was laid over the same type before. In `Two[Two[T, T], Two[T, T]]` each level would double the walk.
+            continue
+        }
+        facts.types[i32(one)].time = facts.time
+        facts.types[i32(one)].became = other
         if row.form != value.form or not has_same_shape(row, value) {
             laid = laid_wrong
             break
@@ -933,7 +1060,7 @@ pub fn lay_over(facts: mut program.Facts, written: types.Type, given: types.Type
     }
     facts.walk_count = bottom
     if laid != laid_right {
-        forget(mut facts, written)
+        forget_each(mut facts, written)
     } else if unsure {
         for i in 0..count {
             if not settled_before[i] and facts.settled[first + i] != types.type_none {

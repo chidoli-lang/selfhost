@@ -8,7 +8,7 @@ import parser
 import program
 import types
 
-// The `time` of a type whose parts were looked at.
+// The `time` of a type whose parts were looked at. Walks have numbers from 0 on, so none of them is this one.
 let looked_at: i32 = -1
 
 // The search for uses.
@@ -108,7 +108,7 @@ fn take_place(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut
     let named = named_by(tree, facts, node)
     if named != types.type_none {
         add_use(tree, mut facts, named, mut s)
-        if tree.nodes[node].kind == parser.node_call and not s.over {
+        if tree.nodes[node].kind == parser.node_call and not s.over and not generics.is_full(facts) {
             facts.nodes[node].symbol = facts.types[i32(named)].made
         }
     }
@@ -135,7 +135,7 @@ fn named_by(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> types
 fn add_use(tree: ref parser.Tree, facts: mut program.Facts, given: types.Type, s: mut Search) {
     let list = facts.types[i32(given)]
     let is_function = list.given == types.type_none
-    if s.over or list.filled or s.only_types and is_function {
+    if s.over or generics.is_full(facts) or list.filled or s.only_types and is_function {
         return
     }
     let declared = facts.declarations[list.first]
@@ -177,7 +177,7 @@ fn rank_of(code: i32) -> i32 {
 
 // Goes through the uses that one place leads to.
 fn follow_uses(tree: mut parser.Tree, facts: mut program.Facts, s: mut Search) {
-    for s.waiting != types.type_none and not s.over {
+    for s.waiting != types.type_none and not s.over and not generics.is_full(facts) {
         let given = s.waiting
         let list = facts.types[i32(given)]
         s.waiting = types.Type(list.size)
@@ -187,6 +187,10 @@ fn follow_uses(tree: mut parser.Tree, facts: mut program.Facts, s: mut Search) {
         } else {
             follow_type(tree, mut facts, given, mut s)
         }
+    }
+    if generics.is_full(facts) and not s.over {
+        s.over = true
+        report(9001, mut s)
     }
 }
 
@@ -311,10 +315,11 @@ fn follow_node(tree: ref parser.Tree, facts: mut program.Facts, node: i32, befor
         add_use(tree, mut facts, named, mut s)
         if here.kind == parser.node_call {
             // It calls the copy now.
-            facts.nodes[node].symbol = select(s.over, fact.symbol, facts.types[i32(named)].made)
-            // The types that the call gives are written in the head of that use, which is looked at itself.
+            facts.nodes[node].symbol = select(s.over or generics.is_full(facts), fact.symbol, facts.types[i32(named)].made)
         }
     }
+    // A call of a generic function gives types too, but `gives_type` says no for it: they stand in the head of the function that
+    // it calls, and the copy of that one is asked about them itself.
     let gives = expressions.gives_type(tree, facts, node)
     if gives and generics.breaks(mut facts, fact.kind) {
         report(4012, mut s)

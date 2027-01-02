@@ -87,7 +87,9 @@ fn is_taken(tree: ref parser.Tree, facts: ref program.Facts, function: i32, with
     return program.sort_of(tree, facts, function) == parser.node_fn
 }
 
-// Finds which functions are called by one call in two uses. The call as it is written has the last one in its `case_id`.
+// Finds which functions are called by one call in two uses. All copies of a call have the call as it is written in their
+// `prefix`. Nothing needs the `case_id` of that one any more, so it takes the function that the last copy called, as a number
+// below `nothing`.
 fn find_twice(facts: mut program.Facts, calls: mut Calls) {
     for callee in 0..i32(calls.rows.len) {
         var node = calls.rows[callee].copied
