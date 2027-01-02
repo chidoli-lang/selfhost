@@ -309,9 +309,9 @@ fn write_number(
         // As it is written. constants.chi leaves out some of these.
         values.write_literal(tree, facts, program.inside(tree, node), mut out)
     } else if types.is_float(kind) {
-        texts.write_float(fact.number, kind, mut out)
+        texts.write_float(program.value_of(facts, node).number, kind, mut out)
     } else {
-        texts.write_integer(fact.whole, kind, mut out)
+        texts.write_integer(program.value_of(facts, node).whole, kind, mut out)
     }
 }
 

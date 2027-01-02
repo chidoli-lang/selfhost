@@ -61,12 +61,16 @@ pub struct Opening {
     start: i32
 }
 
+// The value of a number or a `bool` in a constant expression.
+pub struct Value {
+    // A negative number has the bits of an `i64`, `true` is 1.
+    whole: u64
+    // Floats are here, also those of an `f32`.
+    number: f64
+}
+
 // About a node of the tree, in the same row.
 pub struct Fact {
-    // The value of a number or a `bool` in a constant expression. A negative number has the bits
-    // of an `i64`, `true` is 1. Floats are in `number`, also those of an `f32`.
-    whole: u64
-    number: f64
     // The number of its name (symbols.chi), or `nothing`. That of a pattern is the name of its
     // payload, because it declares it.
     id: i32
@@ -92,6 +96,8 @@ pub struct Fact {
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
     symbol: i32
+    // Its value in a constant expression, a row of `values`, or `nothing`. Few nodes have one.
+    value: i32
     // Of an expression, or of what a declaration declares; of a `for`, that of its variable.
     kind: types.Type
     // The expected type (6.1).
@@ -206,6 +212,7 @@ pub struct Facts {
     // The first use of something that is not taken in yet.
     unsupported: subset.Missing
     nodes: List[Fact]
+    values: List[Value]
     declarations: List[Declaration]
     files: List[File]
     // See types.chi.
@@ -266,7 +273,7 @@ pub struct Room {
 }
 
 pub fn table_bytes(length: i64, room: Room) -> i64 {
-    let nodes = (parser.node_capacity(length) + room.nodes) * 56
+    let nodes = (parser.node_capacity(length) + room.nodes) * 44 + parser.node_capacity(length) * 16
     let declarations = (declaration_capacity(length) + room.declarations) * 80
     let lines = line_capacity(length) * 4 + modules.max_modules * 20
     let stacks = room.settled * 4 + room.openings * 12 + walk_capacity(length, room) * 4
@@ -282,6 +289,26 @@ pub fn line_capacity(length: i64) -> i64 {
     return length + modules.max_modules
 }
 
+// The value of a node, if something has found it, or 0.
+pub fn value_of(facts: ref Facts, node: i32) -> Value {
+    let row = facts.nodes[node].value
+    if row == parser.nothing {
+        return Value{whole: 0, number: 0.0}
+    }
+    return facts.values[row]
+}
+
+// The same expression can be evaluated more than once.
+pub fn set_value(facts: mut Facts, node: i32, value: Value) {
+    let row = facts.nodes[node].value
+    if row == parser.nothing {
+        facts.nodes[node].value = i32(facts.values.len)
+        append(mut facts.values, value)
+    } else {
+        facts.values[row] = value
+    }
+}
+
 // Makes the rows of all nodes and declarations, numbers the names, and finds what they name. `path` is that of the
 // main module.
 pub fn begin(
@@ -295,13 +322,12 @@ pub fn begin(
     for i in 0..tree.nodes.len {
         let node = tree.nodes[i]
         var fact = Fact{
-            whole: 0,
-            number: 0.0,
             id: parser.nothing,
             declared: parser.nothing,
             prefix: parser.nothing,
             case_id: parser.nothing,
             symbol: parser.nothing,
+            value: parser.nothing,
             kind: types.type_none,
             wanted: types.type_none,
             required: false,

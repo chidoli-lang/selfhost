@@ -73,27 +73,25 @@ pub fn evaluate(
         let here = tree.nodes[node]
         let declaration = facts.nodes[node].symbol
         if here.kind == parser.node_name and declaration != parser.nothing {
-            let value = facts.nodes[declaration]
-            facts.nodes[node].whole = value.whole
-            facts.nodes[node].number = value.number
+            let value = program.value_of(facts, declaration)
+            program.set_value(mut facts, node, value)
         } else if types.is_scalar(facts.types, facts.nodes[node].kind) {
             let value = value_of(tree, facts, node)
             if value.stops {
                 state.report(mut s, 7001, here.name)
                 return false
             }
-            facts.nodes[node].whole = value.whole
-            facts.nodes[node].number = value.number
+            program.set_value(mut facts, node, program.Value{whole: value.whole, number: value.number})
         }
         // Where the left operand decides `and` or `or`, the right one is not evaluated.
         var next = node + 1
         let parent = here.parent
         if node != root and tree.nodes[parent].child == node and program.is_logic(tree, tree.nodes[parent]) {
-            let value = facts.nodes[node].whole
+            let value = program.value_of(facts, node)
             let is_or = tree.tokens[tree.nodes[parent].name].kind == lexer.kind_or
-            if (value == 1) == is_or {
+            if (value.whole == 1) == is_or {
                 let end = tree.nodes[node].next
-                facts.nodes[end].whole = value
+                program.set_value(mut facts, end, value)
                 next = parent
             }
         }
@@ -154,8 +152,8 @@ fn value_of(
 }
 
 fn value_at(facts: ref program.Facts, node: i32) -> Value {
-    let fact = facts.nodes[node]
-    return Value{whole: fact.whole, number: fact.number, stops: false}
+    let found = program.value_of(facts, node)
+    return Value{whole: found.whole, number: found.number, stops: false}
 }
 
 fn unary_value(

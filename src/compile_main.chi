@@ -200,6 +200,7 @@ fn compile(
         purpose: purpose,
         unsupported: subset.Missing{feature: subset.feature_none, token: 0},
         nodes: alloc_list(mut work, parser.node_capacity(length) + room.nodes),
+        values: alloc_list(mut work, parser.node_capacity(length)),
         declarations: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
         files: alloc_list(mut work, parts.len),
         types: alloc_list(mut work, types.capacity(length, room.types)),
