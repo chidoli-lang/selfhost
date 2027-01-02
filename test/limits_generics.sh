@@ -185,6 +185,9 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
             for (i = 1; i <= 150; i++) put("let c" i ": G[" handles("u8", i) "] = G.C2")
             put("let last: G[u8] = " value[j]); end()
         }
+        begin("constants_full"); cases(60000)
+        for (i = 1; i <= 150; i++) put("let c" i ": G[[" i "]u8] = G.Full(zeroed())")
+        end()
         # Long types of parameters, which are not looked through again for each call.
         begin("long_call"); long_calls(100000, "f(v)")
         begin("long_second"); long_calls(80000, "second(a, v)")
