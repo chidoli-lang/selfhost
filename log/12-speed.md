@@ -11,20 +11,19 @@ simpler source at no cost. Nothing that is harder to read for less than that.
 
 | | Time before | Time after | | Peak before | Peak after |
 | --- | --- | --- | --- | --- | --- |
-| `many`, `--check` | 72.3 ms | 54.6 ms | −25 % | 47.2 MB | 39.9 MB |
-| `one`, `--check` | 64.7 ms | 49.9 ms | −23 % | 48.1 MB | 41.0 MB |
-| `many`, to C | 103.0 ms | 85.2 ms | −17 % | 56.1 MB | 48.9 MB |
-| `one`, to C | 94.2 ms | 80.7 ms | −14 % | 56.6 MB | 49.5 MB |
-| `src`, `--check` | 24.7 ms | 19.3 ms | −22 % | 18.4 MB | 15.4 MB |
-| `src`, to C | 31.9 ms | 26.6 ms | −17 % | 20.6 MB | 17.6 MB |
+| `many`, `--check` | 73.6 ms | 55.0 ms | −25 % | 47.1 MB | 39.8 MB |
+| `one`, `--check` | 65.8 ms | 50.8 ms | −23 % | 48.1 MB | 41.0 MB |
+| `many`, to C | 103.7 ms | 85.1 ms | −18 % | 56.1 MB | 48.8 MB |
+| `one`, to C | 95.6 ms | 81.3 ms | −15 % | 56.6 MB | 49.6 MB |
+| `src`, `--check` | 25.2 ms | 19.7 ms | −22 % | 18.4 MB | 15.4 MB |
 
-Linux, x86-64, clang 21, `-O2`, processor time (user and system), medians of 31 runs in random order, alone on the machine and only on its
+Linux, x86-64, clang 21, `-O2`, processor time (user and system), medians of 21 runs in random order, alone on the machine and only on its
 fast cores. Both are built by the same official compiler. "Before" is step 12 with its later repairs, "after" is the same with this step merged.
 
 - `one`: a single file of 2.1 MB with 561,000 tokens and 270,000 nodes. `many`: the same kind of source in 201 modules. Both are made from the modules of `src/`.
 - `src`: the compiler itself, 0.73 MB.
 
-The modules in Chidoli have 40 lines more than before, 59 of them in `bodies.chi`, which took the walks out of four others. `compile.c` has 36 more.
+The modules in Chidoli have 41 lines more than before, 59 of them in `bodies.chi`, which took the walks out of four others. `compile.c` has 36 more.
 
 ## What was kept
 
@@ -93,7 +92,7 @@ Looked at and not tried, since the source would be harder to read for less than 
 | A flag takes a byte | A row of the facts has 11 flags, 11 of its 44 bytes. As bits, the row would have 36 bytes: 2 MB less, and about 0.6 ms by the numbers above (not tried) | A set of flags: named bits of a `u16`. By hand it is a mask and a shift at each of about 170 places |
 | A slice from C cannot be in a struct (38.2) | The source is copied: 2.1 MB of memory. The time was not measured | A struct with a slice that lives as long as the call |
 | A slice of a slice cannot be written | Each file is copied once more, so that the lexer sees its end. The profile gives 0.9 ms to the function that does both copies | `scan(source[start..end])` |
-| **The size of a row is a number that is written by hand**: `node_capacity(length) * 44` | No time. But each change of a struct needs a second change elsewhere, and nothing says so. If the number is too small, the compiler stops for a large file only | `size_of(Fact)` as a constant |
+| **The size of a row is a number that is written by hand**: `node_capacity(length) * 44` | No time. But each change of a struct needs a second change elsewhere, and nothing says so. If the number is too small, the compiler stops for a large file only. One was wrong before this step: a row for a file had 24 bytes and was counted with 20, which too much room for another table hid | `size_of(Fact)` as a constant |
 | Nothing shows where the time goes | No time in the program, but a tool to write first. The functions of the C have names that can be read back, but the C that a build gives to the C compiler has to be caught on the way with a wrapper for `CC`, and the sampling was written for it | An option of `build` that keeps the names and the lines for a profiler |
 
 What the checks of the language cost in all was not measured: a build without them does not exist, and is not wanted.
@@ -120,14 +119,16 @@ What the checks of the language cost in all was not measured: a build without th
 
 The comparison for each change: `compile` (C, `--check`, and `--library` and `--header` where a file has an export), `format`, `lex` and `parse` on 14,114
 programs, 46,877 runs, against the version at the start: the same bytes and the same exit code. They are all official tests, all programs of `test/`, about 7,000
-made by the scripts for grids, `src/` itself, and the large inputs. It takes 40 s. At the end the same was done against step 12 with its last repairs.
+made by the scripts for grids, `src/` itself, and the large inputs. It takes 40 s. At the end the same was done against step 12 with its last
+repairs, with its small programs and those at the limits too: 14,860 programs, 48,421 runs.
 
-At the end, on Linux:
+At the end, on Linux. After the last repairs of step 12 were merged, `compile.sh` (without the sanitizers), `compile_edge.sh`, `self.sh` and `usage.sh` ran again, the
+others only before that:
 
 | Script | Result |
 | --- | --- |
 | `compile.sh`, with Clang, with GCC, and with Clang and the sanitizers | 5,614 tests each: 3,539 the same, 2,075 not taken in yet, none different |
-| `compile_edge.sh` | 17,878 programs, no difference |
+| `compile_edge.sh` | 17,924 programs, no difference |
 | `compile_stack.sh`, with Clang and with GCC | 4,041 files each, no difference |
 | `self.sh` | stage 3 is stage 2, and 6,007 files give the same with both stages |
 | `changed.sh`, and with `-m` | 568 and 2,314 programs, no difference |

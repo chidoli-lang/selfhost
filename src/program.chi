@@ -293,7 +293,7 @@ pub struct Room {
 pub fn table_bytes(length: i64, room: Room) -> i64 {
     let nodes = (parser.node_capacity(length) + room.nodes) * 44 + parser.node_capacity(length) * 16
     let declarations = (declaration_capacity(length) + room.declarations) * 80
-    let lines = line_capacity(length) * 4 + modules.max_modules * 20
+    let lines = line_capacity(length) * 4 + modules.max_modules * 24
     let stacks = room.settled * 4 + room.openings * 12 + room.answers * 16 + room.kept * 4 + walk_capacity(length, room) * 4
     let fields = (room.fields - room.types) * 16
     return nodes + declarations + types.table_bytes(length, room.types) + fields + lines + stacks + 160
