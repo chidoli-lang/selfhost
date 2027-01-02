@@ -167,6 +167,8 @@ pub struct Name {
     // Whether it is snake_case, or PascalCase (4.1).
     snake: bool
     pascal: bool
+    // Whether any module has a declaration with this name. Most names are those of locals, and need not be looked for.
+    declared: bool
 }
 
 pub struct Names {
@@ -263,6 +265,7 @@ fn add_name(names: mut Names, head: i64, start: i32, length: i32, snake: bool, p
         local: parser.nothing,
         snake: snake,
         pascal: pascal,
+        declared: false,
     }
     append(mut names.list, name)
     names.heads[head] = row

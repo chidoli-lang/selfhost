@@ -243,7 +243,7 @@ pub fn unbind_types(tree: ref parser.Tree, names: mut symbols.Names, facts: ref 
 // Whether a local or a type parameter may have this name here (4.4).
 fn can_bind(names: ref symbols.Names, facts: ref program.Facts, id: i32, s: ref State) -> bool {
     let is_free = id >= symbols.name_clock_end and names.list[id].local == parser.nothing
-    return is_free and program.declared_in(facts, s.file, id) == parser.nothing
+    return is_free and (not names.list[id].declared or program.declared_in(facts, s.file, id) == parser.nothing)
 }
 
 // The first token of an expression that is no `(` (13.3).

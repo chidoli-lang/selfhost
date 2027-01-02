@@ -346,7 +346,7 @@ pub fn begin(
         }
         append(mut facts.nodes, fact)
     }
-    find_declarations(path, parts, tree, names, mut facts)
+    find_declarations(path, parts, tree, mut names, mut facts)
     let count = facts.declarations.len
     for i in 0..count {
         let declaration = facts.declarations[i]
@@ -390,7 +390,9 @@ fn find_declared(
     } else if id < symbols.name_clock_end {
         return
     }
-    facts.nodes[node].declared = declared_in(facts, place, id)
+    if names.list[id].declared {
+        facts.nodes[node].declared = declared_in(facts, place, id)
+    }
 }
 
 // The first declaration in a module with this name (4.2), or `nothing`.
@@ -581,7 +583,7 @@ fn find_declarations(
     path: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
-    names: ref symbols.Names,
+    names: mut symbols.Names,
     facts: mut Facts,
 ) {
     var first: i32 = 0
@@ -601,7 +603,7 @@ fn find_declarations(
             end = i64(parts[file + 1].nodes)
         }
         for node != parser.nothing and i64(node) < end {
-            add_declaration(path, tree, names, file, node, first, mut facts)
+            add_declaration(path, tree, mut names, file, node, first, mut facts)
             first = node + 1
             node = tree.nodes[node].next
         }
@@ -612,7 +614,7 @@ fn find_declarations(
 fn add_declaration(
     path: ref []u8,
     tree: ref parser.Tree,
-    names: ref symbols.Names,
+    names: mut symbols.Names,
     file: i32,
     node: i32,
     first: i32,
@@ -660,6 +662,7 @@ fn add_declaration(
     append(mut facts.declarations, made)
     if id != parser.nothing and declared_in(facts, file, id) == parser.nothing {
         pairs.add(mut facts.found, first_key + file, id, row)
+        names.list[id].declared = true
         if id < symbols.name_clock_end {
             facts.files[file].takes_known = true
         }
