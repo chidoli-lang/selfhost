@@ -71,18 +71,23 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
     }
     # A type with n levels of `Handle` around it.
     function handles(type, n) { return repeat("Handle[", n) type repeat("]", n) }
-    # A long type for a parameter, with 60 type arguments, groups of 60 of them in each. Each part is another one.
-    function long_type(groups,    i, j, text, list) {
-        for (i = 0; i < groups; i++) {
+    # A long type for a parameter: `P` has 60 type arguments, and there are so many groups of it in groups of groups. Each part is
+    # another one.
+    function long_type(groups,    i, j, text, list, all) {
+        for (i = 1; i <= groups; i++) {
             list = ""
             for (j = 1; j <= 60; j++) list = list (j > 1 ? ", " : "") "[" i * 60 + j "]T"
-            text = text (i ? ", " : "") "P[" list "]"
+            text = text (text == "" ? "" : ", ") "P[" list "]"
+            if (i % 60 == 0) {
+                all = all "P[" text "], "
+                text = ""
+            }
         }
-        return "Handle[P[" text repeat(", u8", 60 - groups) "]]"
+        return "Handle[P[" all "u8" repeat(", u8", 59 - groups / 60) "]]"
     }
     function long_calls(n, text,    i, list, type) {
         for (i = 1; i <= 60; i++) list = list (i > 1 ? ", " : "") "T" i
-        type = long_type(60)
+        type = long_type(120)
         put("struct P[" list "] {\n    n: u8\n}\nstruct H[T] {\n    a: " type "\n}\nunion U[T] {\n    Full(" type ")\n    Empty\n}")
         put("fn f[T](v: ref " type ") {\n}\nfn second[T](a: ref T, v: ref " type ") {\n}\nfn g[T](a: ref T, v: " type ") {")
         for (i = 1; i <= n; i++) { list = text; gsub(/#/, i, list); put(list) }
@@ -148,6 +153,9 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         begin("call_name_wrong"); long_name(4094, 1)
         # A string in 1,100 copies: with one in each, the C would have more than 1 GiB.
         begin("strings_right"); long_string(1000000, 1100)
+        # The tables for the longest text that 12.6 allows have to be less than 1 GiB (35.6).
+        begin("file_right"); put("fn say[T](v: ref T) {\n    print(7)\n}\nfn main() {\n    say(true)\n}")
+        put(repeat("// " repeat("a", 96) "\n", 41942))
         begin("parameters_right"); parameters(64)
         begin("parameters_wrong"); parameters(65)
         begin("types_right"); doubled(14); put("struct Un {\n    h: Handle[S0[u8]]\n}"); end()
@@ -178,12 +186,12 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
             put("let last: G[u8] = " value[j]); end()
         }
         # Long types of parameters, which are not looked through again for each call.
-        begin("long_call"); long_calls(60000, "f(v)")
-        begin("long_second"); long_calls(50000, "second(a, v)")
-        begin("long_wrong"); long_calls(50000, "f(a)")
-        begin("long_struct"); long_calls(20000, "let x# = H{a: v}")
-        begin("long_case"); long_calls(20000, "let x#: U[T] = U.Full(v)")
-        begin("long_open_case"); long_calls(20000, "let x# = U.Full(v)")
+        begin("long_call"); long_calls(100000, "f(v)")
+        begin("long_second"); long_calls(80000, "second(a, v)")
+        begin("long_wrong"); long_calls(100000, "f(a)")
+        begin("long_struct"); long_calls(40000, "let x# = H{a: v}")
+        begin("long_case"); long_calls(35000, "let x#: U[T] = U.Full(v)")
+        begin("long_open_case"); long_calls(40000, "let x# = U.Full(v)")
 
         # The place of the error, in a declaration without uses or outside of generic ones.
         # Some awks also split at the ends of lines, so these are written as two characters.

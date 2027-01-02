@@ -362,7 +362,10 @@ uses, and as many for what the bodies look into. Sizes are found for types of th
 2,000,000 tokens for them at most. After more of them one of the two limits is exceeded: no size is found any more, and
 24.6 lets the E4012 go then, because E9001 follows. A case without a payload is one token, so the fields can be as many as
 the tokens. Constants have no limit before phase 7. A case in one finds the type of its payload alone, and a struct literal has
-at least three tokens for each field. The room is asked for and not touched, so a small program does not pay for it.
+at least three tokens for each field. The room is asked for and not touched, so a small program does not pay for it. For the
+longest text it is 1,006 of the 1,024 MiB that C can give a library (35.6), so there is none for what only a wrong program would need: with more sizes than
+the limits allow the table of types can be full in phase 7. Then the E9001 is at the use that found it full, which may be
+another one than the right place. No program is known that does so.
 
 **Long types.** The type of a parameter can be as long as half of the file, and the other half can call the function. What came of a walk
 over a type of 256 bytes or more is kept for the same type and the same settled type arguments (`answers.chi`). Other types are walked through each time.
