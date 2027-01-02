@@ -113,25 +113,30 @@ fn forget(order: mut Order) {
     }
 }
 
-// Marks the types of the elements of a slice, a list, a pool or a handle. A struct with one of these does
-// not have the element in it, so it is not needed (5.4). An array length in them is needed all the same.
+// Marks the types of the elements of a slice, a list, a pool or a handle in structs and unions. A struct with one of these
+// does not have the element in it, so it is not needed (5.4). An array length in them is needed all the same.
 fn mark_handled(tree: ref parser.Tree, facts: mut program.Facts) {
-    for top in 0..i32(tree.nodes.len) {
-        if not program.is_type(tree.nodes[top].kind) or program.is_type(tree.nodes[tree.nodes[top].parent].kind) {
+    for row in 0..facts.declarations.len {
+        let declaration = facts.declarations[row]
+        if not program.has_parts(tree.nodes[declaration.node].kind) {
             continue
         }
-        var node = top
-        for node != parser.nothing {
-            let here = tree.nodes[node]
-            var handled = false
-            if node != top {
-                let parameter = facts.nodes[node].symbol
-                let apart = parameter != parser.nothing and not facts.types[parameter].contained
-                handled = program.has_elements(tree, facts, here.parent) or facts.nodes[here.parent].bad or apart
+        for top in declaration.first..declaration.node {
+            if program.is_type(tree.nodes[top].kind) and not program.is_type(tree.nodes[tree.nodes[top].parent].kind) {
+                mark_type(tree, mut facts, top)
             }
-            facts.nodes[node].bad = handled
-            node = program.next_type(tree, node, top)
         }
+    }
+}
+
+fn mark_type(tree: ref parser.Tree, facts: mut program.Facts, top: i32) {
+    var node = program.next_type(tree, top, top)
+    for node != parser.nothing {
+        let parent = tree.nodes[node].parent
+        let parameter = facts.nodes[node].symbol
+        let apart = parameter != parser.nothing and not facts.types[parameter].contained
+        facts.nodes[node].bad = program.has_elements(tree, facts, parent) or facts.nodes[parent].bad or apart
+        node = program.next_type(tree, node, top)
     }
 }
 
