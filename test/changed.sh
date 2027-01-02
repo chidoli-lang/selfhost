@@ -4,7 +4,7 @@
 #
 #   test/changed.sh [-m] [-s <k>/<n>] [<number of changes of each test> [<first seed>]]
 #
-# It takes the tests of test/compile.txt that are about results, options and what may be done with them, and that
+# It takes the tests of test/compile.txt that are about results, options, generic declarations and vectors, and that
 # have no error: beside another error in the same function, either of the two may be reported (13.3).
 #
 #   -m           programs of several modules: the tests for them, changed in one file, and all tests of one file
@@ -60,7 +60,7 @@ without_errors() {
     done
 }
 case "$modules $times" in
-"no "*) grep -E '/37/|[/_](try|result|option|match|ok|none|some|checked|union|handle|defer)_' test/compile.txt | grep '\.chi$' | without_errors ;;
+"no "*) grep -E '/(22|24|37)/|[/_](try|result|option|match|ok|none|some|checked|union|handle|defer)_' test/compile.txt | grep '\.chi$' | without_errors ;;
 "yes 0") grep '\.chi$' test/compile.txt ;;
 *) without_errors < test/compile.txt ;;
 esac > "$EDGE_TEMP/all"

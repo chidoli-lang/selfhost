@@ -32,6 +32,7 @@ failed=0
 #
 # The order of the choice is that of the names in C, `in_module__need` for a function of a module. The files and the
 # functions are in the other order, and only the first one fits into a group.
+# The uses of generic functions have the same names, behind a number.
 #
 # An array of k numbers adds 16 k to the cost of a function, each ` + 1` adds 16, and a call 24. The costs below were read in the C.
 # Each function `out_g_*` is too long to be put into `main`.
@@ -39,6 +40,7 @@ mkdir "$temp/rule"
 awk -v module="$temp/rule/in_module.chi" '
     function repeat(text, count,    all) { while (count-- > 0) all = all text; return all }
     function make(name, body) { printf "fn %s(n: i64) -> i64 {\n%s\n}\n", name, body; made++ }
+    function generic(name, body, uses) { printf "fn %s[T](v: ref T, n: i64) -> i64 {\n%s\n}\n", name, body; made += uses }
     # The mark before a function is a token too.
     function marked(name, body) { print "@noalloc"; make(name, body) }
     function array(size) { return "    var a: [" size "]i64 = filled(n)\n    return a[n]" }
@@ -102,7 +104,18 @@ awk -v module="$temp/rule/in_module.chi" '
         printf "pub fn need(n: i64) -> i64 {\n%s\n}\n", array(120) > module
         caller("module", 1, " + out_other_module(n) + in_module.need(n)")
         printf "export \"exported_start\"\nexport \"exported_f\" fn out_exported(n: i64) -> i64 {\n%s\n}\n", odd(1)
+
+        # Each use of a generic function is a function (24.9). The same call in two of them is one call in the program.
+        make("out_from_two_uses", odd(1)); make("in_from_one_use", odd(1)); make("in_twice_in_one_use", odd(1))
+        generic("out_g_two_uses", array(1) repeat(" + 1", 45) " + out_from_two_uses(1)", 2)
+        generic("out_g_one_use", array(1) repeat(" + 1", 45) " + in_from_one_use(1) + in_twice_in_one_use(1) + in_twice_in_one_use(2)", 1)
+        generic("in_small_use", odd(1), 2)
+        generic("out_never_used", odd(1), 0)
         print "fn main() {\n    var a: [1000]i64 = zeroed()"
+        for (i = 0; i < 2; i++) {
+            printf "    a[0] = out_g_two_uses(true, 1) + out_g_two_uses(2, 1) + out_g_one_use(2, 1)\n"
+            printf "    a[0] += in_small_use(true, 1) + in_small_use(2, 1)\n"
+        }
         n = split("in_one_place in_two_places_100 in_two_places_100 out_two_places_101 out_two_places_101 in_marked_100 in_marked_100 out_marked_101 out_marked_101 in_three_places in_three_places in_three_places in_chain_100 in_chain_100 out_chain_101 out_chain_101 out_calls_itself out_calls_circle out_exported", name, " ")
         for (i = 1; i <= many; i++) { name[++n] = callers[i]; name[++n] = callers[i] }
         for (i = 1; i <= n; i++) printf "    a[%d] = %s(%d)\n", i, name[i], i % 4
@@ -116,7 +129,7 @@ count=$(cat "$temp/rule/in_module.chi.count")
 for purpose in "" --library; do
     # shellcheck disable=SC2086
     "${COMPILE:-out/compile}" $purpose "$temp/rule/main.chi" > "$temp/rule.c" || exit 1
-    sed -n 's/^\(.*\)chdu_\([a-z0-9_]*\)(.*\/\* cost .*/\2 \1/p' "$temp/rule.c" | awk -v purpose="$purpose" -v count="$count" '
+    sed -n -e 's/^\(.*\)chdu_\([a-z0-9_]*\)(.*\/\* cost .*/\2 \1/p' -e 's/^\(.*\)chdg_[0-9]*_\([a-z0-9_]*\)(.*\/\* cost .*/\2 \1/p' "$temp/rule.c" | awk -v purpose="$purpose" -v count="$count" '
         { inside = / CHD_INSIDE /; wanted = /^(in|1_)_/; n++ }
         inside != wanted { print "DIFFERS " purpose " " $1 (inside ? " is put into others" : " stays alone"); wrong = 1 }
         END { print "functions " n; exit wrong || n != count }

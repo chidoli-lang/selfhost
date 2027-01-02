@@ -77,6 +77,8 @@ if [ "${1:-}" = --part ]; then
         # An error of phases 1 to 3 hides those of all other functions.
         case "$file $codes" in
         */grid_fields_syntax_*) ;;
+        # A swizzle that is written to is found with its type, so this error hides nothing there.
+        */grid_vector_places_*" E3"*" E5008"*) ;;
         */grid_*" E1"* | */grid_*" E2"* | */grid_*" E5008"*) problem="an error in the syntax: $codes" ;;
         esac
         if grep -q '^more' "$part/want"; then problem="more errors than are reported"; fi
@@ -587,6 +589,9 @@ test/grids_lost.sh "$edge" || exit 1
 test/grids_fields.sh "$edge" || exit 1
 test/grids_modules.sh "$edge" || exit 1
 test/grids_noalloc.sh "$edge" || exit 1
+test/grids_generics.sh "$edge" || exit 1
+test/grids_vectors.sh "$edge" || exit 1
+test/limits_generics.sh "$edge" || exit 1
 # Where the imports of a file end, and errors around that place.
 test/heads.sh "$edge" || exit 1
 

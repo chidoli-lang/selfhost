@@ -1,4 +1,4 @@
-Small programs for questions of steps 7, 8 and 11 (`s8_*`, `s11_*`), compared by test/compile_edge.sh. Each begins with a line
+Small programs for questions of steps 7, 8, 11 and 12 (`s8_*`, `s11_*`, `s12_*`), compared by test/compile_edge.sh. Each begins with a line
 `=== <name>`. A function has one error at most, because of several any one may be reported (13.3).
 === q1_option_alone
 fn f(a: Option) {}
@@ -11172,5 +11172,844 @@ union H {
     A(zork)
     A
     B(H)
+}
+fn main() {}
+=== s12_swap
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn swap[A, B](p: ref Pair[A, B]) -> Pair[B, A] {
+    return Pair{first: copy(p.second), second: copy(p.first)}
+}
+fn main() {
+    let p = swap(Pair{first: 1, second: true})
+    assert(p.first)
+    print(p.second)
+}
+=== s12_swap_wrong_field
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn swap[A, B](p: ref Pair[A, B]) -> Pair[B, A] {
+    return Pair{first: copy(p.first), second: copy(p.second)}
+}
+fn main() {}
+=== s12_parameter_only_in_result
+fn make[T]() -> Option[T] {
+    return None
+}
+fn main() {}
+=== s12_parameter_in_brackets
+fn make[T](o: Option[T]) -> Option[T] {
+    return o
+}
+fn main() {}
+=== s12_parameter_small_letter
+struct Box[t] {
+    a: i32
+}
+fn main() {}
+=== s12_parameter_twice
+struct Box[T, T] {
+    a: T
+}
+fn f[T, T](x: T) {
+}
+fn main() {}
+=== s12_parameter_predeclared
+struct Box[i32] {
+    a: i32
+}
+fn main() {}
+=== s12_parameter_vector
+fn f[Vec2](x: i32) {
+}
+fn main() {}
+=== s12_no_parameter
+struct Box[] {
+    a: i32
+}
+fn main() {}
+=== s12_distinct_generic
+type Id[T] = distinct i64
+fn main() {}
+=== s12_extern_generic
+extern "f" fn f[T](x: i64)
+fn main() {}
+=== s12_main_generic
+fn main[T]() {
+}
+fn f[T](v: zork) {
+}
+=== s12_value_or
+fn value_or[T](o: Option[T], other: T) -> T {
+    match copy(o) {
+        Some(v) {
+            return copy(v)
+        }
+        None {
+            return copy(other)
+        }
+    }
+}
+fn f(b: u8, o: Option[u8]) {
+    print(value_or(o, 1))
+    print(value_or(Some(1), b))
+    print(value_or(None, 1))
+    print(value_or(None, b))
+}
+fn main() {
+    let none: Option[u8] = None
+    print(value_or(none, 3))
+    print(value_or(Some(9), 1))
+    f(200, None)
+}
+=== s12_value_or_wrong
+fn value_or[T](o: Option[T], other: T) -> T {
+    return copy(other)
+}
+fn keep[T](v: ref T) -> T {
+    return copy(v)
+}
+fn case_a() {
+    let x = value_or(None, None)
+}
+fn case_b(o: Option[u8]) {
+    let x = value_or(o, true)
+}
+fn case_c(b: u8) {
+    let x = value_or(b, b)
+}
+fn case_d() {
+    let n: i32 = value_or(Some(1), 2)
+}
+fn case_e(o: Option[u8]) {
+    let x = value_or(o, "x")
+}
+fn case_g() {
+    let x = keep("x")
+}
+fn main() {}
+=== s12_body_wrong
+fn case_a[T](a: T, b: T, o: Option[T]) {
+    let c = a
+}
+fn case_b[T](a: T, b: T, o: Option[T]) {
+    match o {
+        Some(v) {}
+        None {}
+    }
+}
+fn case_c[T](a: T, b: T) -> bool {
+    return a == b
+}
+fn case_d[T](a: T) {
+    print(a)
+}
+fn case_e[T](a: T) {
+    let y = a.x
+}
+fn case_g[T](a: T) {
+    var t: [4]T = zeroed()
+}
+fn case_h[T](a: T) {
+    let n = i64(a)
+}
+fn case_i[T](m: mut Arena, a: T) {
+    let s: []T = alloc_zeroed(mut m, 4)
+}
+fn main() {}
+=== s12_shape_wrong
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+union Tree[T] {
+    Leaf
+    Node(T)
+}
+fn case_a() {
+    let a = Tree.Leaf
+}
+fn case_b() {
+    let a: i64 = Tree.Leaf
+}
+fn case_c() {
+    let a: Pair[u8, u8] = Pair{first: 1, second: true}
+}
+fn case_d() {
+    let a = Tree.Node(1)
+    let b: Tree[u8] = Tree.Leaf
+    let c: i64 = a
+}
+fn case_e() {
+    let a = Pair{first: 1}
+}
+fn case_g(p: ref Pair[str, i32]) {
+}
+fn case_h(q: Pair) {
+}
+fn case_i(q: Pair[i32]) {
+}
+fn case_j(q: Pair[i32, i32, i32]) {
+}
+fn main() {}
+=== s12_handle_of_parameter_is_kept
+struct Link[T] {
+    h: Handle[T]
+}
+fn f[T](v: ref T, a: Link[T], h: Handle[T]) {
+    let b = a
+    let c = a
+    let i = h
+    let j = h
+}
+fn main() {}
+=== s12_option_of_parameter_is_moved
+fn f[T](a: Option[T]) {
+    let b = a
+}
+fn main() {}
+=== s12_struct_copies_by_use
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn f(a: Pair[i32, u8], b: Pair[i32, [9]i64]) {
+    let c = a
+    let d = b
+}
+fn main() {}
+=== s12_growing_function
+fn deep[T](v: T, n: i64) {
+    deep(Some(copy(v)), n - 1)
+}
+fn main() {}
+=== s12_not_growing_function
+union Tree[T] {
+    Leaf
+    Node(T)
+}
+fn walk[T](t: ref Tree[T], n: i64) {
+    if n > 0 {
+        print(n)
+        walk(t, n - 1)
+    }
+}
+fn main() {
+    walk(Tree.Node(true), 2)
+    let t: Tree[i8] = Tree.Leaf
+    walk(t, 1)
+}
+=== s12_growing_type
+struct Chain[T] {
+    next: Handle[Chain[Option[T]]]
+}
+fn main() {}
+=== s12_growing_through_a_type_that_does_not_store
+struct Tag[T] {
+    number: i64
+}
+struct Chain[T] {
+    next: Handle[Chain[Tag[T]]]
+}
+fn main() {}
+=== s12_same_type_is_no_growth
+struct Chain[T] {
+    value: T
+    next: Handle[Chain[T]]
+}
+fn f(c: ref Chain[i32]) -> i32 {
+    return c.value
+}
+fn main() {}
+=== s12_growing_by_two
+fn one[A, B](a: ref A, b: ref B, n: i64) {
+    if n > 0 {
+        two(b, a, n - 1)
+    }
+}
+fn two[A, B](a: ref A, b: ref B, n: i64) {
+    one(Some(1), a, n)
+}
+fn three[A, B](a: ref A, b: ref B, n: i64) {
+    if n > 0 {
+        four(b, a, n - 1)
+    }
+}
+fn four[A, B](a: ref A, b: ref B, n: i64) {
+    three([copy(b)], a, n)
+}
+fn main() {}
+=== s12_swapped_is_no_growth
+fn one[A, B](a: ref A, b: ref B, n: i64) {
+    print(n)
+    if n > 0 {
+        one(b, a, n - 1)
+    }
+}
+fn main() {
+    let a: u8 = 1
+    one(a, true, 3)
+}
+=== s12_cycle_through_argument
+struct Box[T] {
+    value: T
+}
+struct Node {
+    next: Option[Box[Node]]
+}
+fn main() {}
+=== s12_no_cycle_through_handle
+struct Box[T] {
+    value: Handle[T]
+}
+struct Node {
+    next: Option[Box[Node]]
+}
+fn main() {}
+=== s12_drop_of_managed
+fn give[T](v: ref T) -> Option[T] {
+    return Some(copy(v))
+}
+fn f(a: [20]i64) {
+    drop give(copy(a))
+    drop give(1)
+}
+fn main() {
+    f(filled(1))
+}
+=== s12_managed_as_argument
+struct L {
+    l: List[i64]
+}
+fn keep[T](v: ref T) {
+}
+fn f(l: ref L) {
+    keep(l)
+}
+fn main() {}
+=== s12_managed_generic
+struct Stack[T] {
+    items: List[T]
+    top: i64
+}
+fn push[T](s: mut Stack[T], v: T) {
+    append(mut s.items, copy(v))
+    s.top += 1
+}
+fn last[T](s: ref Stack[T]) -> T {
+    return copy(s.items[s.top - 1])
+}
+fn main() {
+    arena a(1024) {
+        var s: Stack[i64] = Stack{items: alloc_list(mut a, 4), top: 0}
+        var t: Stack[bool] = Stack{items: alloc_list(mut a, 1), top: 0}
+        let n: i64 = 5
+        push(mut s, n)
+        push(mut s, 7)
+        push(mut t, true)
+        print(last(s))
+        print(last(t))
+        push(mut t, false)
+    }
+}
+=== s12_noalloc
+@noalloc
+fn add[T](l: mut List[T], v: T) {
+    append(mut l, copy(v))
+}
+@noalloc
+fn first[T](l: ref []T) -> T {
+    return copy(l[0])
+}
+fn slow[T](a: mut Arena, v: T) {
+    let l: List[T] = alloc_list(mut a, 4)
+}
+@noalloc
+fn case_g(a: mut Arena) {
+    slow(mut a, 1)
+}
+@noalloc
+fn case_h[T](a: mut Arena, v: T) {
+    slow(mut a, copy(v))
+}
+fn main() {}
+=== s12_export_of_generic
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+export "b" fn of_ref(p: ref Pair[i32, i32]) -> i32 {
+    return p.first
+}
+export "c" fn of_result(p: ref i32) -> Pair[i32, i32] {
+    return Pair{first: p, second: p}
+}
+export "d" fn of_slice(p: ref []Pair[i32, i32]) -> i32 {
+    return p[0].first
+}
+=== s12_export_is_generic
+export "a" fn of[T](x: T) -> i32 {
+    return 1
+}
+=== s12_export_calls_generic
+fn length[T](a: ref []T, n: i64) -> i64 {
+    return a.len + n
+}
+export "a" fn of_slice(x: ref []i32) -> i64 {
+    return length(x, 1)
+}
+=== s12_generic_name_alone
+struct Box[T] {
+    a: T
+}
+fn keep[T](v: ref T) -> T {
+    return copy(v)
+}
+fn a() {
+    let x = keep
+}
+fn b() {
+    let x = Box
+}
+fn main() {}
+=== s12_type_arguments_in_a_call
+fn c() {
+    let x = keep[i32](1)
+}
+fn main() {}
+=== s12_brackets_after_index
+fn c(a: ref []i32) {
+    let x = a[0](1)
+}
+fn main() {}
+=== s12_constant_of_generic_type
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+union Tree[T] {
+    Leaf
+    Node(T)
+}
+let p: Pair[u8, [2]i32] = Pair{first: 1, second: [2, 3]}
+let t = Tree.Node(7)
+let none: Tree[Pair[bool, bool]] = Tree.Leaf
+fn main() {
+    print(p.second[1])
+    match t {
+        Tree.Leaf {}
+        Tree.Node(v) {
+            print(v)
+        }
+    }
+}
+=== s12_constant_calls_generic
+fn keep[T](v: ref T) -> T {
+    return copy(v)
+}
+let n = keep(1)
+fn main() {}
+=== s12_length_of_generic_field
+struct Three[T] {
+    a: [3]T
+}
+let p: Three[u8] = Three{a: [1, 2, 3]}
+let q: [p.a[2]]i32 = zeroed()
+fn main() {
+    print(q.len)
+}
+=== s12_type_argument_without_use_is_checked
+struct Box[T] {
+    a: T
+}
+fn f[T](v: ref T, b: ref Box[zork]) {
+    let c: i32 = b.a
+    let d: Box[str] = zork2()
+}
+fn main() {}
+=== s12_too_large_at_use
+let big: [9000000]u8 = zeroed()
+fn pair[T](v: ref T) -> [2]T {
+    return [copy(v), copy(v)]
+}
+fn f() {
+    let two = pair(big)
+}
+fn g[T](v: ref T) {
+    let two = pair(big)
+}
+fn main() {}
+=== s12_too_large_in_a_body_without_uses
+let big: [9000000]u8 = zeroed()
+fn pair[T](v: ref T) -> [2]T {
+    return [copy(v), copy(v)]
+}
+fn hide[T](v: ref T) {
+    let two = pair(v)
+}
+fn g[T](v: ref T) {
+    hide(big)
+}
+fn main() {}
+=== s12_too_large_in_a_body
+let big: [9000000]u8 = zeroed()
+fn pair[T](v: ref T) -> [2]T {
+    return [copy(v), copy(v)]
+}
+fn hide[T](v: ref T) {
+    let two = pair(v)
+}
+fn g() {
+    hide(big)
+}
+fn main() {}
+=== s12_too_large_only_with_a_use
+struct Big[T] {
+    a: [8388609]u8
+    b: [8388608]u8
+}
+union Over[T] {
+    Data([16777213]u8)
+    Empty
+}
+struct Holder[T] {
+    value: Over[T]
+}
+fn main() {}
+=== s12_too_large_with_a_use
+struct Big[T] {
+    a: [8388609]u8
+    b: [8388608]u8
+}
+fn f(b: ref Big[u8]) {
+}
+fn main() {}
+=== s12_mixed_passes_a_type_on
+struct Mixed[A, B] {
+    data: [2]A
+    other: B
+}
+fn length[T](m: ref Mixed[[9000000]u8, T]) {
+    print(m.data.len)
+}
+fn main() {}
+=== s12_mixed_gives_a_type
+struct Mixed[A, B] {
+    data: [2]A
+    other: B
+}
+fn length[T](m: ref Mixed[[9000000]u8, T]) {
+    let o = Some(copy(m.data))
+}
+fn main() {}
+=== s12_too_large_behind_handles_without_uses
+struct Box[T] {
+    h: Handle[[2]T]
+}
+struct Un[T] {
+    b: Handle[Box[[9000000]u8]]
+}
+fn main() {}
+=== s12_too_large_behind_handles
+struct Box[T] {
+    h: Handle[[2]T]
+}
+struct Un {
+    b: Handle[Box[[9000000]u8]]
+}
+fn main() {}
+=== s12_drop_in_a_body_by_use
+struct Small {
+    a: i64
+}
+fn let_go[T](v: ref T) {
+    drop copy(v)
+}
+fn f(a: [3]i64, r: Result[i32, i32]) {
+    let_go(a)
+    let_go(Small{a: 1})
+}
+fn g(r: Result[i32, i32]) {
+    let_go(r)
+}
+fn main() {}
+=== s12_frame_by_use
+fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+}
+fn f(x: ref [500000]u8) {
+    wide(x)
+}
+fn g(x: ref [6000000]u8) {
+    wide(x)
+}
+fn main() {}
+=== s12_order_at_two_origins
+fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+}
+fn pair[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+}
+fn f(x: ref [6000000]u8) {
+    wide(x)
+}
+fn g(x: ref [9000000]u8) {
+    pair(x)
+}
+fn main() {}
+=== s12_order_at_one_origin
+fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+    let two = [copy(v), copy(v)]
+}
+fn g(x: ref [9000000]u8) {
+    wide(x)
+}
+fn main() {}
+=== s12_names_in_a_body_are_of_its_file
+struct Point {
+    x: i32
+}
+fn first[T](v: ref T, p: ref Point) -> i32 {
+    return p.x + zork
+}
+fn second[T](v: ref T, p: Zork) -> i32 {
+    return p.x
+}
+fn main() {
+    let a: bool = second(1, 2)
+}
+=== s12_argument_with_an_error_settles_nothing
+fn two[A, B](a: A, b: A, c: B) -> B {
+    return copy(c)
+}
+fn f() {
+    let x: bool = two(zork, 1, 2)
+}
+fn g() {
+    let x = two(zork, 1, true)
+    let y: i32 = x
+}
+fn main() {}
+=== s12_stop_in_a_copy
+fn pick[T](a: ref []T, i: i64) -> T {
+    return copy(a[i])
+}
+fn main() {
+    let a: [2]u8 = [1, 2]
+    let b = [true, false, true]
+    print(pick(b, 2))
+    print(pick(a, 1))
+    print(pick(a, 2))
+}
+=== s12_strings_in_copies
+fn say[T](v: ref T, n: i64) -> i64 {
+    print("one \" \u{e9}")
+    if n > 0 {
+        return say(v, n - 1) + "one".len
+    }
+    return "three".len
+}
+fn main() {
+    print(say(1, 1))
+    print(say(true, 0))
+    print(say("one".len, 0))
+}
+=== s12_vector_wrong
+fn case_a(v: Vec2, w: Vec3) {
+    let x = v + w
+}
+fn case_b(v: Vec2) {
+    let x = 1.0 / v
+}
+fn case_c(v: Vec2) {
+    let x = v == v
+}
+fn case_d(v: Vec2) {
+    let x = v.xz
+}
+fn case_e(v: Vec4) {
+    let x = v.xyzwx
+}
+fn case_g(v: Vec2) {
+    let d: f64 = 2.0
+    let x = v * d
+}
+fn case_h(v: Vec2) {
+    let x = v * v
+}
+fn case_i(v: Vec2) {
+    let x = v + 1.0
+}
+fn case_j() {
+    var v = Vec2{x: 1.0, y: 2.0}
+    v.xy = v
+}
+fn case_k(v: Vec3) {
+    let x = dot(v, v.xy)
+}
+fn case_l(v: Vec2) {
+    let x = cross(v, v)
+}
+fn case_m() {
+    let x = sqrt(1)
+}
+fn case_n() {
+    let x: f32 = sqrt(2.0)
+    let y: f64 = x
+}
+fn main() {}
+=== s12_vector_right
+fn main() {
+    var v = Vec3{x: 1.5, y: -2.0, z: 0.25}
+    let w = 2.0 * v.zyx - v / 4.0
+    print(w.x)
+    print(w.y)
+    print(w.z)
+    v *= 0.1
+    v.y /= 3.0
+    v -= w
+    print(v.xxyz.w)
+    print(dot(v, w))
+    print(cross(v, w).y)
+    print(sqrt(dot(v, v)))
+}
+=== s12_vector_in_generic
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn twice[T](v: ref T) -> Pair[T, T] {
+    return Pair{first: copy(v), second: copy(v)}
+}
+fn main() {
+    let p = twice(Vec2{x: 1.0, y: 2.0})
+    print((p.first + p.second).y)
+    let q = twice(p)
+    print(dot(q.first.second, q.second.first.yx))
+}
+=== s12_order_frame_before_a_size
+fn wide[T](v: ref T) {
+    let a = copy(v)
+    let b = copy(v)
+    let c = copy(v)
+    pair(v)
+}
+fn pair[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+}
+fn g(x: ref [9000000]u8) {
+    wide(x)
+}
+fn main() {}
+=== s12_order_frame_before_a_drop
+fn wide[T](v: ref T, r: ref Result[T, i32]) {
+    let a = copy(v)
+    let b = copy(v)
+    let c = copy(v)
+    let d = copy(v)
+    let e = copy(v)
+    let_go(r)
+}
+fn let_go[T](r: ref T) {
+    drop copy(r)
+}
+fn g(x: ref [9000000]u8, r: ref Result[[9000000]u8, i32]) {
+    wide(x, r)
+}
+fn main() {}
+=== s12_order_drop_before_a_size
+fn let_go[T](v: ref T) {
+    drop copy(v)
+    pair(v)
+}
+fn pair[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+}
+fn g(r: ref Result[[9000000]u8, i32]) {
+    let_go(r)
+}
+fn main() {}
+=== s12_order_size_before_a_long_name
+struct Two[A, B] {
+    n: u8
+}
+fn f1[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+    let next: Two[T, T] = Two{n: 0}
+    f2(next)
+}
+fn f2[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f3(next)
+}
+fn f3[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f4(next)
+}
+fn f4[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f5(next)
+}
+fn f5[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f6(next)
+}
+fn f6[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f7(next)
+}
+fn f7[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f8(next)
+}
+fn f8[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f9(next)
+}
+fn f9[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f10(next)
+}
+fn f10[T](v: ref T) {
+}
+fn g(b: ref [9000000]u8) {
+    f1(b)
+}
+fn main() {}
+=== s12_wrong_argument_settles_the_rest_as_unknown
+fn two[A, B](a: ref Result[A, B], b: B) -> B {
+    return copy(b)
+}
+fn f(r: ref Option[i32]) {
+    let x = two(r, None)
+    let y: i32 = two(r, true)
+}
+fn main() {}
+=== s12_wrong_argument_beside_the_wrong_value
+fn two[A, B](a: ref Result[A, B], b: B) -> B {
+    return copy(b)
+}
+fn f(r: ref Result[i32, u8]) {
+    let x: i32 = two(3, true)
+    let y: i32 = two(r, true)
+    let z: i32 = two(r, 1)
+}
+fn main() {}
+=== s12_same_parameter_wrong_in_the_second_part
+fn same[A](a: ref Result[A, A], b: A) -> A {
+    return copy(b)
+}
+fn f(r: ref Result[i32, u8]) {
+    let x: bool = same(r, true)
+    let y: bool = same(r, None)
 }
 fn main() {}
