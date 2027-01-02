@@ -4,7 +4,7 @@
 unions, and `Vec2`, `Vec3`, `Vec4` with the functions that need no lanes. Maps and columns are the second half. The author had written none of
 the steps before and had not seen that work.
 
-Start 11:50, first code 12:12, end 20:08 (JST), with a pause from 15:28 to 17:10 because the machine was restarted. The blocks are between notes and commits:
+Start 11:50, first code 12:12, end 20:38 (JST), with a pause from 15:28 to 17:10 because the machine was restarted. The blocks are between notes and commits:
 
 | Block | Time | Mostly |
 | --- | --- | --- |
@@ -15,18 +15,19 @@ Start 11:50, first code 12:12, end 20:08 (JST), with a pause from 15:28 to 17:10
 | New limit programs, and the repair of what the independent check found | 60 min | Testing with repairs |
 | After the pause: open questions, speed and memory, this log, and the run over everything | 65 min | Testing; most of it was waiting |
 | Repairs after a review, and the run over everything again | 113 min | Testing with repairs; most of it was waiting |
+| Repairs after the second review, and the run over what they touch | 30 min | Testing with repairs; half of it was waiting |
 
-So about 22 minutes were reading and design, 66 writing, and 304 testing with repairs. **Testing and repairs took more time than all the
+So about 22 minutes were reading and design, 66 writing, and 334 testing with repairs. **Testing and repairs took more time than all the
 rest**, and the worst bug was found in the last third of it.
 
 ## What was written
 
 | Part | Where |
 | --- | --- |
-| Uses, putting in of types, settling of type parameters, limits | `generics.chi`, 1,136 lines, new |
+| Uses, putting in of types, settling of type parameters, limits | `generics.chi`, 1,188 lines, new |
 | What is kept of walks over long types | `answers.chi`, 69 lines, new |
-| Copies of functions for each use, and the errors of phase 7 | `uses.chi`, 406 lines, new |
-| Checks of calls, literals and cases with type parameters; vectors | `expressions.chi`, 646 lines more, 42 fewer |
+| Copies of functions for each use, and the errors of phase 7 | `uses.chi`, 417 lines, new |
+| Checks of calls, literals and cases with type parameters; vectors | `expressions.chi`, 650 lines more, 42 fewer |
 | Types that wait for their declaration, and managed types of uses | `types.chi`, 413 more, 107 fewer |
 | Operators and functions of vectors in C | `data.chi`, 209 more, 2 fewer |
 
@@ -40,21 +41,21 @@ From [`10-counts/counts.sh`](10-counts/counts.sh), before (`c7884c8`) and after:
 
 | | Before | After |
 | --- | --- | --- |
-| Lines of `src/*.chi` | 16,510 | 19,868 |
-| Functions | 742 | 921 |
-| Parameters in all, for each function | 2,217, 3.0 | 2,743, 3.0 |
+| Lines of `src/*.chi` | 16,510 | 19,949 |
+| Functions | 742 | 923 |
+| Parameters in all, for each function | 2,217, 3.0 | 2,748, 3.0 |
 | Functions with 8 parameters or more | 2 | 2 |
-| `expressions.chi`, the largest file | 1,770 | 2,374 |
+| `expressions.chi`, the largest file | 1,770 | 2,378 |
 | Official tests that are the same | 3,112 | 3,539 |
 | Official tests that are unsupported | 2,502 | 2,075 |
 
-Of the 2,374 lines of `expressions.chi`, most are still one function for each kind of expression, but the file is long. Maps and columns should not go into it.
+Of the 2,378 lines of `expressions.chi`, most are still one function for each kind of expression, but the file is long. Maps and columns should not go into it.
 
-The official compiler was run on `src/` 62 times, without the builds of wrong versions. 15 were refused:
+The official compiler was run on `src/` 68 times, without the builds of wrong versions. 16 were refused:
 
 | Codes | Builds | Errors | Why |
 | --- | --- | --- | --- |
-| E5009 | 6 | 25 | A value that is read beside `mut facts`. 18 of them in one build |
+| E5009 | 7 | 26 | A value that is read beside `mut facts`. 18 of them in one build |
 | E4014 | 1 | 1 | A type that the author expected to be another one |
 | E4001, E4014 | 2 | 6 | The same |
 | E4001 | 1 | 1 | The same |
@@ -100,7 +101,7 @@ field `next`. **So generic functions serve containers, and this program has only
 
 ## Errors for code that was right
 
-- **E5009**, in 6 of the 15 refused builds. In each, a plain value of a field stood beside `mut facts`.
+- **E5009**, in 7 of the 16 refused builds. In each, a plain value of a field stood beside `mut facts`.
 - E3002 for a local that has the name of a function: in `src/` once, and in about ten test programs, where it hid what they were for.
 - E3001 for `min` and `max`, which the author expected to be there. Section 22 has none for integers.
 
@@ -154,6 +155,25 @@ A C compiler took minutes for the C of four limit programs, two of them new, and
 check is compared, so **nobody builds the C of a program whose uses come to almost 1,000,000 tokens in one function**. And `test/compile_edge.sh` could not end on Linux within 25 minutes: a `gsub` for
 each line of the long programs takes mawk minutes, and each share makes all programs. They are put together without it now, byte for byte the same.
 
+### What a second review found
+
+The same agent looked at the repairs. No kept answer was wrong, in 2,187 programs. It found a second table that was too small, older than the repairs:
+
+| Finding | Repair |
+| --- | --- |
+| **A right program of 332 bytes stopped the compiler (R0504)**: a struct with 12 type parameters, and one with five fields that give `T` for each of them. The search of 24.2 had room for two edges for each node, but a type argument can have three. Neither the tests nor the two comparisons of random programs had five such fields | Room for three |
+| The same stop for the table of types, with 46,500 constants that each look into a type with 64 type arguments. The author found it while the bound of each other table was written down, as the review asked. No limit counts constants before phase 7 | The types that are made from others are counted apart, and there is an E9001 when they are too many |
+| Seven programs of the random comparisons with a different second error, and small ones for their causes | See below |
+
+Now the most that one token or node can add to a table stands beside its size, and `dense` in `limits_generics.sh` makes 14 programs, almost only of that form. The version before stops for eight of them.
+**A bound that is only thought is not one: the comment said "two edges" and nobody had counted them.**
+
+A gap stays. After such a program has filled the table, its bodies find no new types, so errors in them are lost: with 46,500 such constants and six wrong bodies the official compiler reports six errors, and this one four. The
+program is refused in both.
+
+Three causes of different second errors now follow the official compiler, since each was a small change: a use of a generic type in a circle, a call with an unknown type argument, and a value with an unknown length for a part whose
+type has type parameters. 87 of the 88 programs that the random comparisons had kept are the same now. The last one is the array type in the findings.
+
 ### Why the tests of this step had missed the worst one
 
 All official tests agreed, and 14,571 programs of `test/compile_edge.sh`. **The author writes a declaration before its uses, and so do the official
@@ -174,8 +194,8 @@ What was added against it:
 The second comparison found four more programs, all with many errors. One was a bug, and its cause was again the order: the new tests turned the declarations, but no grid had a distinct type in a
 generic one with a `copy` too much. Three are the open questions below.
 
-The last comparison was made on `566609c` with new seeds: 1,500 programs of modules and 1,500 libraries without a difference, and 2 of 2,000 single files. Both differ only in the number of errors after
-the 20th, by one. Each was made shorter by a script, and each is explained by one place where the specification can be read in two ways (below): without that place the numbers are the same.
+The last comparison was made on `566609c` with new seeds: 1,500 programs of modules and 1,500 libraries without a difference, and 2 of 2,000 single files. Both differed only in the number of errors after
+the 20th, by one. Each was made shorter by a script, and each is explained by one place where the specification can be read in two ways (below).
 
 ## Wrong versions of the compiler
 
@@ -191,6 +211,9 @@ generic declarations, `test/programs`, and all of them turned). The others were 
 After the review 14 more were made for its repairs, and compared on the small programs of this step, the grids of generic declarations and the limits. 12 are caught, 5 of these only after a new test: a part of a type over two
 types, an answer for another list of type arguments or another written type, and constants that look into all cases. Two change nothing: numbers of pairs that are all one
 higher, and whether the types were `unsure` is no part of what is kept, since the two types decide it.
+
+After the second review 11 more: 8 are caught. Three change nothing in any program that was tried: no check of the room for fields, no room of its own for the last 65 types, and no new start of `refused` in each round
+of the checks. The first two are only there in case the reckoning is wrong again.
 
 Of the others, several were caught only after a new test; how many was not counted. The seven of the table, as far as reading the code shows:
 
@@ -242,10 +265,8 @@ Of the others, several were caught only after a new test; how many was not count
   fn main() {}
   ```
 
-  Here it reports E4011 and E5003 at `c = `, but only E4011 if `Box` has no `[T]`. This compiler reports only E4011 in both. The same is seen with a field
-  `[]Table[u8]` where `Table` has a `Pool` in it and is in a circle (E4020 and E4030 in the structs and functions around it), and with such a constant as the length of an array (E4005; the sentence
-  "Which errors a declaration has is decided here as 13.3 says, before any name counts as doubtful" makes it depend on whether E4010 needs the value or only the type). It explains three programs
-  of the earlier independent comparisons. The code was not changed to match: by 13.3 a use should not differ from a struct without type parameters.
+  Here it reports E4011 and E5003 at `c = `, but only E4011 if `Box` has no `[T]`. The same is seen with a field `[]Table[u8]` where `Table` is in a circle (E4020 in the structs and functions around it). This compiler
+  does the same now. By 13.3 alone a use should not differ from a struct without type parameters, so the specification should say it.
 - **The type of a call when a type parameter is unknown but the result does not name it.** 24.4, point 5: "The result has the result type with the settled types in it".
 
   ```
@@ -261,7 +282,7 @@ Of the others, several were caught only after a new test; how many was not count
   ```
 
   `G` has E4013, so the type of `x` is unknown and so is `T`. By point 5 the call is an `f64`, and `y` has E4001 too. The official compiler gives no second error, but gives it when `any` has no
-  type parameter. For it speaks only "anything that needs an unknown one is itself unknown" (13.3), if a call needs its type arguments. This compiler follows point 5.
+  type parameter. For it speaks only "anything that needs an unknown one is itself unknown" (13.3), if a call needs its type arguments. This compiler followed point 5 first, and does as the official one now.
 - **The same for an argument with an unknown length in its type**, which is not an unknown type (13.3, 17.2):
 
   ```
@@ -277,9 +298,9 @@ Of the others, several were caught only after a new test; how many was not count
   fn main() {}
   ```
 
-  `T` is settled by `a`. This compiler reports E4001 at `last` and E7003; the official one only E7003. 24.4 does not say what such an argument settles. These programs are not in the fixed comparison of the repository.
-  The last random comparison found one more program of this kind: `any_200[C, Of, Value2](next: Of, z: ref C, ..) -> Of` in a `match`, where the argument for `z` comes from a literal of a struct
-  with E4012. This compiler takes the result as known and reports E4005 for a case that is not there.
+  `T` is settled by `a`, so by point 5 there is an E4001 at `last` beside the E7003. The official compiler reports only E7003, and this one now too. 24.4 does not say what such an argument settles.
+- **A value with an unknown length, used for a part that has type parameters.** With `let n: i64 = zork` and `struct G[T] { a: [n]T }`, does `G{a: a}` need a `copy` of `a: ref [n]u8` (E6001)? The official compiler says nothing there, nor
+  with `a: T`, but gives E6001 for `let r = a`. 13.3 does not say it clearly. This compiler does the same now.
 - **An array type with an unknown element type, as the result of a generic function or the field of a generic struct.**
 
   ```
@@ -296,7 +317,7 @@ Of the others, several were caught only after a new test; how many was not count
 
   `Plain` has E4013, so what its name gives is unknown (17.2). The official compiler reports E4001 at `arr` too. It does not if `arr` has no type parameter, and not for a parameter `v: ref [3]Plain`. With
   `-> Plain` or `-> Option[[3]Plain]` it reports nothing else in either case. By 13.3 "anything that needs an unknown one is itself unknown", so this compiler gives only E4013. 13.3 names types "written with
-  brackets that has an unknown type in it", but does not say whether `[3]Plain` is one. Found by the last random comparison, in the count after the 20th error. Not changed.
+  brackets that has an unknown type in it", but does not say whether `[3]Plain` is one. Found by the last random comparison, in the count after the 20th error. Not changed: it is the one difference of these comparisons that is left.
 - **A circle of 5.4 with `List[Q[A]]`**, where `Q` is managed: no E4020 from the official compiler, but one for the same circle without type parameters.
 - 13.3 allows more than one order of errors in one declaration, and the official order had to be found by trying: a size (E4012) comes before a missing `copy` (E6001), a
   cycle of a constant (E7003) before all others, a wrong number of types in brackets (E4032) before the circle it would make. A
@@ -332,12 +353,12 @@ are the better ones, since the other machine was busy.
 
 ## Tests
 
-In a fresh clone built from an empty `out/`, on commit `566609c`:
+In a fresh clone built from an empty `out/`, on commit `6ea8b95`:
 
 | Script | Result |
 | --- | --- |
 | `test/compile.sh`, also with `--sanitize` | 5,614 tests: 3,539 the same, 2,075 unsupported, 0 different. Before this step 3,112 were the same. None went back |
-| `test/compile_edge.sh` | 17,878 programs, 0 differ |
+| `test/compile_edge.sh` | 17,924 programs, 0 differ |
 | `test/compile_stack.sh` | 4,041 files, 1,518 of them programs, 0 differ |
 | `test/exports.sh` | 3,833 programs, 0 differ |
 | `test/self.sh` | 6,006 files, stage 3 and stage 2 the same, 0 differ |
@@ -346,15 +367,16 @@ In a fresh clone built from an empty `out/`, on commit `566609c`:
 | `test/usage.sh`, `test/writes.sh` | 0 differ |
 | `test/lex.sh`, `lex_edge.sh`, `parse.sh`, `parse_edge.sh`, `parse_forms.sh`, `format.sh`, `format_edge.sh`, `parens.sh`, `parens_edge.sh`, `attempts.sh` | 0 differ |
 
-All of them ran on Linux, `compile.sh`, `compile_stack.sh` and `library.sh` with GCC 15 too. On macOS all but the last row ran on this commit; the last row ran there
-on `c960401`, before the repairs of the review.
+All of them ran on Linux, `compile.sh`, `compile_stack.sh` and `library.sh` with GCC 15 too. On macOS `compile.sh`, `self.sh`, `changed.sh`, `exports.sh`, `usage.sh` and `writes.sh` ran on this commit, and `compile.sh --sanitize`; the
+others ran there on `566609c` and the last row on `c960401`, before the repairs of the reviews.
 
-New in the repository: 173 small programs, `generics.chi` and `vectors.chi` in `test/programs`, five scripts (`grids_generics.sh`, `grids_vectors.sh`, `grids_orders.sh`, `limits_generics.sh`, and the awk program
+New in the repository: 189 small programs, `generics.chi` and `vectors.chi` in `test/programs`, five scripts (`grids_generics.sh`, `grids_vectors.sh`, `grids_orders.sh`, `limits_generics.sh`, and the awk program
 `reverse.awk`).
 
 ## Not tested
 
-- A program with a generic declaration that fills the table of types. Ten programs that were made to do so have their E9001 before.
+- Which errors are lost in all when the table of types is full.
+- The speed after the repairs of the second review. They add one comparison for each type that is made from others.
 - Programs with more than three declarations that are generic in each other, in all orders. Only four orders are in the repository.
 - The bits of the results of vectors on a processor without the same rounding.
 - Wrong versions that no test catches are named above.
