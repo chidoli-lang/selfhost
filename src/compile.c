@@ -1,6 +1,9 @@
 /* compile [--library | --check | --header] <file>: writes the C of a Chidoli program or library, only its
    errors, or the header of a library, or why there is none (docs/compiler.md). Files, memory and the stack are here, everything else is in
    compile_main.chi. */
+/* For `scandir`. */
+#define _POSIX_C_SOURCE 200809L
+
 #include <dirent.h>
 #include <errno.h>
 #include <pthread.h>
@@ -90,19 +93,24 @@ static int read_file(const char *name) {
   return result;
 }
 
-/* Whether the directory has an entry with exactly this name (23.2): opening the file would not tell, where the
-   file system does not see the difference between `a` and `A`. Gives 1 or 0, or -1 for a directory that cannot
-   be read. */
+static int by_name(const struct dirent **one, const struct dirent **other) {
+  return strcmp((*one)->d_name, (*other)->d_name);
+}
+
+/* Compares a name with that of an entry. */
+static int match_entry(const void *name, const void *entry) {
+  return strcmp(name, (*(struct dirent *const *)entry)->d_name);
+}
+
+/* Whether the directory of the program has an entry with exactly this name (23.2): opening the file would not tell,
+   where the file system does not see the difference between `a` and `A`. The directory is read once, since each module
+   asks. Gives 1 or 0, or -1 for a directory that cannot be read. */
 static int has_entry(const char *directory, const char *name) {
-  DIR *open = opendir(directory);
-  if (open == NULL) return -1;
-  int found = 0;
-  struct dirent *entry;
-  errno = 0;
-  while (!found && (entry = readdir(open)) != NULL) found = strcmp(entry->d_name, name) == 0;
-  if (!found && errno != 0) found = -1;
-  closedir(open);
-  return found;
+  static struct dirent **entries;
+  static int count = -1;
+  if (count < 0) count = scandir(directory, &entries, NULL, by_name);
+  if (count < 0) return -1;
+  return bsearch(name, entries, (size_t)count, sizeof *entries, match_entry) != NULL;
 }
 
 /* Reads the file of an imported module, if there is one. */
