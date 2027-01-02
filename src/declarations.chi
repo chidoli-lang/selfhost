@@ -339,9 +339,6 @@ fn settle_copied(tree: ref parser.Tree, facts: mut program.Facts, sorted: ref []
                 changed = true
             }
         }
-        if generics.settle_copied(mut facts) {
-            changed = true
-        }
     }
 }
 

@@ -784,26 +784,6 @@ pub fn judge_again(facts: mut program.Facts) {
     }
 }
 
-// Finds again whether the types need `copy` that were made before the declarations in them were finished.
-pub fn settle_copied(facts: mut program.Facts) -> bool {
-    var changed = false
-    if not facts.generic {
-        return false
-    }
-    for i in 0..i32(facts.types.len) {
-        let row = facts.types[i]
-        if row.copied == types.copied_unknown and not row.twin {
-            if row.form == types.form_option or row.form == types.form_result {
-                drop types.finish_union(mut facts.types, mut facts.finished, facts.fields, types.Type(i))
-            } else if row.given != types.type_none and row.made != i {
-                drop types.instance_of(mut facts.types, row.given)
-            }
-            changed = changed or facts.types[i].copied != types.copied_unknown
-        }
-    }
-    return changed
-}
-
 // Type arguments from values (24.4, 24.5).
 //
 // Opens a call, a literal or a case with this number of type parameters, none of them settled.

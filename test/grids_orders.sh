@@ -4,6 +4,7 @@
 #
 #   grid_run_orders_*  a generic type in a field of another one in a field of a struct, each in each kind of type, with the
 #                      declarations in four orders. Each runs: what is wrong in the order of the types in C is seen only then
+#   grid_generic_circles_*  generic types in types that are in a circle with a constant, so they are checked before each other (6.10)
 #   turned_*           the programs of test/programs and test/small_programs.txt and those of test/grids_generics.sh with the declarations
 #                      in the opposite order
 set -eu
@@ -38,6 +39,28 @@ awk -v folder="$folder" '
             }
         }
     }' < /dev/null
+
+awk -v folder="$folder" 'BEGIN {
+    outers = split("Mid[u8]|Option[Mid[u8]]|Result[Mid[u8], i32]|Option[Option[Mid[u8]]]|Option[Low]|[2]Option[Low]|Gen[Low]|Gen[Mid[i8]]", outer, "|")
+    mids = split("Low|Option[Low]|Gen[Low]|T|Option[T]", mid, "|")
+    # Each `;` is the end of a line: some awk also split at an LF.
+    values = split("let k = k;|let c: Option[Outer] = None;let k = select(c == c, k, 1);|let c: Outer = zeroed();let k: i64 = c.l.len;", value, "|")
+    orders = split("1234 3241 4231 1342 2134", order, " ")
+    for (o = 1; o <= outers; o++) for (m = 1; m <= mids; m++) for (v = 1; v <= values; v++) {
+        part[1] = "struct Outer {\n    o: " outer[o] "\n    l: [k]u8\n}\n"
+        part[2] = "struct Mid[T] {\n    v: " mid[m] "\n    l: [k]u8\n}\n"
+        part[3] = "struct Low {\n    s: u8\n    l: [k]u8\n}\n"
+        part[4] = value[v]; gsub(/;/, "\n", part[4])
+        file = folder "/grid_generic_circles_" count++ ".chi"
+        chosen = order[count % orders + 1]
+        for (i = 1; i <= 4; i++) printf "%s", part[substr(chosen, i, 1)] > file
+        printf "struct Gen[T] {\n    g: T\n}\n" > file
+        kinds = split("Outer|Mid[u8]|Option[Low]|Option[Mid[i8]]|" outer[o], kind, "|")
+        for (i = 1; i <= kinds; i++) printf "fn use%d(x: ref %s) {\n    let v = x\n}\n", i, kind[i] > file
+        printf "fn main() {}\n" > file
+        close(file)
+    }
+}' < /dev/null
 
 for file in "$here"/programs/*.chi "$folder"/small_*.chi "$folder"/grid_generic_*.chi; do
     awk -f "$here/reverse.awk" "$file" > "$folder/turned_$(basename "$file")"
