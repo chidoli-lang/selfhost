@@ -198,6 +198,7 @@ fn compile(
     }
     var facts = program.Facts{
         purpose: purpose,
+        unsupported: subset.Missing{feature: subset.feature_none, token: 0},
         nodes: alloc_list(mut work, parser.node_capacity(length) + room.nodes),
         declarations: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
         files: alloc_list(mut work, parts.len),
@@ -226,7 +227,7 @@ fn compile(
     symbols.begin(mut names)
     types.begin(mut facts.types, mut facts.fields, mut facts.found, mut facts.finished, length, room.types)
     program.begin(path, parts, tree, mut names, mut facts)
-    let missing = subset.first_missing(tree, facts)
+    let missing = facts.unsupported
     if missing.feature != subset.feature_none {
         let token = tree.tokens[missing.token]
         let file = program.file_of(facts, token)

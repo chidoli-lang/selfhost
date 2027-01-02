@@ -4,6 +4,7 @@ import lexer
 import modules
 import pairs
 import parser
+import subset
 import symbols
 import types
 
@@ -200,6 +201,8 @@ pub let for_reading: Purpose = 4
 
 pub struct Facts {
     purpose: Purpose
+    // The first use of something that is not taken in yet.
+    unsupported: subset.Missing
     nodes: List[Fact]
     declarations: List[Declaration]
     files: List[File]
@@ -329,6 +332,7 @@ pub fn begin(
                 fact.id = symbols.number_of(tree.source, tree.tokens[payload_token(node)], mut names)
             }
         }
+        subset.look_at(tree, node, fact.id, mut facts.unsupported)
         // The parser makes the operands of an expression before the expression.
         if node.kind == parser.node_int or node.kind == parser.node_float {
             fact.literal = true
