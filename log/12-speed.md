@@ -122,8 +122,8 @@ programs, 46,877 runs, against the version at the start: the same bytes and the 
 made by the scripts for grids, `src/` itself, and the large inputs. It takes 40 s. At the end the same was done against step 12 with its last
 repairs, with its small programs and those at the limits too: 14,860 programs, 48,421 runs.
 
-At the end, on Linux. After the last repairs of step 12 were merged, `compile.sh` (without the sanitizers), `compile_edge.sh`, `self.sh` and `usage.sh` ran again, the
-others only before that:
+At the end, on Linux, all on the state with the last repairs of step 12. The runs with GCC of `compile_stack.sh` and `library.sh`, `library.sh` with the sanitizers, `changed.sh -m`, and the
+scripts `*_edge.sh` and `parse_forms.sh` of the lexer, the parser and the formatter were made before those repairs were merged:
 
 | Script | Result |
 | --- | --- |
@@ -136,8 +136,15 @@ others only before that:
 | `lex.sh`, `lex_edge.sh`, `parse.sh`, `parse_edge.sh`, `parse_forms.sh`, `parens.sh`, `parens_edge.sh`, `format.sh`, `format_edge.sh`, `usage.sh` | no difference |
 | `attempts.sh`, `writes.sh` | as expected |
 
+On macOS (arm64, Clang): `compile.sh` with the sanitizers, `self.sh`, `changed.sh` and `exports.sh` give the same counts as on Linux, without a difference.
+
+Random programs of the independent checker, on macOS: 700 single files, one different, and 400 programs of several modules, none different. The one is not
+from this step: the version before it gives the same. When a call is of a generic function that has the error E4033 for its type
+(an unbounded chain of types), the errors in its arguments are not reported, such as E4002 for `f(-1)` with a parameter `u8`. The program is refused all the
+same, with one error less. It is repaired in the second half of step 12.
+
 ## Not tested
 
-- macOS: only that the program builds and checks itself. All times are from one machine, and another one can have other costs for a page.
+- Time and memory on macOS. All times are from one machine, and another one can have other costs for a page.
 - A compiler built with GCC was not measured.
 - Directories with very many files that do not belong to the program. They are read and sorted once; before, each module read up to its own entry.
