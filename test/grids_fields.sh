@@ -4,6 +4,7 @@
 #
 #   grid_fields_types_*    each type as a field, alone, first and last, and what the struct is then
 #   grid_fields_taken_*    the same with names in doubt: `List`, `Pool` or the type of an element
+#   grid_fields_cycles_*   structs that contain themselves, with fields of these types and wrong fields beside that (5.4)
 #   grid_fields_values_*   each value for a field of each type, where a literal may stand and where not
 #   grid_fields_places_*   the literal in each place where an expression can stand
 #   grid_fields_syntax_*    the same where no literal can be written
@@ -53,6 +54,25 @@ fields() {
     }'
 }
 fields | functions fields_types 8 "$folder/before"
+# A cycle is reported after wrong names of fields and before wrong types, whatever the struct is.
+awk 'BEGIN {
+    forms = split("Q#|[2]Q#|[0]Q#|Option[Q#]|Result[i32, Q#]|Result[Q#, i32]|[2]Option[Q#]|Option[[2]Q#]|List[Q#]|[]Q#|Pool[Q#]|List[Option[Q#]]|Handle[Q#]|V#|Option[V#]|List[V#]|T#|[2]T#|[]T#|M#|Option[M#]|[zork]Q#", form, "|")
+    others = split("%|a: List[i32]\\n%|%\\na: []i32|a: Pool[i32]\\n%|%\\na: Pool[i32]|a: i32\\n%|a: List[Q#]\\n%|a: List[zork]\\n%|%\\na: str|a: i32\\na: i32\\n%|%\\na: i32\\na: i32|%\\nAa: i32", other, "|")
+    uses = split("fn u#(q: Q#) {}|fn u#(q: ref Q#) {\\nlet z = q\\n}|fn u#(q: ref Q#) {\\nlet z: str = q.b\\n}|fn u#() {\\nvar q: [2]Q# = zeroed()\\n}|fn u#() -> Q# {\\nfor {}\\n}|fn u#(q: List[Q#]) {}|let u#: Q# = zeroed()|struct O# {\\ns: List[Q#]\\nt: Option[Q#]\\n}", use, "|")
+    for (f = 1; f <= forms; f++) for (o = 1; o <= others; o++) {
+        fields = other[o]; gsub(/%/, "b: " form[f], fields)
+        helper = ""
+        if (form[f] ~ /V#/) helper = "union V# {\\nA(Q#)\\nB\\n}\\n"
+        if (form[f] ~ /T#/) helper = "struct T# {\\ns: Q#\\n}\\n"
+        if (form[f] ~ /M#/) helper = "struct M# {\\nl: List[i32]\\ns: Q#\\n}\\n"
+        for (k = 0; k < 2; k++) {
+            turn++
+            whole = "struct Q# {\\n" fields "\\n}\\n"
+            # The cycle is reported at the first one in the file.
+            print (turn % 2 ? helper whole : whole helper) use[turn % uses + 1]
+        }
+    }
+}' | functions fields_cycles 5 "$folder/before"
 number=0
 for taken in 'fn List() {}' 'struct List {\n}' 'let Pool = 1' 'fn Handle() {}\nfn List() {}' 'P' 'fn i64() {}'; do
     number=$((number + 1))

@@ -11100,3 +11100,77 @@ export "a_three" fn three(s: mut Arena) -> Names {
     }
 }
 fn main() {}
+=== s11_cycle_before_types
+struct S {
+    a: List[i32]
+    b: Option[S]
+    c: []i32
+}
+struct R {
+    a: List[i32]
+    b: Result[i32, R]
+}
+struct T {
+    a: str
+    b: [2]T
+}
+fn main() {}
+=== s11_itself_in_a_list_is_no_cycle
+struct S {
+    a: List[S]
+    b: []i32
+}
+struct R {
+    b: []R
+}
+fn main() {}
+=== s11_list_beside_option
+struct P {
+    v: i64
+}
+struct S {
+    a: List[i32]
+    b: Option[P]
+    c: []i32
+}
+fn main() {
+    arena work(64) {
+        var s = S{a: alloc_list(mut work, 1), b: Some(P{v: 4}), c: alloc_zeroed(mut work, 1)}
+        append(mut s.a, 3)
+        print(s.c[0] + s.a[0])
+    }
+}
+=== s11_names_before_types
+struct A {
+    a: zork
+    Cc: i32
+}
+struct B {
+    a: str
+    a: i32
+}
+union C {
+    A(zork)
+    bb
+}
+union D {
+    bb(zork)
+}
+union E {
+    A(E)
+    bb
+}
+union F {
+    A(F)
+    B(zork)
+}
+struct G {
+    Cc: zork
+    c: G
+}
+union H {
+    A(zork)
+    A
+    B(H)
+}
+fn main() {}

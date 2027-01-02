@@ -400,18 +400,27 @@ fn check_parts(
     if here.child == parser.nothing {
         state.report(mut s, 4013, here.name)
     }
+    // First the names of all fields, then the cycle, then the types: the order of the official compiler.
     var child = here.child
     for child != parser.nothing {
         let field = tree.nodes[child]
-        let row = facts.nodes[child].symbol
         let name = names.list[facts.nodes[child].id]
-        if row == parser.nothing {
+        if facts.nodes[child].symbol == parser.nothing {
             state.report(mut s, 3002, field.name)
         } else if is_union and not name.pascal {
             state.report(mut s, 3004, field.name)
         } else if not is_union and not name.snake {
             state.report(mut s, 3003, field.name)
         }
+        child = field.next
+    }
+    if declared.cycle == s.declaration {
+        state.report(mut s, 4011, here.name)
+    }
+    child = here.child
+    for child != parser.nothing {
+        let field = tree.nodes[child]
+        let row = facts.nodes[child].symbol
         // A case can be without a payload.
         var kind = types.type_none
         if field.child != parser.nothing {
@@ -424,9 +433,6 @@ fn check_parts(
             facts.fields[row].kind = kind
         }
         child = field.next
-    }
-    if declared.cycle == s.declaration {
-        state.report(mut s, 4011, here.name)
     }
     var fits = true
     if is_union {
