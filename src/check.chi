@@ -4,6 +4,7 @@
 import declarations
 import exports
 import expressions
+import generics
 import lexer
 import literals
 import order
@@ -28,9 +29,11 @@ fn check_body(
         body = tree.nodes[body].next
     }
     s.result = facts.declarations[s.declaration].kind
+    state.bind_types(tree, mut names, facts, false, mut s)
     declarations.bind_parameters(tree, mut names, facts, node, mut s)
     check_block(tree, mut names, mut facts, body, mut s)
     declarations.unbind_parameters(tree, mut names, facts, node)
+    state.unbind_types(tree, mut names, facts, s)
 }
 
 fn check_block(
@@ -173,9 +176,17 @@ fn check_assign(
     }
     // This is a pair, but its first operand has the expected type, so a value that does not fit
     // gives the same error.
-    let same = expressions.want(kind, program.role_operand)
+    // A vector is multiplied by a number (22.4).
+    let scales = program.is_scaling(operator_of(sign)) and types.is_vector(kind)
+    let same = expressions.want(select(scales, types.type_f32, kind), program.role_operand)
     expressions.check_expression(tree, names, mut facts, value, same, mut s)
     if not types.is_known(kind) or not expressions.has_type(facts, value) {
+        return
+    }
+    if scales {
+        if types.is_vector(facts.nodes[value].kind) {
+            state.report(mut s, 4002, operator)
+        }
         return
     }
     if not literals.takes(facts.types, operator_of(sign), types.base_of(facts.types, kind)) {
@@ -291,14 +302,20 @@ fn check_match(
         }
         arm = tree.nodes[arm].next
     }
+    var complete = true
     if has_cases {
+        let kind = facts.nodes[value].kind
+        drop expressions.looks_into(mut facts, kind, tree.nodes[node].first, mut s)
         expressions.use_value(tree, mut facts, value, mut s)
-        check_patterns(tree, names, mut facts, node, mut s)
+        complete = check_patterns(tree, names, mut facts, node, mut s)
     }
     arm = first
     for arm != parser.nothing {
         check_case_block(tree, mut names, mut facts, tree.nodes[arm].child, mut s)
         arm = tree.nodes[arm].next
+    }
+    if not complete {
+        state.report(mut s, 4026, tree.nodes[node].first)
     }
 }
 
@@ -368,7 +385,16 @@ fn take_payload(
     s: mut state.State,
 ) {
     let here = tree.nodes[pattern]
-    let payload = types.payload_of(facts.types, facts.fields, kind, number)
+    let row = facts.types[i32(kind)]
+    let declared = select(row.given == types.type_none, kind, types.Type(row.made))
+    var payload = types.payload_of(facts.types, facts.fields, declared, number)
+    if declared != kind and payload != types.type_none {
+        // After the limit of 24.6 it is unknown, also if something has looked into this type before.
+        payload = types.type_unknown
+        if not facts.over {
+            payload = types.payload_of(facts.types, facts.fields, kind, number)
+        }
+    }
     if program.has_payload_name(tree, here) != (payload != types.type_none) {
         state.report(mut s, 4007, program.case_token(tree, here))
     } else {
@@ -377,17 +403,21 @@ fn take_payload(
 }
 
 // The patterns of a `match` whose value has a type with cases (7.10). Each gets the type of its
-// payload.
+// payload. Gives false if a case is missing.
 fn check_patterns(
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
     node: i32,
     s: mut state.State,
-) {
+) -> bool {
     let value = tree.nodes[node].child
     let kind = facts.nodes[value].kind
-    let row = facts.types[i32(kind)]
+    var row = facts.types[i32(kind)]
+    if row.given != types.type_none {
+        // What was seen is kept with the declaration.
+        row = facts.types[row.made]
+    }
     let is_union = types.is_union(facts.types, kind)
     // A union can have 65,536 cases, so what was seen is kept with them. This `match` may have been
     // checked before (17.2).
@@ -427,9 +457,7 @@ fn check_patterns(
         }
         take_payload(tree, mut facts, kind, pattern, number, mut s)
     }
-    if right and count < types.case_count(facts.types, kind) {
-        state.report(mut s, 4026, tree.nodes[node].first)
-    }
+    return not right or count >= types.case_count(facts.types, kind)
 }
 
 // The number of the case of this type that a pattern names in the right way, or `nothing`.
@@ -458,7 +486,9 @@ fn is_name_of(tree: ref parser.Tree, facts: ref program.Facts, kind: types.Type,
     if declaration == parser.nothing or program.sort_of(tree, facts, declaration) != parser.node_union {
         return false
     }
-    return facts.declarations[declaration].kind == kind
+    let declared = facts.declarations[declaration].kind
+    let row = facts.types[i32(kind)]
+    return declared == kind or row.given != types.type_none and row.made == i32(declared)
 }
 
 // Whether a pattern has no module, or no error and no doubt in what stands after it.
@@ -569,6 +599,7 @@ pub fn check(
     faults: mut List[program.Fault],
 ) {
     declarations.declare(tree, mut facts)
+    generics.find_parameters(tree, mut names, mut facts)
     order.find(tree, mut facts, mut around)
     declarations.check_all(tree, mut names, mut facts, around.sorted, false)
     if facts.too_large != parser.nothing {
@@ -599,7 +630,7 @@ fn find_doubtful(facts: mut program.Facts) -> bool {
     var any = facts.missing != 0
     for i in 0..facts.declarations.len {
         let declared = facts.declarations[i]
-        if declared.fault.code != 0 or declared.cycle != parser.nothing {
+        if declared.fault.code != 0 or declared.cycle != parser.nothing or declared.growth != parser.nothing {
             // The doubt is about the name, so it is kept with the declaration that is found by it.
             let row = program.declared_in(facts, declared.file, facts.nodes[declared.node].id)
             if row != parser.nothing {

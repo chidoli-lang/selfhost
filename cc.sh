@@ -66,8 +66,8 @@ grep -q '^CHD_INSIDE ' "$1" && try 1 "$1" 1 || {
             for (i = 1; i <= n; i++) slow[names[i]] = 1
             print "#ifdef __clang__\n#define CHD_SLOW __attribute__((optnone))\n#else\n#define CHD_SLOW __attribute__((optimize(\"O0\")))\n#endif"
         }
-        /^(CHD_[A-Z]+|static) .*chdu_[A-Za-z0-9_]+\(/ {
-            match($0, /chdu_[A-Za-z0-9_]+\(/)
+        /^(CHD_[A-Z]+|static) .*chd[gu]_[A-Za-z0-9_]+\(/ {
+            match($0, /chd[gu]_[A-Za-z0-9_]+\(/)
             if (substr($0, RSTART, RLENGTH - 1) in slow) print "CHD_SLOW"
         }
         { print }

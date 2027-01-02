@@ -10,13 +10,9 @@ pub type Feature = distinct u8
 
 pub let feature_none: Feature = 0
 
-let feature_generic: Feature = 3
-
 let feature_map: Feature = 4
 
 let feature_lanes: Feature = 5
-
-let feature_math: Feature = 6
 
 let feature_column: Feature = 7
 
@@ -49,14 +45,6 @@ pub fn first_missing(tree: ref parser.Tree, facts: ref program.Facts) -> Missing
             here.feature = select(moved, feature_resource, feature_none)
         } else if has_known_name(node.kind) {
             here.feature = of_name(facts.nodes[i].id)
-            let has_types = node.kind == parser.node_type and node.child != parser.nothing
-            // The predeclared names that are no types are errors with brackets too.
-            let id = facts.nodes[i].id
-            let named = id == symbols.name_str or id == symbols.name_arena
-            let known = id > symbols.name_bool and id < symbols.name_known_end and not named
-            if here.feature == feature_none and has_types and not known {
-                here.feature = feature_generic
-            }
         }
         if here.feature != feature_none and (found.feature == feature_none or here.token < found.token) {
             found = here
@@ -80,9 +68,6 @@ fn of_node(kind: parser.NodeKind) -> Feature {
     if kind == parser.node_resource or kind == parser.node_move {
         return feature_resource
     }
-    if kind == parser.node_type_param {
-        return feature_generic
-    }
     return select(kind == parser.node_soa_type, feature_column, feature_none)
 }
 
@@ -104,21 +89,17 @@ fn of_name(id: i32) -> Feature {
         return feature_attempt
     }
     if id < symbols.name_math_end {
-        return feature_math
+        return feature_none
     }
     return select(id < symbols.name_lanes_end, feature_lanes, feature_clock)
 }
 
 // The names in test/features.txt.
 pub fn write_feature(feature: Feature, out: mut List[u8]) {
-    if feature == feature_generic {
-        output.write_text("generic", mut out)
-    } else if feature == feature_map {
+    if feature == feature_map {
         output.write_text("map", mut out)
     } else if feature == feature_lanes {
         output.write_text("lanes", mut out)
-    } else if feature == feature_math {
-        output.write_text("math", mut out)
     } else if feature == feature_column {
         output.write_text("column", mut out)
     } else if feature == feature_resource {

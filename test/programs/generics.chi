@@ -1,0 +1,763 @@
+struct Box[T] {
+    v: T
+}
+
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+
+struct Ghost[T] {
+    n: i32
+}
+
+union Tree[T] {
+    Leaf
+    Node(T)
+    Two(Pair[T, i64])
+}
+
+struct Bag[T] {
+    items: Pool[T]
+    last: Option[Handle[T]]
+    count: i64
+}
+
+struct Plain {
+    a: i32
+    b: u8
+}
+
+union Color {
+    Red
+    Blue(i32)
+}
+
+type Len = distinct i32
+
+fn is_none[T](o: ref Option[T]) -> bool {
+    if copy(o) is None {
+        return true
+    }
+    return false
+}
+
+fn id[T](a: T) -> T {
+    return copy(a)
+}
+
+fn swap[A, B](p: ref Pair[A, B]) -> Pair[B, A] {
+    return Pair{first: copy(p.second), second: copy(p.first)}
+}
+
+fn value_or[T](o: Option[T], other: T) -> T {
+    match copy(o) {
+        Some(v) {
+            return copy(v)
+        }
+        None {
+            return copy(other)
+        }
+    }
+}
+
+fn fill3[T](v: ref T) -> [3]T {
+    return [copy(v), copy(v), copy(v)]
+}
+
+fn wide[T](v: ref T) -> [40]T {
+    return filled(copy(v))
+}
+
+fn last_of[T](items: ref []T) -> Option[T] {
+    if items.len == 0 {
+        return None
+    }
+    return Some(copy(items[items.len - 1]))
+}
+
+fn reverse[T](items: mut []T) {
+    for i in 0..items.len / 2 {
+        let other = items.len - 1 - i
+        let kept = copy(items[i])
+        items[i] = copy(items[other])
+        items[other] = copy(kept)
+    }
+}
+
+fn push_twice[T](to: mut List[T], v: T) {
+    append(mut to, copy(v))
+    append(mut to, copy(v))
+}
+
+fn exchange[T](to: mut T, v: T) -> T {
+    let old = copy(to)
+    to = copy(v)
+    return copy(old)
+}
+
+fn walk[T](t: ref Tree[T], n: i64, v: ref T) -> i64 {
+    if n == 0 {
+        return 0
+    }
+    let more: i64 = match_tree(t)
+    return more + walk(t, n - 1, v)
+}
+
+fn match_tree[T](t: ref Tree[T]) -> i64 {
+    match copy(t) {
+        Tree.Leaf {
+            return 1
+        }
+        Tree.Node(v) {
+            return 2
+        }
+        Tree.Two(p) {
+            return p.second
+        }
+    }
+}
+
+fn node_of[T](t: Tree[T]) -> Option[T] {
+    match copy(t) {
+        Tree.Leaf {
+            return None
+        }
+        Tree.Node(v) {
+            return Some(copy(v))
+        }
+        Tree.Two(p) {
+            return Some(copy(p.first))
+        }
+    }
+}
+
+fn add_to[T](b: mut Bag[T], v: T) -> Handle[T] {
+    let h = insert(mut b.items, copy(v))
+    b.last = Some(h)
+    b.count += 1
+    return h
+}
+
+fn from_bag[T](b: ref Bag[T], h: Handle[T]) -> Option[T] {
+    return get(b.items, h)
+}
+
+fn check[T, E](r: Result[T, E]) -> Result[Box[T], E] {
+    let v = copy(r)?
+    return Ok(Box{v: copy(v)})
+}
+
+fn ghost[T](v: ref T) -> Ghost[T] {
+    return Ghost{n: 7}
+}
+
+fn bump[T](g: mut Ghost[T]) {
+    g.n += 1
+}
+
+fn show_u8(x: ref u8) {
+    print(x)
+}
+
+fn show_bool(x: ref bool) {
+    print(x)
+}
+
+fn show_vec2(x: ref Vec2) {
+    print(x.x)
+    print(x.y)
+}
+
+fn show_arr(x: ref [3]i16) {
+    for i in 0..3 {
+        print(x[i])
+    }
+}
+
+fn show_tree(x: ref Tree[i32]) {
+    match x {
+        Tree.Leaf {
+            print("leaf")
+        }
+        Tree.Node(n) {
+            print(n)
+        }
+        Tree.Two(p) {
+            print(p.first)
+            print(p.second)
+        }
+    }
+}
+
+fn show_pair(x: ref Pair[bool, Option[Box[i64]]]) {
+    print(x.first)
+    print(is_none(x.second))
+}
+
+fn show_color(x: ref Color) {
+    match x {
+        Color.Red {
+            print("red")
+        }
+        Color.Blue(n) {
+            print(n)
+        }
+    }
+}
+
+fn test_u8() {
+    let a: u8 = 200
+    let b: u8 = 'a'
+    let m: bool = true
+    show_u8(id(a))
+    let p = swap(Pair{first: a, second: m})
+    show_u8(p.second)
+    show_bool(p.first)
+    show_u8(swap(p).first)
+    let none: Option[u8] = None
+    show_u8(value_or(none, b))
+    show_u8(value_or(Some(a), b))
+    var three = fill3(a)
+    three[1] = b
+    show_u8(three[1])
+    show_u8(wide(b)[39])
+    let empty: [0]u8 = []
+    reverse(mut three)
+    show_u8(three[2])
+    if last_of(three) is Some(v) {
+        show_u8(v)
+    }
+    if last_of(empty) is Some(v) {
+        show_u8(v)
+    }
+    arena ar(10000) {
+        var list: List[u8] = alloc_list(mut ar, 5)
+        push_twice(mut list, a)
+        push_twice(mut list, b)
+        reverse(mut list)
+        show_u8(list[0])
+        show_u8(list[3])
+        print(list.len)
+        var bag: Bag[u8] = Bag{items: alloc_pool(mut ar, 3), last: None, count: 0}
+        let h = add_to(mut bag, a)
+        let g = add_to(mut bag, b)
+        if from_bag(bag, h) is Some(v) {
+            show_u8(v)
+        }
+        if remove(mut bag.items, g) is Some(v) {
+            show_u8(v)
+        }
+        print(is_none(from_bag(bag, g)))
+        print(bag.count)
+    }
+    var c = a
+    let old = exchange(mut c, b)
+    show_u8(c)
+    show_u8(old)
+    let t: Tree[u8] = Tree.Node(b)
+    print(walk(t, 3, a))
+    print(walk(Tree.Two(Pair{first: a, second: 10}), 2, b))
+    if node_of(t) is Some(v) {
+        show_u8(v)
+    }
+    let good: Result[u8, bool] = Ok(a)
+    match check(good) {
+        Ok(x) {
+            show_u8(x.v)
+        }
+        Err(e) {
+            show_bool(e)
+        }
+    }
+    let wrong: Result[u8, bool] = Err(m)
+    match check(wrong) {
+        Ok(x) {
+            show_u8(x.v)
+        }
+        Err(e) {
+            show_bool(e)
+        }
+    }
+    var gh = ghost(a)
+    bump(mut gh)
+    print(gh.n)
+}
+
+fn test_bool() {
+    let a: bool = true
+    let b: bool = false
+    let m: u8 = 200
+    show_bool(id(a))
+    let p = swap(Pair{first: a, second: m})
+    show_bool(p.second)
+    show_u8(p.first)
+    show_bool(swap(p).first)
+    let none: Option[bool] = None
+    show_bool(value_or(none, b))
+    show_bool(value_or(Some(a), b))
+    var three = fill3(a)
+    three[1] = b
+    show_bool(three[1])
+    show_bool(wide(b)[39])
+    let empty: [0]bool = []
+    reverse(mut three)
+    show_bool(three[2])
+    if last_of(three) is Some(v) {
+        show_bool(v)
+    }
+    if last_of(empty) is Some(v) {
+        show_bool(v)
+    }
+    arena ar(10000) {
+        var list: List[bool] = alloc_list(mut ar, 5)
+        push_twice(mut list, a)
+        push_twice(mut list, b)
+        reverse(mut list)
+        show_bool(list[0])
+        show_bool(list[3])
+        print(list.len)
+        var bag: Bag[bool] = Bag{items: alloc_pool(mut ar, 3), last: None, count: 0}
+        let h = add_to(mut bag, a)
+        let g = add_to(mut bag, b)
+        if from_bag(bag, h) is Some(v) {
+            show_bool(v)
+        }
+        if remove(mut bag.items, g) is Some(v) {
+            show_bool(v)
+        }
+        print(is_none(from_bag(bag, g)))
+        print(bag.count)
+    }
+    var c = a
+    let old = exchange(mut c, b)
+    show_bool(c)
+    show_bool(old)
+    let t: Tree[bool] = Tree.Node(b)
+    print(walk(t, 3, a))
+    print(walk(Tree.Two(Pair{first: a, second: 10}), 2, b))
+    if node_of(t) is Some(v) {
+        show_bool(v)
+    }
+    let good: Result[bool, u8] = Ok(a)
+    match check(good) {
+        Ok(x) {
+            show_bool(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    let wrong: Result[bool, u8] = Err(m)
+    match check(wrong) {
+        Ok(x) {
+            show_bool(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    var gh = ghost(a)
+    bump(mut gh)
+    print(gh.n)
+}
+
+fn test_vec2() {
+    let a: Vec2 = Vec2{x: 1.5, y: 2.0}
+    let b: Vec2 = Vec2{x: 0.25, y: -3.0} * 2.0
+    let m: u8 = 200
+    show_vec2(id(a))
+    let p = swap(Pair{first: a, second: m})
+    show_vec2(p.second)
+    show_u8(p.first)
+    show_vec2(swap(p).first)
+    let none: Option[Vec2] = None
+    show_vec2(value_or(none, b))
+    show_vec2(value_or(Some(a), b))
+    var three = fill3(a)
+    three[1] = b
+    show_vec2(three[1])
+    show_vec2(wide(b)[39])
+    let empty: [0]Vec2 = []
+    reverse(mut three)
+    show_vec2(three[2])
+    if last_of(three) is Some(v) {
+        show_vec2(v)
+    }
+    if last_of(empty) is Some(v) {
+        show_vec2(v)
+    }
+    arena ar(10000) {
+        var list: List[Vec2] = alloc_list(mut ar, 5)
+        push_twice(mut list, a)
+        push_twice(mut list, b)
+        reverse(mut list)
+        show_vec2(list[0])
+        show_vec2(list[3])
+        print(list.len)
+        var bag: Bag[Vec2] = Bag{items: alloc_pool(mut ar, 3), last: None, count: 0}
+        let h = add_to(mut bag, a)
+        let g = add_to(mut bag, b)
+        if from_bag(bag, h) is Some(v) {
+            show_vec2(v)
+        }
+        if remove(mut bag.items, g) is Some(v) {
+            show_vec2(v)
+        }
+        print(is_none(from_bag(bag, g)))
+        print(bag.count)
+    }
+    var c = a
+    let old = exchange(mut c, b)
+    show_vec2(c)
+    show_vec2(old)
+    let t: Tree[Vec2] = Tree.Node(b)
+    print(walk(t, 3, a))
+    print(walk(Tree.Two(Pair{first: a, second: 10}), 2, b))
+    if node_of(t) is Some(v) {
+        show_vec2(v)
+    }
+    let good: Result[Vec2, u8] = Ok(a)
+    match check(good) {
+        Ok(x) {
+            show_vec2(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    let wrong: Result[Vec2, u8] = Err(m)
+    match check(wrong) {
+        Ok(x) {
+            show_vec2(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    var gh = ghost(a)
+    bump(mut gh)
+    print(gh.n)
+}
+
+fn test_arr() {
+    let a: [3]i16 = [1, 2, 3]
+    let b: [3]i16 = [-4, 5, 6]
+    let m: u8 = 200
+    show_arr(id(copy(a)))
+    let p = swap(Pair{first: copy(a), second: m})
+    show_arr(p.second)
+    show_u8(p.first)
+    show_arr(swap(p).first)
+    let none: Option[[3]i16] = None
+    show_arr(value_or(copy(none), copy(b)))
+    show_arr(value_or(Some(copy(a)), copy(b)))
+    var three = fill3(a)
+    three[1] = copy(b)
+    show_arr(three[1])
+    show_arr(wide(b)[39])
+    let empty: [0][3]i16 = []
+    reverse(mut three)
+    show_arr(three[2])
+    if last_of(three) is Some(v) {
+        show_arr(v)
+    }
+    if last_of(empty) is Some(v) {
+        show_arr(v)
+    }
+    arena ar(10000) {
+        var list: List[[3]i16] = alloc_list(mut ar, 5)
+        push_twice(mut list, copy(a))
+        push_twice(mut list, copy(b))
+        reverse(mut list)
+        show_arr(list[0])
+        show_arr(list[3])
+        print(list.len)
+        var bag: Bag[[3]i16] = Bag{items: alloc_pool(mut ar, 3), last: None, count: 0}
+        let h = add_to(mut bag, copy(a))
+        let g = add_to(mut bag, copy(b))
+        if from_bag(bag, h) is Some(v) {
+            show_arr(v)
+        }
+        if remove(mut bag.items, g) is Some(v) {
+            show_arr(v)
+        }
+        print(is_none(from_bag(bag, g)))
+        print(bag.count)
+    }
+    var c = copy(a)
+    let old = exchange(mut c, copy(b))
+    show_arr(c)
+    show_arr(old)
+    let t: Tree[[3]i16] = Tree.Node(copy(b))
+    print(walk(t, 3, a))
+    print(walk(Tree.Two(Pair{first: copy(a), second: 10}), 2, b))
+    if node_of(copy(t)) is Some(v) {
+        show_arr(v)
+    }
+    let good: Result[[3]i16, u8] = Ok(copy(a))
+    match check(copy(good)) {
+        Ok(x) {
+            show_arr(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    let wrong: Result[[3]i16, u8] = Err(m)
+    match check(copy(wrong)) {
+        Ok(x) {
+            show_arr(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    var gh = ghost(a)
+    bump(mut gh)
+    print(gh.n)
+}
+
+fn test_tree() {
+    let a: Tree[i32] = Tree.Node(4)
+    let b: Tree[i32] = Tree.Two(Pair{first: 1, second: 2})
+    let m: u8 = 200
+    show_tree(id(a))
+    let p = swap(Pair{first: a, second: m})
+    show_tree(p.second)
+    show_u8(p.first)
+    show_tree(swap(p).first)
+    let none: Option[Tree[i32]] = None
+    show_tree(value_or(none, b))
+    show_tree(value_or(Some(a), b))
+    var three = fill3(a)
+    three[1] = b
+    show_tree(three[1])
+    show_tree(wide(b)[39])
+    let empty: [0]Tree[i32] = []
+    reverse(mut three)
+    show_tree(three[2])
+    if last_of(three) is Some(v) {
+        show_tree(v)
+    }
+    if last_of(empty) is Some(v) {
+        show_tree(v)
+    }
+    arena ar(10000) {
+        var list: List[Tree[i32]] = alloc_list(mut ar, 5)
+        push_twice(mut list, a)
+        push_twice(mut list, b)
+        reverse(mut list)
+        show_tree(list[0])
+        show_tree(list[3])
+        print(list.len)
+        var bag: Bag[Tree[i32]] = Bag{items: alloc_pool(mut ar, 3), last: None, count: 0}
+        let h = add_to(mut bag, a)
+        let g = add_to(mut bag, b)
+        if from_bag(bag, h) is Some(v) {
+            show_tree(v)
+        }
+        if remove(mut bag.items, g) is Some(v) {
+            show_tree(v)
+        }
+        print(is_none(from_bag(bag, g)))
+        print(bag.count)
+    }
+    var c = a
+    let old = exchange(mut c, b)
+    show_tree(c)
+    show_tree(old)
+    let t: Tree[Tree[i32]] = Tree.Node(b)
+    print(walk(t, 3, a))
+    print(walk(Tree.Two(Pair{first: a, second: 10}), 2, b))
+    if node_of(t) is Some(v) {
+        show_tree(v)
+    }
+    let good: Result[Tree[i32], u8] = Ok(a)
+    match check(good) {
+        Ok(x) {
+            show_tree(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    let wrong: Result[Tree[i32], u8] = Err(m)
+    match check(wrong) {
+        Ok(x) {
+            show_tree(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    var gh = ghost(a)
+    bump(mut gh)
+    print(gh.n)
+}
+
+fn test_pair() {
+    let a: Pair[bool, Option[Box[i64]]] = Pair{first: true, second: None}
+    let b: Pair[bool, Option[Box[i64]]] = Pair{first: false, second: Some(Box{v: 12})}
+    let m: u8 = 200
+    show_pair(id(a))
+    let p = swap(Pair{first: a, second: m})
+    show_pair(p.second)
+    show_u8(p.first)
+    show_pair(swap(p).first)
+    let none: Option[Pair[bool, Option[Box[i64]]]] = None
+    show_pair(value_or(none, b))
+    show_pair(value_or(Some(a), b))
+    var three = fill3(a)
+    three[1] = b
+    show_pair(three[1])
+    show_pair(wide(b)[39])
+    let empty: [0]Pair[bool, Option[Box[i64]]] = []
+    reverse(mut three)
+    show_pair(three[2])
+    if last_of(three) is Some(v) {
+        show_pair(v)
+    }
+    if last_of(empty) is Some(v) {
+        show_pair(v)
+    }
+    arena ar(10000) {
+        var list: List[Pair[bool, Option[Box[i64]]]] = alloc_list(mut ar, 5)
+        push_twice(mut list, a)
+        push_twice(mut list, b)
+        reverse(mut list)
+        show_pair(list[0])
+        show_pair(list[3])
+        print(list.len)
+        var bag: Bag[Pair[bool, Option[Box[i64]]]] = Bag{items: alloc_pool(mut ar, 3), last: None, count: 0}
+        let h = add_to(mut bag, a)
+        let g = add_to(mut bag, b)
+        if from_bag(bag, h) is Some(v) {
+            show_pair(v)
+        }
+        if remove(mut bag.items, g) is Some(v) {
+            show_pair(v)
+        }
+        print(is_none(from_bag(bag, g)))
+        print(bag.count)
+    }
+    var c = a
+    let old = exchange(mut c, b)
+    show_pair(c)
+    show_pair(old)
+    let t: Tree[Pair[bool, Option[Box[i64]]]] = Tree.Node(b)
+    print(walk(t, 3, a))
+    print(walk(Tree.Two(Pair{first: a, second: 10}), 2, b))
+    if node_of(t) is Some(v) {
+        show_pair(v)
+    }
+    let good: Result[Pair[bool, Option[Box[i64]]], u8] = Ok(a)
+    match check(good) {
+        Ok(x) {
+            show_pair(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    let wrong: Result[Pair[bool, Option[Box[i64]]], u8] = Err(m)
+    match check(wrong) {
+        Ok(x) {
+            show_pair(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    var gh = ghost(a)
+    bump(mut gh)
+    print(gh.n)
+}
+
+fn test_color() {
+    let a: Color = Color.Red
+    let b: Color = Color.Blue(77)
+    let m: u8 = 200
+    show_color(id(a))
+    let p = swap(Pair{first: a, second: m})
+    show_color(p.second)
+    show_u8(p.first)
+    show_color(swap(p).first)
+    let none: Option[Color] = None
+    show_color(value_or(none, b))
+    show_color(value_or(Some(a), b))
+    var three = fill3(a)
+    three[1] = b
+    show_color(three[1])
+    show_color(wide(b)[39])
+    let empty: [0]Color = []
+    reverse(mut three)
+    show_color(three[2])
+    if last_of(three) is Some(v) {
+        show_color(v)
+    }
+    if last_of(empty) is Some(v) {
+        show_color(v)
+    }
+    arena ar(10000) {
+        var list: List[Color] = alloc_list(mut ar, 5)
+        push_twice(mut list, a)
+        push_twice(mut list, b)
+        reverse(mut list)
+        show_color(list[0])
+        show_color(list[3])
+        print(list.len)
+        var bag: Bag[Color] = Bag{items: alloc_pool(mut ar, 3), last: None, count: 0}
+        let h = add_to(mut bag, a)
+        let g = add_to(mut bag, b)
+        if from_bag(bag, h) is Some(v) {
+            show_color(v)
+        }
+        if remove(mut bag.items, g) is Some(v) {
+            show_color(v)
+        }
+        print(is_none(from_bag(bag, g)))
+        print(bag.count)
+    }
+    var c = a
+    let old = exchange(mut c, b)
+    show_color(c)
+    show_color(old)
+    let t: Tree[Color] = Tree.Node(b)
+    print(walk(t, 3, a))
+    print(walk(Tree.Two(Pair{first: a, second: 10}), 2, b))
+    if node_of(t) is Some(v) {
+        show_color(v)
+    }
+    let good: Result[Color, u8] = Ok(a)
+    match check(good) {
+        Ok(x) {
+            show_color(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    let wrong: Result[Color, u8] = Err(m)
+    match check(wrong) {
+        Ok(x) {
+            show_color(x.v)
+        }
+        Err(e) {
+            show_u8(e)
+        }
+    }
+    var gh = ghost(a)
+    bump(mut gh)
+    print(gh.n)
+}
+
+fn main() {
+    test_u8()
+    test_bool()
+    test_vec2()
+    test_arr()
+    test_tree()
+    test_pair()
+    test_color()
+}

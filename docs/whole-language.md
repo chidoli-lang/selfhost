@@ -13,8 +13,9 @@ official one.** This goal is no decision about that.
 | Step | Taken in |
 | --- | --- |
 | 11 | v0.6.1: section 38, lists and slices as fields of a struct. `src/` is changed to use them where they are the direct form, and speed and memory are measured before and after |
-| 12 | Generic functions and types (24), maps (25), columns, and the functions of `math` |
-| 13 | Lanes and vectors, with the functions of section 22 |
+| 12, first half | Generic functions and types (24), vectors, and the functions of section 22 that need no lanes ([log](../log/12a-generics-and-math.md)) |
+| 12, second half | Maps (25) and columns |
+| 13 | Lanes, with the functions of section 22 for them |
 | 14 | External functions, resources, attempts, saves, bytes, `clock_ns`, and what else is `unsupported` then |
 | 15 | A judgement: what the whole language showed, which detours are left, and what is proposed |
 

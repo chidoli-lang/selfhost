@@ -252,7 +252,7 @@ for literal in 'L{l: alloc_list(mut a, 1), n: 1}' 'S{s: alloc_filled(mut a, 1, 1
     awk -v literal="$literal" -v head="$head" '{
         text = $0; gsub(/%/, literal, text)
         # 3.5: no literal without parentheses stands in front of a block.
-        if (text ~ /^(if|for|arena) [^(]*{.*{}/ && text !~ /look\(/) next
+        if (text ~ /^(if|for|arena) [^(]*[{].*[{][}]/ && text !~ /look\(/) next
         printf "fn q#(%s) {\\n%s\\n}\n", head, text
         printf "fn q#(%s) -> i64 {\\n%s\\nreturn 1\\n}\n", head, text
         if (text !~ /l\[|append\(mut l|s\[| l$| s$|l: l/)

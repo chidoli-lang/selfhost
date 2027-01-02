@@ -108,9 +108,25 @@ pub let name_bytes_end: i32 = 64
 
 pub let name_attempt_end: i32 = 66
 
+// The vectors, and the functions for them and for roots (22).
+pub let name_vec2: i32 = 66
+
+pub let name_vec4: i32 = 68
+
+pub let name_dot: i32 = 69
+
+pub let name_cross: i32 = 70
+
+pub let name_sqrt: i32 = 71
+
 pub let name_math_end: i32 = 72
 
 pub let name_lanes_end: i32 = 89
+
+// Whether this names a vector type.
+pub fn is_vector(id: i32) -> bool {
+    return id >= name_vec2 and id <= name_vec4
+}
 
 // Also the number of all predeclared names.
 pub let name_clock_end: i32 = 90
@@ -124,11 +140,14 @@ pub let name_len: i32 = 91
 // All elements of a pool.
 pub let name_rows: i32 = 92
 
+// The fields of the vectors, from `x` to `w` (22.2).
+pub let name_x: i32 = 93
+
 // No name in a source is this one. It stands for a predeclared name after a module, which is none there.
-pub let name_outside: i32 = 93
+pub let name_outside: i32 = 97
 
 // The names that only the program has begin here.
-let name_first_own: i32 = 94
+let name_first_own: i32 = 98
 
 // The bytes of all predeclared names, and a bit more.
 let max_words = 1024
@@ -189,7 +208,7 @@ pub fn table_bytes(length: i64) -> i64 {
 }
 
 // Fills `names`, which has the capacities above and only empty chains, with the predeclared
-// names, `main`, `len` and `rows`.
+// names and the others that are asked for.
 pub fn begin(names: mut Names) {
     // A string cannot be stored, so there can be no array of these words. Their order
     // is that of the constants above.
@@ -204,7 +223,7 @@ pub fn begin(names: mut Names) {
     add_words(mut names, "Saves alloc_saves save restore append_bytes read_bytes Stop attempt ")
     add_words(mut names, "Vec2 Vec3 Vec4 dot cross sqrt ")
     add_words(mut names, "f32x4 f32x8 i32x4 i32x8 u32x4 u32x8 f64x4 f64x8 boolx4 boolx8 ")
-    add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main len rows - ")
+    add_words(mut names, "load4 load8 store4 store8 any_of all_of count_of clock_ns main len rows x y z w - ")
     assert(names.list.len == i64(name_first_own))
 }
 

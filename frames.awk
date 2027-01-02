@@ -8,7 +8,7 @@
 # anything else that is too large, without a limit, or of a function that is not known.
 FILENAME == ARGV[1] {
     if (/\/\* cost [0-9]+ \*\/$/) {
-        match($0, /chdu_[A-Za-z0-9_]+\(/)
+        match($0, /chd[gu]_[A-Za-z0-9_]+\(/)
         name = substr($0, RSTART, RLENGTH - 1)
         cost[name] = $(NF - 1)
         if (!inside || $1 != "CHD_INSIDE") wanted[name] = 1
@@ -34,10 +34,10 @@ FILENAME == ARGV[1] {
     sub(/^\001/, "", name)
     plain = name
     sub(/^_/, "", plain)
-    if (plain ~ /^chdu?_/ || (plain in called)) name = plain
+    if (plain ~ /^chd[gu]?_/ || (plain in called)) name = plain
     if (name in called) name = called[name]
     bounded = field[3] ~ /^(static|dynamic,bounded)$/
-    if (name ~ /^chdu_/) {
+    if (name ~ /^chd[gu]_/) {
         if (!bounded || !(name in cost)) bad[name] = 1
         if (whole) delete wanted[name]
         sum[name] += field[2] + 16

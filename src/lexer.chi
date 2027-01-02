@@ -117,7 +117,7 @@ pub let max_source = 4194304
 
 pub let max_tokens = 1000000
 
-let max_name = 255
+pub let max_name = 255
 
 pub let max_open = 256
 

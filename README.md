@@ -27,7 +27,8 @@ as those that the official compiler builds. It compiles programs and libraries o
 as `unsupported`. Step 10 [judges](log/10-judgement.md) this goal. The compiler in Go stays the official one.
 
 The third goal is the [whole language](docs/whole-language.md). Its first step, 11, is done: [v0.6.1](log/11-version-0.6.1.md), with
-lists and slices as fields of a struct. This version is not accepted yet.
+lists and slices as fields of a struct. This version is not accepted yet. So is the first half of step 12: [generic functions and
+types, and vectors](log/12a-generics-and-math.md). Maps and columns are next.
 
 The first goal is the formatter: a lexer, a parser and the layout of
 `chidoli fmt`, whose output must equal that of the official compiler byte for

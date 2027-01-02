@@ -1,4 +1,4 @@
-Small programs of several modules for questions of step 9, compared by test/compile_edge.sh. Each begins with a line
+Small programs of several modules for questions of steps 9 and 12 (`s12_*`), compared by test/compile_edge.sh. Each begins with a line
 `=== <name>`, and each other file of it with a line `--- <file>` (test/split_modules.sh). A function has one error at
 most, because of several any one may be reported (13.3).
 === main_as_import
@@ -973,4 +973,261 @@ pub fn add(names: mut Names, start: i64) {
 }
 pub fn count(rows: ref []Name) -> i64 {
     return rows.len
+}
+=== s12_generic_of_another_module
+import level
+fn main() {
+    let p = level.swap(level.Pair{first: 1, second: true})
+    print(p.second)
+    let t: level.Tree[u8] = level.Tree.Node(7)
+    print(level.size(t))
+    print(level.size(level.Tree.Node(p)))
+    print(level.start.first)
+}
+--- level.chi
+pub struct Pair[A, B] {
+    first: A
+    second: B
+}
+pub union Tree[T] {
+    Leaf
+    Node(T)
+}
+pub let start: Pair[i32, Tree[i32]] = Pair{first: 5, second: Tree.Leaf}
+pub fn swap[A, B](p: ref Pair[A, B]) -> Pair[B, A] {
+    return Pair{first: copy(p.second), second: helper(p.first)}
+}
+pub fn size[T](t: ref Tree[T]) -> i32 {
+    match copy(t) {
+        Tree.Leaf {
+            return 0
+        }
+        Tree.Node(v) {
+            let w = helper(v)
+            return 1
+        }
+    }
+}
+fn helper[T](v: ref T) -> T {
+    return copy(v)
+}
+=== s12_private_generic
+import level
+fn a(p: ref level.Pair[i32, i32]) {
+}
+fn b() {
+    let x = level.keep(1)
+}
+fn c() {
+    let x = level.Pair{first: 1, second: 2}
+}
+fn d() {
+    let x = level.Tree.Node(1)
+}
+fn main() {}
+--- level.chi
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+union Tree[T] {
+    Leaf
+    Node(T)
+}
+fn keep[T](v: ref T) -> T {
+    return copy(v)
+}
+=== s12_private_type_as_argument
+import level
+struct Mine {
+    a: i32
+}
+fn main() {
+    let b = level.keep(Mine{a: 3})
+    print(b.value.a)
+}
+--- level.chi
+pub struct Box[T] {
+    value: T
+}
+struct Hidden {
+    a: i32
+}
+pub fn keep[T](v: ref T) -> Box[T] {
+    return Box{value: copy(v)}
+}
+pub fn bad(a: i32) -> Box[Hidden] {
+    return Box{value: Hidden{a: a}}
+}
+pub struct Worse {
+    b: Box[Handle[Hidden]]
+}
+pub let worst: Box[Hidden] = Box{value: Hidden{a: 1}}
+=== s12_growing_type_through_modules
+import one
+fn main() {}
+--- one.chi
+import two
+pub struct First[T] {
+    next: Handle[two.Second[[1]T]]
+}
+--- two.chi
+import one
+pub struct Second[T] {
+    next: Handle[one.First[T]]
+}
+=== s12_origin_in_the_first_module
+import one
+import two
+let big: [9000000]u8 = zeroed()
+fn main() {
+}
+--- one.chi
+import two
+let big: [6000000]u8 = zeroed()
+fn one() {
+    two.wide(big)
+}
+--- two.chi
+pub fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+    let c = [copy(v), copy(v)]
+}
+fn two(big: ref [9000000]u8) {
+    wide(big)
+}
+=== s12_origin_in_the_second_module
+import two
+import one
+fn main() {
+}
+--- one.chi
+import two
+let big: [6000000]u8 = zeroed()
+fn one() {
+    two.wide(big)
+}
+--- two.chi
+pub fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+    let c = [copy(v), copy(v)]
+}
+fn two(big: ref [9000000]u8) {
+    wide(big)
+}
+=== s12_same_names_in_two_modules
+import one
+import two
+struct Box[T] {
+    c: T
+}
+fn value_of[T](b: ref Box[T]) -> T {
+    return copy(b.c)
+}
+fn main() {
+    print(value_of(Box{c: 1}))
+    print(one.value_of(one.Box{a: 2, n: 0}))
+    print(two.value_of(two.Box{b: 3}))
+    print(value_of(Box{c: one.Box{a: true, n: 1}}).a)
+}
+--- one.chi
+pub struct Box[T] {
+    a: T
+    n: i64
+}
+pub fn value_of[T](b: ref Box[T]) -> T {
+    return copy(b.a)
+}
+--- two.chi
+pub struct Box[T] {
+    b: T
+}
+pub fn value_of[T](b: ref Box[T]) -> T {
+    return copy(b.b)
+}
+=== s12_same_names_are_not_the_same_type
+import one
+struct Box[T] {
+    a: T
+}
+fn value_of[T](b: ref Box[T]) -> T {
+    return copy(b.a)
+}
+fn main() {
+    let x = value_of(one.Box{a: 2})
+}
+--- one.chi
+pub struct Box[T] {
+    a: T
+}
+=== s12_body_sees_its_own_module
+import one
+let size = 7
+fn hidden() -> i64 {
+    return 8
+}
+fn main() {
+    print(one.sizes(true))
+}
+--- one.chi
+let size = 1
+fn hidden() -> i64 {
+    return size + 1
+}
+pub fn sizes[T](v: ref T) -> i64 {
+    return size + hidden() * 10
+}
+=== s12_wrong_arguments_through_modules
+import one
+fn case_a(b: one.Box) {
+}
+fn case_b(b: one.Plain[i32]) {
+}
+fn case_c(b: one.Box[i32, i32]) {
+}
+fn case_d(b: one.Box[str]) {
+}
+fn case_e() {
+    let b: one.Box[i32] = one.Box{a: true}
+}
+fn case_f() {
+    let b = one.Tree.Leaf
+}
+fn case_g() {
+    let b = one.Tree[i32].Leaf
+}
+fn main() {}
+--- one.chi
+pub struct Box[T] {
+    a: T
+}
+pub struct Plain {
+    a: i32
+}
+pub union Tree[T] {
+    Leaf
+    Node(T)
+}
+=== s12_stop_in_another_module
+import one
+fn main() {
+    print(one.pick([1, 2, 3], 2))
+    print(one.pick([true], 1))
+}
+--- one.chi
+pub fn pick[T](a: ref []T, i: i64) -> T {
+    return copy(a[i])
+}
+=== s12_vectors_through_modules
+import one
+fn main() {
+    print((one.half * 4.0).x)
+    print(one.turn(Vec2{x: 1.0, y: 3.0}).x)
+}
+--- one.chi
+pub let half: Vec2 = Vec2{x: 1.0, y: 1.0} / 2.0
+pub fn turn(v: Vec2) -> Vec2 {
+    return v.yx
 }

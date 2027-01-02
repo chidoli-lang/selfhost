@@ -46,6 +46,20 @@ pub let role_unmarked: Role = 7
 // See `Fact.symbol`. No row has this number, and `nothing` is another one.
 pub let symbol_rows: i32 = -2
 
+// The same for a swizzle (22.6).
+pub let symbol_swizzle: i32 = -3
+
+// What is known about the type arguments of a call, a struct literal or a `Union.Case` that is not finished (24.4). They
+// are found in `settled`.
+pub struct Opening {
+    // The first of them, and how many there are.
+    first: i32
+    count: i32
+    // The parameter of the argument that is typed now, or the field or the case of this part, and that of the first one.
+    member: i32
+    start: i32
+}
+
 // About a node of the tree, in the same row.
 pub struct Fact {
     // The value of a number or a `bool` in a constant expression. A negative number has the bits
@@ -59,9 +73,12 @@ pub struct Fact {
     // A predeclared name alone never has one. For a pattern, that of its union.
     declared: i32
     // Of a name with a module before it (23.4): the import of this module, a row of `declarations`.
-    // Otherwise `nothing`.
+    // Otherwise `nothing`. Of a call in a use of a generic function, the node that it was copied from.
     prefix: i32
-    // The number of the name of the case in a `Union.Case` and in a pattern.
+    // The number of the name of the case in a `Union.Case` and in a pattern. Of a call of a generic function its type
+    // arguments, a row of `types`, or `nothing`. Of a type in the declaration of a generic type, the type parameter that
+    // it names, or `nothing`. When all uses are made, `inlining.find_calls` chains the calls of each function with it, and
+    // `inlining.find_twice` leaves a mark in it.
     case_id: i32
     // What the name means. This depends on the kind of the node:
     // - a `name`: the node of its declaration;
@@ -70,7 +87,8 @@ pub struct Fact {
     // - a pattern: the number of the name of its union, or `nothing` without one;
     // - a field access, the field in a struct or in a struct literal, the case in a union: a row of
     //   the fields, or `nothing` for a length and for a field or a case that repeats a name, or
-    //   `symbol_rows` for the rows of a pool;
+    //   `symbol_rows` for the rows of a pool and `symbol_swizzle` for letters of a vector;
+    // - a type argument as it is written: the type parameter that it stands for, a row of `types`;
     // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
     //   there, or `nothing`.
     symbol: i32
@@ -101,12 +119,14 @@ pub struct Fact {
     // the type of the literal or the call that it is a part of.
     failed: bool
     role: Role
-    // 9.2.
+    // 9.2. Of a type parameter of a function: it stands in the type of a parameter (24.1).
     place: bool
     // In a constant expression (6.9).
     constant: bool
     // At the declaration of a constant: its value is known.
     known: bool
+    // Of a call, a struct literal or a `Union.Case`: its type arguments follow from its parts (24.4).
+    settles: bool
 }
 
 pub struct Declaration {
@@ -134,6 +154,19 @@ pub struct Declaration {
     // The module that it is in, and for an import the one that it names, or `nothing` if it is not looked for.
     file: i32
     target: i32
+    // The number of its type parameters (24.1). The C has nothing of a function with any, only of its uses.
+    generics: i32
+    // The list of its type parameters, or for a use of a generic function that of its type arguments (24.6), or none.
+    given: types.Type
+    // The first declaration of its group of 24.7, or `nothing`.
+    growth: i32
+    // The tokens of a generic declaration, without the ends of lines, and those of the head of a function (24.6).
+    tokens: i32
+    head: i32
+    // Of a use, how far its nodes are from those of the declaration. Otherwise 0.
+    moved: i32
+    // The program has a use of this generic declaration.
+    used: bool
 }
 
 // One for each module, in the order of 23.3.
@@ -144,6 +177,8 @@ pub struct File {
     // The number of lines in all files before it.
     lines: i32
     exists: bool
+    // The number of bytes of its name.
+    name_length: i32
     // A declaration in it tries to take a predeclared name (23.11).
     takes_known: bool
 }
@@ -174,6 +209,14 @@ pub struct Facts {
     fields: List[types.Field]
     found: List[pairs.Pair]
     finished: List[types.Type]
+    // How many types were made from others with type arguments in the place of type parameters, and the most that there is room
+    // for. Those of the text have room of their own. See `generics.count_made`.
+    made: i64
+    most_made: i64
+    // The most that `fields` has room for.
+    most_fields: i64
+    // Whether there was no room for something.
+    refused: bool
     // Where each line of all files begins, for the columns. Filled by `find_lines`.
     lines: List[i32]
     // The first declaration of the main module with the name `main` that is not a valid one, or `nothing` (4.7).
@@ -186,6 +229,29 @@ pub struct Facts {
     first_export: i32
     // The first constant that makes all of them too large (12.6), or `nothing`.
     too_large: i32
+    // Generic declarations: see generics.chi.
+    //
+    // Whether there are any.
+    generic: bool
+    // The type arguments of all `openings`, one after the other. Each is none as long as it is not settled. Nothing
+    // can be taken out of a list, so each of the three has the number of its rows that are in use.
+    settled: List[types.Type]
+    settled_count: i32
+    openings: List[Opening]
+    opening_count: i32
+    // The types that a walk has still to look at.
+    walk: List[types.Type]
+    walk_count: i32
+    // See `types.Row.time`.
+    time: i32
+    // The tokens that 24.6 counts in phase 5, and whether they are too many.
+    looked: i64
+    over: bool
+    // See answers.chi.
+    answers: List[pairs.Pair]
+    kept: List[types.Type]
+    // The tokens of the types whose size was asked for.
+    measured: i64
 }
 
 // The shortest declaration has two tokens.
@@ -193,10 +259,36 @@ pub fn declaration_capacity(length: i64) -> i64 {
     return parser.node_capacity(length) / 2 + 1
 }
 
-pub fn table_bytes(length: i64) -> i64 {
-    let nodes = parser.node_capacity(length) * 56 + declaration_capacity(length) * 56
-    let lines = line_capacity(length) * 4 + modules.max_modules * 16
-    return nodes + types.table_bytes(length) + lines + 64
+// What generic declarations can add to the tables (24.6), all 0 without one.
+pub struct Room {
+    nodes: i64
+    declarations: i64
+    types: i64
+    // The fields of structs and the cases of unions.
+    fields: i64
+    settled: i64
+    openings: i64
+    // See answers.chi.
+    answers: i64
+    kept: i64
+    // In bytes, for the walks of generics.chi that end before the next one begins.
+    walks: i64
+    // In bytes, for the names of copies in the C.
+    names: i64
+}
+
+pub fn table_bytes(length: i64, room: Room) -> i64 {
+    let nodes = (parser.node_capacity(length) + room.nodes) * 56
+    let declarations = (declaration_capacity(length) + room.declarations) * 80
+    let lines = line_capacity(length) * 4 + modules.max_modules * 20
+    let stacks = room.settled * 4 + room.openings * 12 + room.answers * 16 + room.kept * 4 + walk_capacity(length, room) * 4
+    let fields = (room.fields - room.types) * 16
+    return nodes + declarations + types.table_bytes(length, room.types) + fields + lines + stacks + 160
+}
+
+// A walk has each type at most twice: once more as the part of another one, or with a number.
+pub fn walk_capacity(length: i64, room: Room) -> i64 {
+    return select(room.types > 0, 2 * types.capacity(length, room.types), 0)
 }
 
 pub fn line_capacity(length: i64) -> i64 {
@@ -236,6 +328,7 @@ pub fn begin(
             place: false,
             constant: false,
             known: false,
+            settles: false,
         }
         if node.name != parser.nothing and tree.tokens[node.name].kind == lexer.kind_name {
             fact.id = symbols.number_of(tree.source, tree.tokens[node.name], mut names)
@@ -348,6 +441,26 @@ fn is_plain(tree: ref parser.Tree, facts: ref Facts, node: parser.Node) -> bool 
         child = tree.nodes[child].next
     }
     return true
+}
+
+// The tokens of a part of the program without the ends of lines (12.6).
+pub fn count_tokens(tree: ref parser.Tree, first: i32, end: i32) -> i32 {
+    var count: i32 = 0
+    for token in first..end {
+        if tree.tokens[token].kind != lexer.kind_newline {
+            count += 1
+        }
+    }
+    return count
+}
+
+// The length of the name of a function or a type where it is written in full (24.8): with its module, if that is not the
+// main one.
+pub fn written_name(tree: ref parser.Tree, facts: ref Facts, row: i32) -> i32 {
+    let declared = facts.declarations[row]
+    let before = select(declared.file == 0, 0, facts.files[declared.file].name_length + 1)
+    let name = tree.tokens[tree.nodes[declared.node].name]
+    return before + name.length
 }
 
 // Whether the case of a pattern stands after the name of a union.
@@ -497,6 +610,7 @@ fn find_declarations(
             end: i32(facts.declarations.len),
             lines: parts[file].lines,
             exists: parts[file].length >= 0,
+            name_length: parts[file].name_length,
             takes_known: false,
         }
         append(mut facts.files, made)
@@ -528,6 +642,16 @@ fn add_declaration(
     if here.kind == parser.node_import and modules.is_looked_for(names, id) {
         target = select(modules.is_main(tree.source, tree.tokens[here.name], path), 0, names.list[id].file)
     }
+    let sort = here.kind
+    var generics: i32 = 0
+    if has_parts(sort) or sort == parser.node_fn {
+        var child = here.child
+        for child != parser.nothing and tree.nodes[child].kind == parser.node_type_param {
+            generics += 1
+            child = tree.nodes[child].next
+        }
+    }
+    facts.generic = facts.generic or generics > 0
     let made = Declaration{
         cost: 0,
         node: node,
@@ -542,6 +666,13 @@ fn add_declaration(
         takes_memory: false,
         file: file,
         target: target,
+        generics: generics,
+        given: types.type_none,
+        growth: parser.nothing,
+        tokens: 0,
+        head: 0,
+        moved: 0,
+        used: false,
     }
     let row = i32(facts.declarations.len)
     append(mut facts.declarations, made)
@@ -567,10 +698,30 @@ pub fn sort_of(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> par
     return select(kind == parser.node_export, parser.node_fn, kind)
 }
 
+// Whether this is a function that the C has: none with type parameters (24.9).
+pub fn is_made(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
+    return facts.declarations[declaration].generics == 0 and sort_of(tree, facts, declaration) == parser.node_fn
+}
+
+// What stands first in a declaration after its type parameters, or `nothing`: a parameter, a field, a case, or the
+// result or the block of a function.
+pub fn first_member(tree: ref parser.Tree, node: i32) -> i32 {
+    var child = tree.nodes[node].child
+    for child != parser.nothing and tree.nodes[child].kind == parser.node_type_param {
+        child = tree.nodes[child].next
+    }
+    return child
+}
+
 // Whether this is a function that C can call. In another module `export` is only an error (35.1).
 pub fn is_exported(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
     let declared = facts.declarations[declaration]
     return declared.file == 0 and tree.nodes[declared.node].kind == parser.node_export
+}
+
+// What is used in C: the name of a function that is made for a use of a generic one begins with other letters (24.9).
+pub fn is_use(facts: ref Facts, function: i32) -> bool {
+    return facts.declarations[function].moved > 0
 }
 
 // Whether only functions of the program call it, so that it can be put into them (11.8).
@@ -587,7 +738,7 @@ pub fn calls_function(tree: ref parser.Tree, facts: ref Facts, node: i32) -> boo
 // Whether it makes a world for C (35.3). Nothing in the program can call it.
 pub fn opens_world(tree: ref parser.Tree, facts: ref Facts, declaration: i32) -> bool {
     let result = facts.declarations[declaration].kind
-    return is_exported(tree, facts, declaration) and types.class_of(facts.types, result) == types.class_managed
+    return is_exported(tree, facts, declaration) and types.is_world(facts.types, result)
 }
 
 // The token `ref` or `mut` of a parameter, or the first one of its type.
@@ -622,19 +773,20 @@ pub fn inside(tree: ref parser.Tree, expression: i32) -> i32 {
     return node
 }
 
+// How many types stand in the brackets after this one.
+pub fn count_arguments(tree: ref parser.Tree, written: i32) -> i32 {
+    var count: i32 = 0
+    var child = tree.nodes[written].child
+    for child != parser.nothing {
+        count += 1
+        child = tree.nodes[child].next
+    }
+    return count
+}
+
 // The name at which a place begins.
 pub fn root_of(tree: ref parser.Tree, place: i32) -> i32 {
     return first_part(tree, place)
-}
-
-// What stands before all steps of a place, or of a value that is taken apart, without
-// parentheses.
-pub fn start_of(tree: ref parser.Tree, expression: i32) -> i32 {
-    var node = inside(tree, expression)
-    for is_step(tree.nodes[node].kind) {
-        node = inside(tree, tree.nodes[node].child)
-    }
-    return node
 }
 
 // The step that goes on from this node, or `nothing` if the place ends here. Parentheses
@@ -655,6 +807,23 @@ pub fn next_step(tree: ref parser.Tree, node: i32) -> i32 {
 // Whether a step is the length of an array, a string and so on. Only for a right program.
 pub fn is_length(tree: ref parser.Tree, facts: ref Facts, node: i32) -> bool {
     return tree.nodes[node].kind == parser.node_member and facts.nodes[node].symbol == parser.nothing
+}
+
+// The place of the field of a vector with this name of one letter, or a number that is no place.
+pub fn letter_place(letter: u8) -> i32 {
+    if letter == 'w' {
+        return 3
+    }
+    return select(letter >= 'x' and letter <= 'z', i32(letter) - 120, 4)
+}
+
+pub fn is_swizzle(facts: ref Facts, node: i32) -> bool {
+    return facts.nodes[node].symbol == symbol_swizzle
+}
+
+// Whether the operator is `*` or `/`. They have rules of their own if an operand is a vector (22.4).
+pub fn is_scaling(operator: lexer.Kind) -> bool {
+    return operator == lexer.kind_star or operator == lexer.kind_slash
 }
 
 // Whether the value of a place is read here, and not only its address used.

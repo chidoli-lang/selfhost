@@ -64,6 +64,36 @@ pub struct twice {
 pub fn hides() -> PS {
     for {}
 }
+pub struct GS[T] {
+    v: T
+}
+struct PGS[T] {
+    v: T
+}
+pub struct Keeps[T] {
+    v: PGS[T]
+}
+pub struct BadGS[T] {
+    v: zork7
+    w: T
+}
+pub union GU[T] {
+    A(T)
+    B
+}
+union PGU[T] {
+    A(T)
+    B
+}
+pub fn gf[T](a: T) -> T {
+    return copy(a)
+}
+fn pgf[T](a: T) -> T {
+    return copy(a)
+}
+pub fn badgf[T](a: T, b: zork8) -> T {
+    return copy(a)
+}
 END
 cat > "$parts/m/other.chi" << 'END'
 pub let c = 3
@@ -194,7 +224,7 @@ END
 # What is used: by kind, public or not, doubtful, not there, and names that are not of a module.
 echo 'm.c m.pc m.bad m.arr m.S m.PS m.BadS m.U m.PU m.D m.PD m.f m.pf m.no m.r m.badf m.twice m.hides m.zork
     m.other m.print m.i64 m.Option m.Some m.main doubt.c double.c double.S zork.c T.v U.A i64.c print.c g0.v
-    m doubt double T U zork' | tr -s ' \n' '\n\n' |
+    m doubt double T U zork m.GS m.PGS m.Keeps m.BadGS m.GU m.PGU m.gf m.pgf m.badgf' | tr -s ' \n' '\n\n' |
     while read -r name; do
         # An error in the syntax would hide those of the other functions. Only a name with an upper-case letter
         # can be a type or have a `{` or a case after it, and only after a module is `name.name(` a call.
@@ -205,6 +235,12 @@ echo 'm.c m.pc m.bad m.arr m.S m.PS m.BadS m.U m.PU m.D m.PD m.f m.pf m.no m.r m
         *) grep -v '%T\|%X[{]\|%X[.][A-Z]' "$parts/forms" ;;
         esac | sed -e "s/%[XT]/$name/g" -e "s/%Y/${name%%.*}/g"
     done > "$parts/uses"
+# Generic types with a type in brackets, which only a type can have.
+for name in m.GS m.PGS m.Keeps m.BadGS m.GU m.PGU m.S m.zork; do
+    for kind in i64 m.S m.PS m.zork9 'm.GS[i64]' 'm.PGS[i64]' doubt.S; do
+        grep '%T' "$parts/forms" | grep -v '%X' | sed "s/%T/$name[$kind]/g"
+    done
+done >> "$parts/uses"
 test/functions.sh "$folder" names 9 "$parts/head" "$parts/m" < "$parts/uses"
 test/functions.sh "$folder" deeper 9 "$parts/head" "$parts/d" deep.chi < "$parts/uses"
 awk 'BEGIN {

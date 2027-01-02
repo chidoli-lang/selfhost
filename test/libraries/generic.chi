@@ -1,0 +1,60 @@
+// Generic functions and types behind exports, and vectors in them (22, 24, 35).
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+
+struct Shot {
+    at: Vec2
+    color: Vec4
+}
+
+struct World {
+    links: Pool[Pair[i32, Handle[Shot]]]
+    shots: Pool[Shot]
+    middle: Vec3
+}
+
+let start: Pair[Vec2, [3]f32] = Pair{first: Vec2{x: 0.5, y: 0.25} * 3.0, second: [0.1, 0.2, 0.3]}
+
+fn pick[T](a: ref []T, i: i64) -> T {
+    return copy(a[i])
+}
+
+fn keep[T](p: mut Pool[T], v: ref T) -> Handle[T] {
+    return insert(mut p, copy(v))
+}
+
+export "generic_start"
+
+export "generic_open" fn open(storage: mut Arena, room: i64, middle: ref Vec3) -> World {
+    return World{links: alloc_pool(mut storage, room), shots: alloc_pool(mut storage, room), middle: middle}
+}
+
+export "generic_add" fn add(w: mut World, at: ref Vec2, color: ref Vec4, n: i32) -> i64 {
+    let h = insert(mut w.shots, Shot{at: at + w.middle.xy, color: color * 0.5})
+    drop keep(mut w.links, Pair{first: n, second: h})
+    return w.links.rows.len
+}
+
+export "generic_sum" fn sum(w: ref World, to: mut Vec2) -> f32 {
+    var all: f32 = 0.0
+    to = zeroed()
+    for i in 0..w.links.rows.len {
+        let p = pick(w.links.rows, i)
+        if remembered(w.shots, p.second) is Some(s) {
+            to += s.at * f32(p.first)
+            all += dot(s.color, s.color.wzyx)
+        }
+    }
+    return all
+}
+
+fn remembered[T](p: ref Pool[T], h: Handle[T]) -> Option[T] {
+    return get(p, h)
+}
+
+export "generic_pick" fn pick_vector(a: ref []Vec3, i: i64, to: mut Vec3) -> f32 {
+    to = cross(pick(a, i), a[0])
+    return pick(start.second, i) + start.first.x + sqrt(to.z)
+}

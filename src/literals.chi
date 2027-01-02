@@ -18,7 +18,9 @@ pub fn takes(table: ref []types.Row, operator: lexer.Kind, base: types.Type) -> 
     if operator >= lexer.kind_percent and operator <= lexer.kind_caret {
         return types.is_integer(base)
     }
-    return types.is_numeric(base)
+    // A vector is only multiplied by a number, which is asked before this (22.3).
+    let adds = operator == lexer.kind_plus or operator == lexer.kind_minus
+    return types.is_numeric(base) or adds and types.is_vector(base)
 }
 
 // Whether `-` or `~` has an operand with this base type.
@@ -26,7 +28,7 @@ pub fn takes_unary(operator: lexer.Kind, base: types.Type) -> bool {
     if operator == lexer.kind_tilde {
         return types.is_integer(base)
     }
-    return types.is_signed(base) or types.is_float(base)
+    return types.is_signed(base) or types.is_float(base) or types.is_vector(base)
 }
 
 // Gives a whole literal expression its type and checks its parts. They are the nodes before

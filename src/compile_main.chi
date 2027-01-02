@@ -7,6 +7,7 @@ import check
 import costs
 import emit
 import flow
+import generics
 import inlining
 import header
 import lexer
@@ -20,6 +21,7 @@ import program
 import subset
 import symbols
 import types
+import uses
 
 export "compile_start"
 
@@ -101,29 +103,32 @@ fn end_line(text: ref []u8, parts: ref []modules.Module, file: i32, out: mut Lis
 
 // The program.
 //
-// The size of the work block for files that have `length` bytes together.
-export "compile_work_bytes" fn work_bytes(length: i64) -> i64 {
-    return work_arena(length) + 8 + modules.file_bytes(length)
+// The size of the work block for these files.
+export "compile_work_bytes" fn work_bytes(text: ref []u8) -> i64 {
+    let room = generics.room_for(text)
+    return work_arena(text.len, room) + room.walks + 8 + modules.file_bytes(text.len)
 }
 
-fn work_arena(length: i64) -> i64 {
+fn work_arena(length: i64, room: program.Room) -> i64 {
     let names = length + modules.max_modules
     let faults = program.declaration_capacity(length) + 1
-    let passes = order.table_bytes(length) + inlining.table_bytes(length) + flow.table_bytes(length) + borrows.table_bytes(length)
-    let kept = symbols.table_bytes(names) + program.table_bytes(length) + types.capacity(length) + faults * 8
-    let waiting = program.declaration_capacity(length) * 4
-    return reading_bytes(length) + kept + passes + waiting + 64
+    let passes = order.table_bytes(length) + inlining.table_bytes(length, room) + flow.table_bytes(length) + borrows.table_bytes(length)
+    let kept = symbols.table_bytes(names) + program.table_bytes(length, room) + types.capacity(length, room.types) + faults * 8
+    let waiting = (program.declaration_capacity(length) + room.declarations) * 4
+    return reading_bytes(length) + room.nodes * parser.node_bytes + kept + passes + waiting + 64
 }
 
-// The block for the longest text for `count` files with `length` bytes together and a path of this length.
-export "compile_text_bytes" fn text_bytes(length: i64, path_length: i64, count: i64, purpose: i32) -> i64 {
+// The block for the longest text for these `count` files and a path of this length.
+export "compile_text_bytes" fn text_bytes(text: ref []u8, path_length: i64, count: i64, purpose: i32) -> i64 {
+    let length = text.len
+    let room = generics.room_for(text)
     if purpose == i32(program.for_header) {
         return header.capacity(length) + output.text_head
     }
     if purpose == i32(program.for_library) {
-        return header.capacity(length) + emit.capacity(length, path_length, count) + output.text_head
+        return header.capacity(length) + emit.capacity(length, path_length, count, room) + output.text_head
     }
-    return emit.capacity(length, path_length, count) + output.text_head
+    return emit.capacity(length, path_length, count, room) + output.text_head
 }
 
 // The text, in a block of `block` bytes that C gives.
@@ -145,12 +150,13 @@ export "compile_run" fn run(
     out: mut output.Text,
 ) -> i32 {
     let length = text.len
-    arena work(work_arena(length)) {
+    let room = generics.room_for(text)
+    arena work(work_arena(length, room)) {
         var tree = parser.Tree{
             source: alloc_zeroed(mut work, length),
             tokens: alloc_list(mut work, lexer.token_capacity(length + parts.len)),
             comments: alloc_list(mut work, lexer.comment_capacity(length)),
-            nodes: alloc_list(mut work, parser.node_capacity(length)),
+            nodes: alloc_list(mut work, parser.node_capacity(length) + room.nodes),
             first: parser.nothing,
             last: parser.nothing,
             state: parser.start(0, length),
@@ -170,7 +176,7 @@ export "compile_run" fn run(
         if purpose == i32(program.for_reading) {
             return 0
         }
-        return compile(path, parts, program.Purpose(purpose), tree, mut work, mut out.bytes)
+        return compile(path, parts, program.Purpose(purpose), room, mut tree, mut work, mut out.bytes)
     }
 }
 
@@ -178,7 +184,8 @@ fn compile(
     path: ref []u8,
     parts: ref []modules.Module,
     purpose: program.Purpose,
-    tree: ref parser.Tree,
+    room: program.Room,
+    tree: mut parser.Tree,
     work: mut Arena,
     out: mut List[u8],
 ) -> i32 {
@@ -191,22 +198,39 @@ fn compile(
     }
     var facts = program.Facts{
         purpose: purpose,
-        nodes: alloc_list(mut work, parser.node_capacity(length)),
-        declarations: alloc_list(mut work, program.declaration_capacity(length)),
+        nodes: alloc_list(mut work, parser.node_capacity(length) + room.nodes),
+        declarations: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
         files: alloc_list(mut work, parts.len),
-        types: alloc_list(mut work, types.capacity(length)),
-        fields: alloc_list(mut work, types.capacity(length)),
-        found: alloc_list(mut work, pairs.capacity(types.capacity(length))),
-        finished: alloc_list(mut work, types.capacity(length)),
+        types: alloc_list(mut work, types.capacity(length, room.types)),
+        fields: alloc_list(mut work, types.capacity(length, room.fields)),
+        found: alloc_list(mut work, types.pair_capacity(length, room.types)),
+        finished: alloc_list(mut work, types.capacity(length, room.types)),
+        made: 0,
+        most_made: room.types - generics.most_too_many,
+        most_fields: types.capacity(length, room.fields),
+        refused: false,
         lines: alloc_list(mut work, program.line_capacity(length)),
         wrong_main: parser.nothing,
         missing: 0,
         first_start: parser.nothing,
         first_export: parser.nothing,
         too_large: parser.nothing,
+        generic: false,
+        settled: alloc_list(mut work, room.settled),
+        settled_count: 0,
+        openings: alloc_list(mut work, room.openings),
+        opening_count: 0,
+        walk: alloc_list(mut work, program.walk_capacity(length, room)),
+        walk_count: 0,
+        time: 0,
+        looked: 0,
+        over: false,
+        answers: alloc_list(mut work, room.answers),
+        kept: alloc_list(mut work, room.kept),
+        measured: 0,
     }
     symbols.begin(mut names)
-    types.begin(mut facts.types, mut facts.found, length)
+    types.begin(mut facts.types, mut facts.fields, mut facts.found, mut facts.finished, length, room.types)
     program.begin(path, parts, tree, mut names, mut facts)
     let missing = subset.first_missing(tree, facts)
     if missing.feature != subset.feature_none {
@@ -225,12 +249,14 @@ fn compile(
     var around = order.Order{
         marks: alloc_filled(mut work, order.mark_count(facts), order.no_mark()),
         sorted: alloc_list(mut work, program.declaration_capacity(length)),
+        // Declarations name others in the nodes. Only generics.chi has edges of its own.
+        edges: alloc_list(mut work, 0),
     }
     check.check(tree, mut names, mut facts, mut around, mut faults)
     var calls = inlining.Calls{
-        rows: alloc_list(mut work, program.declaration_capacity(length)),
-        edges: alloc_list(mut work, inlining.edge_capacity(length)),
-        queue: alloc_list(mut work, program.declaration_capacity(length)),
+        rows: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
+        edges: alloc_list(mut work, inlining.edge_capacity(length, room)),
+        queue: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
     }
     if faults.len == 0 {
         let variables = flow.most_variables(tree, facts)
@@ -244,10 +270,16 @@ fn compile(
         }
         borrows.begin(mut paths, length)
         costs.find_costs(tree, mut facts)
-        inlining.begin(tree, facts, mut calls)
+        inlining.begin(tree, mut facts, mut calls, false)
+        // The copies of generic functions come after this.
         var waiting: List[i32] = alloc_list(mut work, facts.declarations.len)
         memory.find_reaching(tree, mut facts, calls, mut waiting)
         flow.check_flow(tree, mut facts, mut sets, mut paths, mut faults)
+        if facts.generic and faults.len == 0 {
+            uses.make_uses(mut tree, mut facts, mut faults)
+            // The copies call each other, and no more the declarations that they were made of.
+            inlining.begin(tree, mut facts, mut calls, true)
+        }
     }
     if faults.len > 0 {
         write_faults(parts, tree, facts, faults, mut out)
@@ -257,7 +289,7 @@ fn compile(
         return 0
     }
     // For each type, whether its struct for C is written.
-    var done: []bool = alloc_zeroed(mut work, types.capacity(length))
+    var done: []bool = alloc_zeroed(mut work, facts.types.len)
     if purpose == program.for_header {
         header.write_header(parts, tree, facts, mut done, mut out)
         return 0

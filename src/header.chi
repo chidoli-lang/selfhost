@@ -55,7 +55,7 @@ pub fn write_structs(
 ) {
     for i in 0..facts.files[0].end {
         if program.is_exported(tree, facts, i) {
-            var child = tree.nodes[facts.declarations[i].node].child
+            var child = program.first_member(tree, facts.declarations[i].node)
             for tree.nodes[child].kind == parser.node_param {
                 write_struct(parts, tree, facts, facts.nodes[child].kind, mut done, mut out)
                 child = tree.nodes[child].next
@@ -110,11 +110,21 @@ fn write_struct(
         output.write_text("    ", mut out)
         write_base(parts, tree, facts, field.kind, mut out)
         output.write_text(" ", mut out)
-        write_word(tree.source, tree.tokens[tree.nodes[field.node].name], mut out)
+        if types.is_vector(kind) {
+            write_letter(i - row.first, mut out)
+        } else {
+            write_word(tree.source, tree.tokens[tree.nodes[field.node].name], mut out)
+        }
         write_lengths(facts, field.kind, mut out)
         output.write_text(";\n", mut out)
     }
     output.write_text("};\n", mut out)
+}
+
+// The name of a field of a vector.
+fn write_letter(place: i32, out: mut List[u8]) {
+    let letters = "xyzw"
+    append(mut out, letters[place])
 }
 
 // What is left of a type without slices, arrays and distinct types.
@@ -133,6 +143,12 @@ fn write_tag(
     kind: types.Type,
     out: mut List[u8],
 ) {
+    if types.is_vector(kind) {
+        // The program has no other type with this name.
+        output.write_text("struct Vec", mut out)
+        output.write_number(i64(facts.types[i32(kind)].length), mut out)
+        return
+    }
     let field = facts.fields[facts.types[i32(kind)].first].node
     let name = tree.tokens[tree.nodes[tree.nodes[field].parent].name]
     let file = program.file_of(facts, name)
@@ -249,7 +265,7 @@ pub fn write_parameters(
 ) {
     output.write_text("(", mut out)
     var count = 0
-    var child = tree.nodes[facts.declarations[function].node].child
+    var child = program.first_member(tree, facts.declarations[function].node)
     for tree.nodes[child].kind == parser.node_param {
         if count > 0 {
             output.write_text(", ", mut out)

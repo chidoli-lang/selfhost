@@ -77,9 +77,9 @@ let long_literal: i32 = 1000
 // Enough for the C of a source and a path of these lengths. A name of a function is written in
 // its two heads and at its calls, and a byte of a string or of a path as four characters at
 // most. The path of each module has the directory of the first one in it.
-pub fn capacity(length: i64, path_length: i64, count: i64) -> i64 {
+pub fn capacity(length: i64, path_length: i64, count: i64, room: program.Room) -> i64 {
     let paths = count * (4 * path_length + 32)
-    return parser.node_capacity(length) * bytes_for_node + 4 * length + paths + runtime.max_bytes + 4096
+    return (parser.node_capacity(length) + room.nodes) * bytes_for_node + 4 * length + room.names + paths + runtime.max_bytes + 4096
 }
 
 pub fn write_program(
@@ -113,17 +113,19 @@ pub fn write_program(
     write_paths(tree.source, path, parts, mut out)
     runtime.write_operations(mut out)
     data.write_types(facts, mut out)
+    data.write_vectors(facts, mut out)
     data.write_constants(tree, facts, sorted, mut out)
+    data.write_shared_strings(tree, facts, mut out)
     // A function may be called before its declaration.
     for i in 0..i32(facts.declarations.len) {
-        if program.sort_of(tree, facts, i) == parser.node_fn {
+        if program.is_made(tree, facts, i) {
             write_parameters(tree, facts, i, mut out)
             write_head(tree, facts, i, mut out)
             output.write_text(";\n", mut out)
         }
     }
     for i in 0..i32(facts.declarations.len) {
-        if program.sort_of(tree, facts, i) == parser.node_fn {
+        if program.is_made(tree, facts, i) {
             write_function(tree, facts, i, mut out)
         }
     }
@@ -178,7 +180,7 @@ fn write_parameters(
     }
     texts.write_label("struct p", function, mut out)
     output.write_text(" {\n", mut out)
-    var child = tree.nodes[facts.declarations[function].node].child
+    var child = program.first_member(tree, facts.declarations[function].node)
     for tree.nodes[child].kind == parser.node_param {
         let kind = facts.nodes[child].kind
         if values.is_address(tree, facts, child) {
@@ -241,7 +243,7 @@ fn write_copies(
     function: i32,
     out: mut List[u8],
 ) {
-    var child = tree.nodes[facts.declarations[function].node].child
+    var child = program.first_member(tree, facts.declarations[function].node)
     for tree.nodes[child].kind == parser.node_param {
         if values.is_copied(tree, facts, child) {
             // The type is that in the struct.
@@ -826,6 +828,8 @@ fn write_part(
     output.write_text(" = ", mut out)
     if here.kind == parser.node_unary and not facts.nodes[node].plain {
         write_unary(tree, facts, here, mut out)
+    } else if program.is_swizzle(facts, node) {
+        write_swizzle(tree, facts, node, mut out)
     } else if here.kind == parser.node_binary {
         let right = tree.nodes[here.child].next
         let operator = tree.tokens[here.name].kind
@@ -835,6 +839,24 @@ fn write_part(
         values.write_text(tree, facts, node, mut out)
     }
     output.write_text(";\n", mut out)
+}
+
+// A vector of components of another one (22.6).
+fn write_swizzle(tree: ref parser.Tree, facts: ref program.Facts, node: i32, out: mut List[u8]) {
+    let here = tree.nodes[node]
+    let letters = tree.tokens[here.name]
+    let fields = facts.types[i32(facts.nodes[here.child].kind)].first
+    output.write_text("(", mut out)
+    texts.write_type(facts, facts.nodes[node].kind, mut out)
+    output.write_text("){", mut out)
+    for i in 0..i64(letters.length) {
+        if i > 0 {
+            output.write_text(", ", mut out)
+        }
+        values.write_value(tree, facts, here.child, mut out)
+        texts.write_label(".f", fields + program.letter_place(tree.source[i64(letters.start) + i]), mut out)
+    }
+    output.write_text("}", mut out)
 }
 
 // Makes a value with this case. `payload` is an expression that is done, or `nothing`.
@@ -989,6 +1011,10 @@ fn write_unary(
         values.write_position(tree, facts, here.name, mut out)
         return
     }
+    if types.is_vector(kind) {
+        data.write_vector_operation(tree, facts, operator, here.child, parser.nothing, mut out)
+        return
+    }
     if operator == lexer.kind_not {
         output.write_text("!", mut out)
     } else if operator == lexer.kind_minus {
@@ -1021,6 +1047,10 @@ fn write_operation(
         output.write_text(", ", mut out)
         values.write_value(tree, facts, right, mut out)
         output.write_text(")", mut out)
+        return
+    }
+    if types.is_vector(kind) or types.is_vector(facts.nodes[right].kind) {
+        data.write_vector_operation(tree, facts, operator, left, right, mut out)
         return
     }
     let shift = operator == lexer.kind_shl or operator == lexer.kind_shr
@@ -1166,7 +1196,8 @@ fn write_call(
     } else if fact.id <= symbols.name_bool {
         write_conversion(tree, facts, node, mut out)
     } else {
-        write_runtime_call(tree, facts, node, fact.kind, mut out)
+        let first = facts.nodes[here.child].kind
+        write_runtime_call(tree, facts, node, select(fact.id == symbols.name_dot, first, fact.kind), mut out)
         if fact.id == symbols.name_wrapping_shl {
             values.write_position(tree, facts, here.name, mut out)
         } else {
@@ -1349,7 +1380,7 @@ fn write_user_call(
     if here.child != parser.nothing {
         texts.write_label("const struct p", fact.symbol, mut out)
         output.write_text(" q = {", mut out)
-        var parameter = tree.nodes[facts.declarations[fact.symbol].node].child
+        var parameter = program.first_member(tree, facts.declarations[fact.symbol].node)
         var argument = here.child
         for argument != parser.nothing {
             let value = program.passed(tree, argument)

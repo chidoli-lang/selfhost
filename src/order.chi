@@ -21,6 +21,9 @@ let pass_all: Pass = 1
 // The structs and unions alone (5.4).
 let pass_parts: Pass = 2
 
+// What `edges` says, about anything (24.7).
+let pass_edges: Pass = 3
+
 fn takes_cycle(sort: parser.NodeKind, pass: Pass) -> bool {
     return select(pass == pass_all, sort == parser.node_const, program.has_parts(sort))
 }
@@ -45,15 +48,28 @@ pub struct Mark {
     loops: bool
 }
 
+// For a walk about other things than declarations: one of them needs another one.
+pub struct Edge {
+    from: i32
+    to: i32
+    // The next one with the same `from`, or `nothing`.
+    next: i32
+    // See generics.chi: the type parameter that `to` stands for, a row of `types`, or `nothing`.
+    parameter: i32
+    grows: bool
+}
+
 pub struct Order {
-    // One for each declaration, or for each file if there are more.
+    // One for each declaration, or for each file if there are more. In a walk over `edges` one for each row, and its
+    // `field` is the first edge from it.
     marks: []Mark
     // The constants, structs and unions, as rows of `declarations`.
     sorted: List[i32]
+    edges: List[Edge]
 }
 
 pub fn table_bytes(length: i64) -> i64 {
-    return program.declaration_capacity(length) * (28 + 4) + 32
+    return program.declaration_capacity(length) * (28 + 4) + 48
 }
 
 // The mark of what was not looked at.
@@ -108,7 +124,9 @@ fn mark_handled(tree: ref parser.Tree, facts: mut program.Facts) {
             let here = tree.nodes[node]
             var handled = false
             if node != top {
-                handled = program.has_elements(tree, facts, here.parent) or facts.nodes[here.parent].bad
+                let parameter = facts.nodes[node].symbol
+                let apart = parameter != parser.nothing and not facts.types[parameter].contained
+                handled = program.has_elements(tree, facts, here.parent) or facts.nodes[here.parent].bad or apart
             }
             facts.nodes[node].bad = handled
             node = program.next_type(tree, node, top)
@@ -137,6 +155,23 @@ fn find_circles(tree: ref parser.Tree, facts: mut program.Facts, order: mut Orde
                 }
                 facts.declarations[row].cycle = order.marks[whole].field
             }
+        }
+    }
+}
+
+// Adds an edge to the walk of `find_groups`.
+pub fn add_edge(order: mut Order, from: i32, to: i32, parameter: i32, grows: bool) {
+    let edge = Edge{from: from, to: to, next: order.marks[from].field, parameter: parameter, grows: grows}
+    append(mut order.edges, edge)
+    order.marks[from].field = i32(order.edges.len) - 1
+}
+
+// Finds which rows need each other over `edges`. Two are in one group if their `under` is the same then.
+pub fn find_groups(tree: ref parser.Tree, facts: mut program.Facts, order: mut Order) {
+    var count: i32 = 0
+    for row in 0..i32(order.marks.len) {
+        if order.marks[row].number == 0 and order.marks[row].field != parser.nothing {
+            walk(tree, mut facts, mut order, row, pass_edges, mut count)
         }
     }
 }
@@ -210,10 +245,12 @@ fn open(
     var field = parser.nothing
     if pass == pass_imports {
         next = facts.files[row].first
+    } else if pass == pass_edges {
+        next = order.marks[row].field
     } else {
         next = facts.declarations[row].first
         if program.has_parts(program.sort_of(tree, facts, row)) {
-            field = tree.nodes[facts.declarations[row].node].child
+            field = program.first_member(tree, facts.declarations[row].node)
         }
     }
     order.marks[row] = Mark{
@@ -244,7 +281,7 @@ fn close(
     pass: Pass,
     top: mut i32,
 ) {
-    let declarations = pass != pass_imports
+    let declarations = pass == pass_all or pass == pass_parts
     let cycle = declarations and (top != root or order.marks[root].loops)
     var first = parser.nothing
     var row = top
@@ -300,6 +337,14 @@ fn next_needed(
     if pass == pass_imports {
         return next_module(tree, facts, mut order, row)
     }
+    if pass == pass_edges {
+        let edge = order.marks[row].next
+        if edge == parser.nothing {
+            return None
+        }
+        order.marks[row].next = order.edges[edge].next
+        return Some(order.edges[edge].to)
+    }
     let is_const = program.sort_of(tree, facts, row) == parser.node_const
     let end = facts.declarations[row].node
     for order.marks[row].next < end {
@@ -328,7 +373,9 @@ fn next_needed(
                 let sort = program.sort_of(tree, facts, needed)
                 var uses = is_value and sort == parser.node_const
                 if kind == parser.node_type {
-                    uses = program.has_parts(sort) and (is_const or not facts.nodes[node].bad)
+                    // A wrong number of types in brackets makes none (24.2).
+                    let whole = not facts.nodes[node].bad and has_right_count(tree, facts, node, needed)
+                    uses = program.has_parts(sort) and (is_const or whole)
                 } else if makes_struct or makes_union {
                     uses = sort == select(makes_union, parser.node_union, parser.node_struct)
                 }
@@ -339,6 +386,10 @@ fn next_needed(
         }
     }
     return None
+}
+
+fn has_right_count(tree: ref parser.Tree, facts: ref program.Facts, node: i32, declared: i32) -> bool {
+    return program.count_arguments(tree, node) == facts.declarations[declared].generics
 }
 
 // Marks the constants whose value the length of an array needs, also through others. One with an

@@ -1,0 +1,140 @@
+// Vectors (22): each operation on many values, also very large and very small ones, where each rounding shows.
+
+struct Body {
+    at: Vec2
+    speed: Vec3
+}
+
+union Shape {
+    Point(Vec2)
+    Box(Vec4)
+    Nothing
+}
+
+let start: Vec2 = Vec2{x: 1.5, y: 2.0} * 3.0 - Vec2{x: 0.1, y: -0.0}
+let tenth: f32 = 0.1
+let wide: Vec3 = tenth * Vec3{x: 1.0, y: 2.0, z: 3.0} / 3.0
+let list: [3]Vec2 = [start, start * 2.0, -start]
+let all: [4]Vec2 = filled(later / tenth)
+let body: Body = Body{at: start + later, speed: -wide}
+let later: Vec2 = (start + start) * (tenth * 7.0)
+let maybe: Option[Vec2] = Some(start * 2.0)
+let shape: Shape = Shape.Box(-Vec4{x: 0.0, y: 1.0, z: 2.0, w: 3.0} / 0.0)
+
+fn show2(v: Vec2) {
+    print(v.x)
+    print(v.y)
+}
+
+fn show3(v: ref Vec3) {
+    print(v.x)
+    print(v.y)
+    print(v.z)
+}
+
+fn show4(v: Vec4) {
+    show2(v.xy)
+    show2(v.zw)
+}
+
+fn note(n: i64) -> i64 {
+    print(n)
+    return n
+}
+
+fn turn(v: mut Vec2) {
+    v = v.yx * 2.0
+    v.x *= v.y
+}
+
+// The next number of a series, each between 0 and 1, times one of these powers.
+fn next(seed: mut u64) -> f32 {
+    seed = wrapping_add(wrapping_mul(seed, 6364136223846793005), 1442695040888963407)
+    let part = f32(seed >> 40) / 16777216.0
+    let powers: [8]f32 = [1.0, -1.0, 1000.0, 0.001, 3.0e15, -1.0e-30, 1.0e19, -7.0]
+    return part * powers[i64((seed >> 20) & 7)]
+}
+
+fn next2(seed: mut u64) -> Vec2 {
+    let x = next(mut seed)
+    let y = next(mut seed)
+    return Vec2{x: x, y: y}
+}
+
+fn next4(seed: mut u64) -> Vec4 {
+    let a = next2(mut seed)
+    let b = next2(mut seed)
+    return Vec4{x: a.x, y: a.y, z: b.x, w: b.y}
+}
+
+fn main() {
+    show2(start)
+    show3(wide)
+    show2(wide.zz)
+    for i in 0..3 {
+        show2(list[i])
+    }
+    show2(all[3])
+    show2(body.at)
+    show3(body.speed)
+    if maybe is Some(v) {
+        show2(v)
+    }
+    match shape {
+        Shape.Point(v) {
+            show2(v)
+        }
+        Shape.Box(v) {
+            show4(v)
+        }
+        Shape.Nothing {}
+    }
+
+    // The place and the values are evaluated once, from left to right.
+    var rows: [2]Vec3 = [wide, wide * 2.0]
+    rows[note(1)] *= f32(note(7))
+    rows[note(0)] += rows[note(1)]
+    rows[0] -= wide
+    rows[1] /= 3.0
+    rows[note(1)].y += f32(note(2))
+    show3(rows[0])
+    show3(rows[1])
+    show2(rows[note(1)].zy)
+    print(rows[note(0)].xxz.zx.x)
+    var v = start
+    turn(mut v)
+    show2(v)
+    v *= v.x
+    show2(v)
+    v += v.yx
+    v -= v
+    show2(v)
+    show2(-v)
+    show2(v / 0.0)
+    print(dot(wide, rows[1]))
+    show3(cross(rows[0].zxy, rows[1] + wide))
+    print(sqrt(2.0))
+    print(sqrt(tenth))
+    print(sqrt(-0.0))
+    print(sqrt(-1.0))
+
+    var seed: u64 = 7
+    for i in 0..60 {
+        let a = next4(mut seed)
+        let b = next4(mut seed)
+        let s = next(mut seed)
+        show4(a + b)
+        show4(a - b)
+        show4(-a)
+        show4(a * s)
+        show4(s * b)
+        show4(a / s)
+        print(dot(a, b))
+        print(dot(a.xyz, b.wzy))
+        print(dot(a.xw, b.yz))
+        show3(cross(a.xyz, b.yzw))
+        print(sqrt(dot(a, a)))
+        print(sqrt(f64(s) * f64(s)))
+        show4(a * s + b * (s - a.x) - a / (s + 1.0))
+    }
+}

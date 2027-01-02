@@ -269,7 +269,7 @@ fn write_export(
     output.write_text("];\n  i32 status = chd_started ? 0 : -2;\n", mut out)
 
     var count: i32 = 0
-    var child = tree.nodes[facts.declarations[function].node].child
+    var child = program.first_member(tree, facts.declarations[function].node)
     for tree.nodes[child].kind == parser.node_param {
         if passed_as(tree, facts, child) != form_value {
             write_check(tree, facts, function, child, count, mut out)
@@ -399,7 +399,7 @@ fn write_call(
     out: mut List[u8],
 ) {
     let result = facts.declarations[function].kind
-    let first = tree.nodes[facts.declarations[function].node].child
+    let first = program.first_member(tree, facts.declarations[function].node)
     let opens = program.opens_world(tree, facts, function)
     var block = parser.nothing
     var child = first

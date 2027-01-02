@@ -132,6 +132,8 @@ The middle half of the 61 runs was 3 to 7 ms wide, so a difference of 1 ms says 
   gets the list as a slice is not faster.
   The list stayed, because 132 heads and 1,785 arguments are worth more here than 6 ms. **A way for C to read a list of a world would save the copy.**
 - **The inlining of 11.8 brought nothing that can be seen here**: 1 ms, inside of the noise.
+- **On Linux x86-64 the new version of the official compiler helped by itself**: the source as it was before this step, built by v0.6.1, is about 16 to 19 %
+  faster than built by v0.6.0. This was measured later, and not by the author of this step. All numbers in the table above are from v0.6.1, so they do not show it.
 
 ## Counts
 

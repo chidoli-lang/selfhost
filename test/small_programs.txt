@@ -1,4 +1,4 @@
-Small programs for questions of steps 7, 8 and 11 (`s8_*`, `s11_*`), compared by test/compile_edge.sh. Each begins with a line
+Small programs for questions of steps 7, 8, 11 and 12 (`s8_*`, `s11_*`, `s12_*`), compared by test/compile_edge.sh. Each begins with a line
 `=== <name>`. A function has one error at most, because of several any one may be reported (13.3).
 === q1_option_alone
 fn f(a: Option) {}
@@ -11172,5 +11172,3079 @@ union H {
     A(zork)
     A
     B(H)
+}
+fn main() {}
+=== s12_swap
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn swap[A, B](p: ref Pair[A, B]) -> Pair[B, A] {
+    return Pair{first: copy(p.second), second: copy(p.first)}
+}
+fn main() {
+    let p = swap(Pair{first: 1, second: true})
+    assert(p.first)
+    print(p.second)
+}
+=== s12_swap_wrong_field
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn swap[A, B](p: ref Pair[A, B]) -> Pair[B, A] {
+    return Pair{first: copy(p.first), second: copy(p.second)}
+}
+fn main() {}
+=== s12_parameter_only_in_result
+fn make[T]() -> Option[T] {
+    return None
+}
+fn main() {}
+=== s12_parameter_in_brackets
+fn make[T](o: Option[T]) -> Option[T] {
+    return o
+}
+fn main() {}
+=== s12_parameter_small_letter
+struct Box[t] {
+    a: i32
+}
+fn main() {}
+=== s12_parameter_twice
+struct Box[T, T] {
+    a: T
+}
+fn f[T, T](x: T) {
+}
+fn main() {}
+=== s12_parameter_predeclared
+struct Box[i32] {
+    a: i32
+}
+fn main() {}
+=== s12_parameter_vector
+fn f[Vec2](x: i32) {
+}
+fn main() {}
+=== s12_no_parameter
+struct Box[] {
+    a: i32
+}
+fn main() {}
+=== s12_distinct_generic
+type Id[T] = distinct i64
+fn main() {}
+=== s12_extern_generic
+extern "f" fn f[T](x: i64)
+fn main() {}
+=== s12_main_generic
+fn main[T]() {
+}
+fn f[T](v: zork) {
+}
+=== s12_value_or
+fn value_or[T](o: Option[T], other: T) -> T {
+    match copy(o) {
+        Some(v) {
+            return copy(v)
+        }
+        None {
+            return copy(other)
+        }
+    }
+}
+fn f(b: u8, o: Option[u8]) {
+    print(value_or(o, 1))
+    print(value_or(Some(1), b))
+    print(value_or(None, 1))
+    print(value_or(None, b))
+}
+fn main() {
+    let none: Option[u8] = None
+    print(value_or(none, 3))
+    print(value_or(Some(9), 1))
+    f(200, None)
+}
+=== s12_value_or_wrong
+fn value_or[T](o: Option[T], other: T) -> T {
+    return copy(other)
+}
+fn keep[T](v: ref T) -> T {
+    return copy(v)
+}
+fn case_a() {
+    let x = value_or(None, None)
+}
+fn case_b(o: Option[u8]) {
+    let x = value_or(o, true)
+}
+fn case_c(b: u8) {
+    let x = value_or(b, b)
+}
+fn case_d() {
+    let n: i32 = value_or(Some(1), 2)
+}
+fn case_e(o: Option[u8]) {
+    let x = value_or(o, "x")
+}
+fn case_g() {
+    let x = keep("x")
+}
+fn main() {}
+=== s12_body_wrong
+fn case_a[T](a: T, b: T, o: Option[T]) {
+    let c = a
+}
+fn case_b[T](a: T, b: T, o: Option[T]) {
+    match o {
+        Some(v) {}
+        None {}
+    }
+}
+fn case_c[T](a: T, b: T) -> bool {
+    return a == b
+}
+fn case_d[T](a: T) {
+    print(a)
+}
+fn case_e[T](a: T) {
+    let y = a.x
+}
+fn case_g[T](a: T) {
+    var t: [4]T = zeroed()
+}
+fn case_h[T](a: T) {
+    let n = i64(a)
+}
+fn case_i[T](m: mut Arena, a: T) {
+    let s: []T = alloc_zeroed(mut m, 4)
+}
+fn main() {}
+=== s12_shape_wrong
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+union Tree[T] {
+    Leaf
+    Node(T)
+}
+fn case_a() {
+    let a = Tree.Leaf
+}
+fn case_b() {
+    let a: i64 = Tree.Leaf
+}
+fn case_c() {
+    let a: Pair[u8, u8] = Pair{first: 1, second: true}
+}
+fn case_d() {
+    let a = Tree.Node(1)
+    let b: Tree[u8] = Tree.Leaf
+    let c: i64 = a
+}
+fn case_e() {
+    let a = Pair{first: 1}
+}
+fn case_g(p: ref Pair[str, i32]) {
+}
+fn case_h(q: Pair) {
+}
+fn case_i(q: Pair[i32]) {
+}
+fn case_j(q: Pair[i32, i32, i32]) {
+}
+fn main() {}
+=== s12_handle_of_parameter_is_kept
+struct Link[T] {
+    h: Handle[T]
+}
+fn f[T](v: ref T, a: Link[T], h: Handle[T]) {
+    let b = a
+    let c = a
+    let i = h
+    let j = h
+}
+fn main() {}
+=== s12_option_of_parameter_is_moved
+fn f[T](a: Option[T]) {
+    let b = a
+}
+fn main() {}
+=== s12_struct_copies_by_use
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn f(a: Pair[i32, u8], b: Pair[i32, [9]i64]) {
+    let c = a
+    let d = b
+}
+fn main() {}
+=== s12_growing_function
+fn deep[T](v: T, n: i64) {
+    deep(Some(copy(v)), n - 1)
+}
+fn main() {}
+=== s12_not_growing_function
+union Tree[T] {
+    Leaf
+    Node(T)
+}
+fn walk[T](t: ref Tree[T], n: i64) {
+    if n > 0 {
+        print(n)
+        walk(t, n - 1)
+    }
+}
+fn main() {
+    walk(Tree.Node(true), 2)
+    let t: Tree[i8] = Tree.Leaf
+    walk(t, 1)
+}
+=== s12_growing_type
+struct Chain[T] {
+    next: Handle[Chain[Option[T]]]
+}
+fn main() {}
+=== s12_growing_through_a_type_that_does_not_store
+struct Tag[T] {
+    number: i64
+}
+struct Chain[T] {
+    next: Handle[Chain[Tag[T]]]
+}
+fn main() {}
+=== s12_same_type_is_no_growth
+struct Chain[T] {
+    value: T
+    next: Handle[Chain[T]]
+}
+fn f(c: ref Chain[i32]) -> i32 {
+    return c.value
+}
+fn main() {}
+=== s12_growing_by_two
+fn one[A, B](a: ref A, b: ref B, n: i64) {
+    if n > 0 {
+        two(b, a, n - 1)
+    }
+}
+fn two[A, B](a: ref A, b: ref B, n: i64) {
+    one(Some(1), a, n)
+}
+fn three[A, B](a: ref A, b: ref B, n: i64) {
+    if n > 0 {
+        four(b, a, n - 1)
+    }
+}
+fn four[A, B](a: ref A, b: ref B, n: i64) {
+    three([copy(b)], a, n)
+}
+fn main() {}
+=== s12_swapped_is_no_growth
+fn one[A, B](a: ref A, b: ref B, n: i64) {
+    print(n)
+    if n > 0 {
+        one(b, a, n - 1)
+    }
+}
+fn main() {
+    let a: u8 = 1
+    one(a, true, 3)
+}
+=== s12_cycle_through_argument
+struct Box[T] {
+    value: T
+}
+struct Node {
+    next: Option[Box[Node]]
+}
+fn main() {}
+=== s12_no_cycle_through_handle
+struct Box[T] {
+    value: Handle[T]
+}
+struct Node {
+    next: Option[Box[Node]]
+}
+fn main() {}
+=== s12_drop_of_managed
+fn give[T](v: ref T) -> Option[T] {
+    return Some(copy(v))
+}
+fn f(a: [20]i64) {
+    drop give(copy(a))
+    drop give(1)
+}
+fn main() {
+    f(filled(1))
+}
+=== s12_managed_as_argument
+struct L {
+    l: List[i64]
+}
+fn keep[T](v: ref T) {
+}
+fn f(l: ref L) {
+    keep(l)
+}
+fn main() {}
+=== s12_managed_generic
+struct Stack[T] {
+    items: List[T]
+    top: i64
+}
+fn push[T](s: mut Stack[T], v: T) {
+    append(mut s.items, copy(v))
+    s.top += 1
+}
+fn last[T](s: ref Stack[T]) -> T {
+    return copy(s.items[s.top - 1])
+}
+fn main() {
+    arena a(1024) {
+        var s: Stack[i64] = Stack{items: alloc_list(mut a, 4), top: 0}
+        var t: Stack[bool] = Stack{items: alloc_list(mut a, 1), top: 0}
+        let n: i64 = 5
+        push(mut s, n)
+        push(mut s, 7)
+        push(mut t, true)
+        print(last(s))
+        print(last(t))
+        push(mut t, false)
+    }
+}
+=== s12_noalloc
+@noalloc
+fn add[T](l: mut List[T], v: T) {
+    append(mut l, copy(v))
+}
+@noalloc
+fn first[T](l: ref []T) -> T {
+    return copy(l[0])
+}
+fn slow[T](a: mut Arena, v: T) {
+    let l: List[T] = alloc_list(mut a, 4)
+}
+@noalloc
+fn case_g(a: mut Arena) {
+    slow(mut a, 1)
+}
+@noalloc
+fn case_h[T](a: mut Arena, v: T) {
+    slow(mut a, copy(v))
+}
+fn main() {}
+=== s12_export_of_generic
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+export "b" fn of_ref(p: ref Pair[i32, i32]) -> i32 {
+    return p.first
+}
+export "c" fn of_result(p: ref i32) -> Pair[i32, i32] {
+    return Pair{first: p, second: p}
+}
+export "d" fn of_slice(p: ref []Pair[i32, i32]) -> i32 {
+    return p[0].first
+}
+=== s12_export_is_generic
+export "a" fn of[T](x: T) -> i32 {
+    return 1
+}
+=== s12_export_calls_generic
+fn length[T](a: ref []T, n: i64) -> i64 {
+    return a.len + n
+}
+export "a" fn of_slice(x: ref []i32) -> i64 {
+    return length(x, 1)
+}
+=== s12_generic_name_alone
+struct Box[T] {
+    a: T
+}
+fn keep[T](v: ref T) -> T {
+    return copy(v)
+}
+fn a() {
+    let x = keep
+}
+fn b() {
+    let x = Box
+}
+fn main() {}
+=== s12_type_arguments_in_a_call
+fn c() {
+    let x = keep[i32](1)
+}
+fn main() {}
+=== s12_brackets_after_index
+fn c(a: ref []i32) {
+    let x = a[0](1)
+}
+fn main() {}
+=== s12_constant_of_generic_type
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+union Tree[T] {
+    Leaf
+    Node(T)
+}
+let p: Pair[u8, [2]i32] = Pair{first: 1, second: [2, 3]}
+let t = Tree.Node(7)
+let none: Tree[Pair[bool, bool]] = Tree.Leaf
+fn main() {
+    print(p.second[1])
+    match t {
+        Tree.Leaf {}
+        Tree.Node(v) {
+            print(v)
+        }
+    }
+}
+=== s12_constant_calls_generic
+fn keep[T](v: ref T) -> T {
+    return copy(v)
+}
+let n = keep(1)
+fn main() {}
+=== s12_length_of_generic_field
+struct Three[T] {
+    a: [3]T
+}
+let p: Three[u8] = Three{a: [1, 2, 3]}
+let q: [p.a[2]]i32 = zeroed()
+fn main() {
+    print(q.len)
+}
+=== s12_type_argument_without_use_is_checked
+struct Box[T] {
+    a: T
+}
+fn f[T](v: ref T, b: ref Box[zork]) {
+    let c: i32 = b.a
+    let d: Box[str] = zork2()
+}
+fn main() {}
+=== s12_too_large_at_use
+let big: [9000000]u8 = zeroed()
+fn pair[T](v: ref T) -> [2]T {
+    return [copy(v), copy(v)]
+}
+fn f() {
+    let two = pair(big)
+}
+fn g[T](v: ref T) {
+    let two = pair(big)
+}
+fn main() {}
+=== s12_too_large_in_a_body_without_uses
+let big: [9000000]u8 = zeroed()
+fn pair[T](v: ref T) -> [2]T {
+    return [copy(v), copy(v)]
+}
+fn hide[T](v: ref T) {
+    let two = pair(v)
+}
+fn g[T](v: ref T) {
+    hide(big)
+}
+fn main() {}
+=== s12_too_large_in_a_body
+let big: [9000000]u8 = zeroed()
+fn pair[T](v: ref T) -> [2]T {
+    return [copy(v), copy(v)]
+}
+fn hide[T](v: ref T) {
+    let two = pair(v)
+}
+fn g() {
+    hide(big)
+}
+fn main() {}
+=== s12_too_large_only_with_a_use
+struct Big[T] {
+    a: [8388609]u8
+    b: [8388608]u8
+}
+union Over[T] {
+    Data([16777213]u8)
+    Empty
+}
+struct Holder[T] {
+    value: Over[T]
+}
+fn main() {}
+=== s12_too_large_with_a_use
+struct Big[T] {
+    a: [8388609]u8
+    b: [8388608]u8
+}
+fn f(b: ref Big[u8]) {
+}
+fn main() {}
+=== s12_mixed_passes_a_type_on
+struct Mixed[A, B] {
+    data: [2]A
+    other: B
+}
+fn length[T](m: ref Mixed[[9000000]u8, T]) {
+    print(m.data.len)
+}
+fn main() {}
+=== s12_mixed_gives_a_type
+struct Mixed[A, B] {
+    data: [2]A
+    other: B
+}
+fn length[T](m: ref Mixed[[9000000]u8, T]) {
+    let o = Some(copy(m.data))
+}
+fn main() {}
+=== s12_too_large_behind_handles_without_uses
+struct Box[T] {
+    h: Handle[[2]T]
+}
+struct Un[T] {
+    b: Handle[Box[[9000000]u8]]
+}
+fn main() {}
+=== s12_too_large_behind_handles
+struct Box[T] {
+    h: Handle[[2]T]
+}
+struct Un {
+    b: Handle[Box[[9000000]u8]]
+}
+fn main() {}
+=== s12_drop_in_a_body_by_use
+struct Small {
+    a: i64
+}
+fn let_go[T](v: ref T) {
+    drop copy(v)
+}
+fn f(a: [3]i64, r: Result[i32, i32]) {
+    let_go(a)
+    let_go(Small{a: 1})
+}
+fn g(r: Result[i32, i32]) {
+    let_go(r)
+}
+fn main() {}
+=== s12_frame_by_use
+fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+}
+fn f(x: ref [500000]u8) {
+    wide(x)
+}
+fn g(x: ref [6000000]u8) {
+    wide(x)
+}
+fn main() {}
+=== s12_order_at_two_origins
+fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+}
+fn pair[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+}
+fn f(x: ref [6000000]u8) {
+    wide(x)
+}
+fn g(x: ref [9000000]u8) {
+    pair(x)
+}
+fn main() {}
+=== s12_order_at_one_origin
+fn wide[T](v: ref T) {
+    let a = [copy(v), copy(v)]
+    let b = [copy(v), copy(v)]
+    let two = [copy(v), copy(v)]
+}
+fn g(x: ref [9000000]u8) {
+    wide(x)
+}
+fn main() {}
+=== s12_names_in_a_body_are_of_its_file
+struct Point {
+    x: i32
+}
+fn first[T](v: ref T, p: ref Point) -> i32 {
+    return p.x + zork
+}
+fn second[T](v: ref T, p: Zork) -> i32 {
+    return p.x
+}
+fn main() {
+    let a: bool = second(1, 2)
+}
+=== s12_argument_with_an_error_settles_nothing
+fn two[A, B](a: A, b: A, c: B) -> B {
+    return copy(c)
+}
+fn f() {
+    let x: bool = two(zork, 1, 2)
+}
+fn g() {
+    let x = two(zork, 1, true)
+    let y: i32 = x
+}
+fn main() {}
+=== s12_stop_in_a_copy
+fn pick[T](a: ref []T, i: i64) -> T {
+    return copy(a[i])
+}
+fn main() {
+    let a: [2]u8 = [1, 2]
+    let b = [true, false, true]
+    print(pick(b, 2))
+    print(pick(a, 1))
+    print(pick(a, 2))
+}
+=== s12_strings_in_copies
+fn say[T](v: ref T, n: i64) -> i64 {
+    print("one \" \u{e9}")
+    if n > 0 {
+        return say(v, n - 1) + "one".len
+    }
+    return "three".len
+}
+fn main() {
+    print(say(1, 1))
+    print(say(true, 0))
+    print(say("one".len, 0))
+}
+=== s12_vector_wrong
+fn case_a(v: Vec2, w: Vec3) {
+    let x = v + w
+}
+fn case_b(v: Vec2) {
+    let x = 1.0 / v
+}
+fn case_c(v: Vec2) {
+    let x = v == v
+}
+fn case_d(v: Vec2) {
+    let x = v.xz
+}
+fn case_e(v: Vec4) {
+    let x = v.xyzwx
+}
+fn case_g(v: Vec2) {
+    let d: f64 = 2.0
+    let x = v * d
+}
+fn case_h(v: Vec2) {
+    let x = v * v
+}
+fn case_i(v: Vec2) {
+    let x = v + 1.0
+}
+fn case_j() {
+    var v = Vec2{x: 1.0, y: 2.0}
+    v.xy = v
+}
+fn case_k(v: Vec3) {
+    let x = dot(v, v.xy)
+}
+fn case_l(v: Vec2) {
+    let x = cross(v, v)
+}
+fn case_m() {
+    let x = sqrt(1)
+}
+fn case_n() {
+    let x: f32 = sqrt(2.0)
+    let y: f64 = x
+}
+fn main() {}
+=== s12_vector_right
+fn main() {
+    var v = Vec3{x: 1.5, y: -2.0, z: 0.25}
+    let w = 2.0 * v.zyx - v / 4.0
+    print(w.x)
+    print(w.y)
+    print(w.z)
+    v *= 0.1
+    v.y /= 3.0
+    v -= w
+    print(v.xxyz.w)
+    print(dot(v, w))
+    print(cross(v, w).y)
+    print(sqrt(dot(v, v)))
+}
+=== s12_vector_in_generic
+struct Pair[A, B] {
+    first: A
+    second: B
+}
+fn twice[T](v: ref T) -> Pair[T, T] {
+    return Pair{first: copy(v), second: copy(v)}
+}
+fn main() {
+    let p = twice(Vec2{x: 1.0, y: 2.0})
+    print((p.first + p.second).y)
+    let q = twice(p)
+    print(dot(q.first.second, q.second.first.yx))
+}
+=== s12_order_frame_before_a_size
+fn wide[T](v: ref T) {
+    let a = copy(v)
+    let b = copy(v)
+    let c = copy(v)
+    pair(v)
+}
+fn pair[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+}
+fn g(x: ref [9000000]u8) {
+    wide(x)
+}
+fn main() {}
+=== s12_order_frame_before_a_drop
+fn wide[T](v: ref T, r: ref Result[T, i32]) {
+    let a = copy(v)
+    let b = copy(v)
+    let c = copy(v)
+    let d = copy(v)
+    let e = copy(v)
+    let_go(r)
+}
+fn let_go[T](r: ref T) {
+    drop copy(r)
+}
+fn g(x: ref [9000000]u8, r: ref Result[[9000000]u8, i32]) {
+    wide(x, r)
+}
+fn main() {}
+=== s12_order_drop_before_a_size
+fn let_go[T](v: ref T) {
+    drop copy(v)
+    pair(v)
+}
+fn pair[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+}
+fn g(r: ref Result[[9000000]u8, i32]) {
+    let_go(r)
+}
+fn main() {}
+=== s12_order_size_before_a_long_name
+struct Two[A, B] {
+    n: u8
+}
+fn f1[T](v: ref T) {
+    let two = [copy(v), copy(v)]
+    let next: Two[T, T] = Two{n: 0}
+    f2(next)
+}
+fn f2[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f3(next)
+}
+fn f3[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f4(next)
+}
+fn f4[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f5(next)
+}
+fn f5[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f6(next)
+}
+fn f6[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f7(next)
+}
+fn f7[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f8(next)
+}
+fn f8[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f9(next)
+}
+fn f9[T](v: ref T) {
+    let next: Two[T, T] = Two{n: 0}
+    f10(next)
+}
+fn f10[T](v: ref T) {
+}
+fn g(b: ref [9000000]u8) {
+    f1(b)
+}
+fn main() {}
+=== s12_wrong_argument_settles_the_rest_as_unknown
+fn two[A, B](a: ref Result[A, B], b: B) -> B {
+    return copy(b)
+}
+fn f(r: ref Option[i32]) {
+    let x = two(r, None)
+    let y: i32 = two(r, true)
+}
+fn main() {}
+=== s12_wrong_argument_beside_the_wrong_value
+fn two[A, B](a: ref Result[A, B], b: B) -> B {
+    return copy(b)
+}
+fn f(r: ref Result[i32, u8]) {
+    let x: i32 = two(3, true)
+    let y: i32 = two(r, true)
+    let z: i32 = two(r, 1)
+}
+fn main() {}
+=== s12_same_parameter_wrong_in_the_second_part
+fn same[A](a: ref Result[A, A], b: A) -> A {
+    return copy(b)
+}
+fn f(r: ref Result[i32, u8]) {
+    let x: bool = same(r, true)
+    let y: bool = same(r, None)
+}
+fn main() {}
+=== s12_too_large_types_in_a_body_without_uses
+struct Two[A] {
+    a: A
+    b: A
+}
+fn unused[T](v: ref T, big: ref [9000000]u8) {
+    let two = Two{a: copy(big), b: copy(big)}
+}
+fn written[T](v: ref T, two: ref Two[[9000000]u8]) {
+}
+fn open[T](v: ref T, two: ref Two[[9000000]T]) {
+}
+fn main() {}
+=== s12_too_large_literal_with_a_type_parameter
+struct Two[A] {
+    a: A
+    b: A
+}
+fn unused[T](v: ref [9000000]T) {
+    let two = Two{a: copy(v), b: copy(v)}
+}
+fn main() {}
+=== s12_type_parameter_twice
+fn twice[T, T](v: ref T) {
+}
+struct Twice[A, B, A] {
+    a: A
+    b: B
+}
+fn main() {}
+=== s12_type_parameter_twice_unused
+fn twice[T, U, T](v: ref i32) {
+}
+fn taken[T, Zork](v: ref T) {
+}
+struct Zork {
+    a: u8
+}
+fn main() {}
+=== s12_brackets_after_a_vector
+fn one(a: Vec2[i32]) {
+}
+fn two(a: ref []Vec3[f32]) {
+}
+struct Box[T] {
+    v: T
+}
+fn three(a: Box[Vec4]) {
+}
+fn four(a: Box[Vec4[T]]) {
+}
+fn main() {}
+=== s12_distinct_of_vectors
+type A = distinct Vec2
+type B = distinct Vec3
+type C = distinct [2]Vec4
+type D = distinct str
+fn main() {}
+=== s12_array_literals_for_a_slice
+fn first[T](a: ref []T) -> T {
+    return copy(a[0])
+}
+fn both[T](a: ref []T, b: ref [2]T) -> T {
+    return copy(a[0])
+}
+fn change[T](a: mut []T) {
+}
+fn main() {
+    print(first([1, 2]))
+    print(first(([3])))
+    print(both([1], [2, 3]))
+    print(first([[4, 5], [6, 7]])[1])
+}
+fn f() {
+    change([1, 2])
+}
+fn g() {
+    change(mut [1, 2])
+}
+=== s12_array_literals_run
+fn first[T](a: ref []T) -> T {
+    return copy(a[0])
+}
+fn both[T](a: ref []T, b: ref [2]T) -> T {
+    return copy(a[0])
+}
+fn main() {
+    print(first([1, 2]))
+    print(first(([3])))
+    print(both([1], [2, 3]))
+    let four = first([[4, 5], [6, 7]])
+    print(four[1])
+}
+=== s12_rows_of_a_pool_for_a_slice
+fn count[T](a: ref []T) -> i64 {
+    return a.len
+}
+fn change[T](a: mut []T, v: T) {
+    a[0] = copy(v)
+}
+fn whole[T](a: ref T) {
+}
+fn work(a: mut Arena) {
+    var p: Pool[i32] = alloc_pool(mut a, 3)
+    drop insert(mut p, 5)
+    print(count(p.rows))
+    change(mut p.rows, 7)
+    for i in 0..p.rows.len {
+        print(p.rows[i])
+    }
+}
+fn main() {
+    arena a(1000) {
+        work(mut a)
+    }
+}
+=== s12_rows_of_a_pool_for_no_slice
+fn whole[T](a: ref T) {
+}
+fn part[T](a: ref []T, b: ref [2]T) {
+}
+fn f(p: ref Pool[i32]) {
+    whole(p.rows)
+}
+fn g(p: ref Pool[i32]) {
+    part(p.rows, p.rows)
+}
+fn main() {}
+=== s12_unused_parameter_as_a_result
+fn give[T]() -> T {
+    for {}
+}
+fn f() {
+    let x = give()
+    let y: i32 = give()
+}
+fn main() {}
+=== s12_unused_parameter_as_an_argument
+fn give[T]() -> T {
+    for {}
+}
+fn take(v: i32) {
+}
+fn f() {
+    take(give())
+    drop give()
+    print(give() + 1)
+}
+fn g() {
+    give()
+}
+fn main() {}
+=== s12_error_in_part_n1
+struct Outer {
+    o: Option[Later]
+}
+struct Later {
+    more: Last
+}
+struct Last {
+    name: str
+}
+fn a(x: ref Outer) {
+    let m = x.o
+}
+fn b(x: ref Outer, y: ref Option[Later], z: ref Later) {
+    let m = y
+}
+fn c1(z: ref Later) {
+    let m = z
+}
+fn d1(z: ref Later) {
+    let m = Some(copy(z))
+    let n = m
+    let o = m
+}
+fn main() {}
+=== s12_error_in_part_n2
+struct Around[T] {
+    o: Option[Later[T]]
+}
+struct Later[T] {
+    more: Last[T]
+}
+struct Last[T] {
+    name: str
+    t: T
+}
+fn a(x: ref Around[u8]) {
+    let m = x.o
+}
+fn b(x: ref Option[Later[u8]]) {
+    let m = x
+}
+fn c1[T](x: ref Option[Later[T]]) {
+    let m = x
+}
+fn d1(z: ref Later[u8]) {
+    let m = z
+}
+fn e1(z: ref Later[i8]) {
+    let m = Some(copy(z))
+    let n = m
+    let o = m
+}
+fn main() {}
+=== s12_error_in_part_n3
+struct Later {
+    name: str
+    t: [100]u8
+}
+fn a(x: ref Option[Later]) {
+    let m = x
+}
+fn b(x: ref Later) {
+    let m = x
+}
+fn c1(x: ref [2]Later) {
+    let m = x
+}
+fn d1(x: ref Result[u8, Later]) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_n4
+struct Later[T] {
+    name: str
+    t: [100]T
+}
+fn a(x: ref Option[Later[u8]]) {
+    let m = x
+}
+fn b(x: ref Later[u8]) {
+    let m = x
+}
+fn c1(x: ref [2]Later[u8]) {
+    let m = x
+}
+fn d1(x: ref Result[u8, Later[u8]]) {
+    let m = x
+}
+fn e1[T](x: ref Option[Later[T]]) {
+    let m = x
+}
+fn f1[T](x: ref Later[T]) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_n5
+struct Later[T] {
+    name: str
+    t: T
+}
+fn a(x: ref Option[Later[u8]]) {
+    let m = x
+}
+fn b(x: ref Later[u8]) {
+    let m = x
+}
+fn c1(x: ref [2]Later[u8]) {
+    let m = x
+}
+fn d1(x: ref Later[[2]u8]) {
+    let m = x
+}
+fn e1[T](x: ref Option[Later[T]]) {
+    let m = x
+}
+fn f1[T](x: ref Later[T]) {
+    let m = x
+}
+fn g1[T](x: ref Option[Later[[2]u8]]) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_n6
+struct Around[T] {
+    m: Later[T]
+}
+struct Later[T] {
+    name: str
+    t: [100]T
+}
+fn a(x: ref Option[Around[u8]]) {
+    let m = x
+}
+fn b(x: ref Around[u8]) {
+    let m = x
+}
+fn e1[T](x: ref Option[Around[T]]) {
+    let m = x
+}
+fn f1[T](x: ref Around[T]) {
+    let m = x
+}
+fn g1(x: ref Around[u8]) {
+    let m = x.m
+}
+fn main() {}
+=== s12_error_in_part_n7
+struct Around {
+    m: Later
+}
+struct Later {
+    name: str
+    t: [100]u8
+}
+fn b(x: ref Around) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_n8
+struct Later[T] {
+    name: str
+    t: [100]T
+}
+struct Around[T] {
+    m: Later[T]
+}
+fn b(x: ref Around[u8]) {
+    let m = x
+}
+fn f1[T](x: ref Around[T]) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_n9
+struct Later[T] {
+    name: str
+    t: [100]T
+}
+struct Around {
+    m: Later[u8]
+}
+fn b(x: ref Around) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_n10
+struct Around {
+    m: Later[u8]
+}
+struct Later[T] {
+    name: str
+    t: [100]T
+}
+fn b(x: ref Around) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_o1
+struct Last {
+    name: str
+}
+struct Later {
+    data: [3]u8
+    more: Last
+}
+fn a(x: ref Option[Later]) {
+    let m = x
+}
+fn b(x: ref Later) {
+    let m = x
+}
+fn c1(x: ref [2]Later) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_o2
+struct Last[T] {
+    name: str
+}
+struct Later[T] {
+    data: [3]u8
+    more: Last[T]
+}
+fn a(x: ref Option[Later[u8]]) {
+    let m = x
+}
+fn b(x: ref Later[u8]) {
+    let m = x
+}
+fn a2[T](x: ref Option[Later[T]]) {
+    let m = x
+}
+fn b2[T](x: ref Later[T]) {
+    let m = x
+}
+fn main() {}
+=== s12_error_in_part_p2
+struct Later[T] {
+    data: [3]T
+    more: T
+}
+struct Around[T] {
+    o: Option[Later[T]]
+}
+fn a1(x: ref Around[u8]) {
+    let m = x.o
+}
+fn a2(x: ref Around[Zork]) {
+    let m = x.o
+}
+fn main() {}
+=== s12_error_in_part_p3
+struct Later[T] {
+    data: [3]T
+    more: Zork
+}
+struct Around[T] {
+    o: Option[Later[T]]
+}
+fn a1(x: ref Around[u8]) {
+    let m = x.o
+}
+fn main() {}
+=== s12_later_q1
+struct Small[T] {
+    k: Handle[Later[u8]]
+    t: T
+}
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [9000000]T
+}
+fn main() {}
+=== s12_later_q2
+struct Small {
+    k: Handle[Later[u8]]
+}
+struct Small2 {
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [9000000]T
+}
+fn main() {}
+=== s12_later_q3
+struct Small[T] {
+    h: Handle[Later[T]]
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [9000000]T
+}
+fn main() {}
+=== s12_later_q4
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [9000000]T
+}
+struct Small[T] {
+    h: Handle[Later[T]]
+    k: Handle[Later[u8]]
+}
+fn main() {}
+=== s12_later_q5
+struct Small[T] {
+    h: Handle[Later[T]]
+}
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [9000000]T
+}
+fn a(x: ref Small[u8], y: ref Handle[Later[u8]]) {
+}
+fn main() {}
+=== s12_later_q6
+struct Small[T] {
+    h: Handle[Later[T]]
+}
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [9000000]T
+}
+fn a(y: ref Handle[Later[u8]]) {
+}
+fn main() {}
+=== s12_later_q7
+struct Later[T] {
+    more: [18000000]T
+}
+struct Small[T] {
+    h: Handle[Later[T]]
+    k: Handle[Later[u8]]
+}
+fn main() {}
+=== s12_later_q8
+struct Small[T] {
+    h: [2]Later[T]
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [9000000]T
+}
+fn main() {}
+=== s12_later_q9
+struct Small[T] {
+    h: T
+    k: [2]Later[u8]
+}
+struct Later[T] {
+    more: [9000000]T
+}
+fn main() {}
+=== s12_later_r1
+struct Small {
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [18000000]T
+}
+fn main() {}
+=== s12_later_r2
+struct Small {
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [9000000]T
+    some: [9000000]T
+}
+fn main() {}
+=== s12_later_r3
+struct Small {
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [2][9000000]T
+}
+fn main() {}
+=== s12_later_r4
+struct Small {
+    k: [1]Later[u8]
+}
+struct Later[T] {
+    more: [18000000]T
+}
+fn main() {}
+=== s12_later_r5
+struct Small {
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: Last[T]
+}
+struct Last[T] {
+    more: [18000000]T
+}
+fn main() {}
+=== s12_length_or_copy_a1
+fn bad(n: i64) {
+    let y: [9000000]u8 = zeroed()
+    let z = [y, y]
+}
+fn bad2(n: i64) {
+    let y: [9000000]u8 = zeroed()
+    let z: [2][9000000]u8 = [y, y]
+}
+fn bad3(n: i64) {
+    let y: [9000000]u8 = zeroed()
+    let z = Some([y, y])
+}
+fn bad4(y: ref [9000000]u8) {
+    let z = [y, copy(y), y]
+}
+fn bad5(y: ref [9000000]u8) {
+    print([y, y].len)
+}
+fn main() {}
+=== s12_length_or_copy_a2
+fn id[T](v: T) {
+}
+fn bad(n: i64) {
+    let y: [9000000]u8 = zeroed()
+    let z = [y, y]
+}
+fn bad2(n: i64) {
+    let y: [9000000]u8 = zeroed()
+    let z: [2][9000000]u8 = [y, y]
+}
+fn bad3(n: i64) {
+    let y: [9000000]u8 = zeroed()
+    let z = Some([y, y])
+}
+fn bad4(y: ref [9000000]u8) {
+    let z = [y, copy(y), y]
+}
+fn bad5(y: ref [9000000]u8) {
+    print([y, y].len)
+}
+fn main() {}
+=== s12_circle_or_count_b1
+struct Q[T] {
+    a: Q
+}
+struct R[T] {
+    a: R[T, T]
+}
+struct S[T] {
+    a: [2]S
+}
+struct S2[T] {
+    a: Option[S2]
+}
+union U[T] {
+    A(U)
+}
+struct P1[T] {
+    a: P2
+}
+struct P2[T] {
+    a: P1[T]
+}
+struct O[T] {
+    a: O[Zork]
+}
+struct N {
+    a: N[i32]
+}
+struct M[T] {
+    a: M2
+}
+struct M2 {
+    a: M[i32, i32]
+}
+fn main() {}
+=== s12_circle_or_count_b2
+struct O[T] {
+    a: O[Zork]
+}
+struct W[T] {
+    a: V[W]
+}
+struct V[T] {
+    a: T
+}
+struct W1[T] {
+    a: V[W1[T]]
+}
+fn main() {}
+=== s12_constant_circle_c1
+struct V[T] {
+    a: T
+}
+let p: V[u64] = copy(p)
+let q: V[u64] = copy(copy(q))
+let r = r
+let s: V[u8] = s
+struct K {
+    a: u8
+}
+let t: K = copy(t)
+let u: K = copy(copy(u))
+let v: K = v
+fn main() {}
+=== s12_constant_circle_c2
+struct V {
+    a: u32
+}
+let limit_1: V = V{a: u32(f32(-0.0)) * 3}
+let limit_2: V = V{a: (0 & 3) * u32(f32(-1.0)) * limit_2.a}
+let limit_3: u32 = u32(-1) + limit_3
+let limit_4: V = V{a: - -limit_4.a}
+let clock = u64(clock) <= wrapping_mul(u64(2), 36028797018963968)
+let clock2 = u64(clock2) + 300
+let clock3: u8 = clock3 + 200 * 2
+fn main() {}
+=== s12_places_and_order_d1
+struct M {
+    l: List[u8]
+}
+struct B[T] {
+    v: T
+}
+union U[T] {
+    A(T)
+}
+fn keep[T](v: T) {
+}
+fn two[T](a: T, b: T) {
+}
+fn f1(m: ref M) {
+    keep((m))
+}
+fn f2(m: ref M) {
+    let x = B{v: ((m))}
+}
+fn f3(m: ref M) {
+    let x = U.A((m))
+}
+fn f4(m: ref M) {
+    let x = Some((m))
+}
+fn f5(m: ref M) {
+    let x = [(m)]
+}
+fn f6(m: ref M) {
+    let x = [(m), (m)]
+}
+fn f7(m: ref M) {
+    keep((m.l))
+}
+fn f8(m: ref M) {
+    keep(("x"))
+}
+fn f9(m: ref M) {
+    two((1), ("x"))
+}
+fn f10(m: ref M) {
+    let x: Option[i32] = (None)
+    let y = (B{v: 1}).w
+}
+fn f11(m: ref M) {
+    keep((m.l)[0])
+}
+fn f12(m: ref M) {
+    keep((print(1)))
+}
+fn f13(m: ref M) {
+    let x = Some((("x")))
+}
+fn f14(m: ref M) {
+    let x = Ok((m))
+}
+fn main() {}
+=== s12_places_and_order_d2
+struct P {
+    v: Vec3
+}
+fn f1(a: mut Vec3, b: ref Vec3, p: mut P) {
+    f1(mut (a).xy, b, mut p)
+}
+fn main() {}
+=== s12_places_and_order_d3
+struct W[T] {
+    v: T
+}
+let a: W = W{v: copy(a.v)}
+let b: W[i32, i32] = W{v: 1}
+let c: W[i32] = W{v: c.v}
+let d: [e]u8 = zeroed()
+let e = copy(d)
+let f: [f]Zork = zeroed()
+let g: Zork = g
+let h = zork(h)
+let i: bool = i + 1
+let j: u8 = copy(j)
+let k = [k]
+let l = W{v: l}
+let m: i32 = m / 0
+let n: str = n
+let o: u8 = true and o
+let p: bool = p and zork
+let q: i32 = 300000000000 + q
+struct Y {
+    a: [r]u8
+}
+let r = 4 + s
+let s: Y = Y{b: 1}
+fn main() {}
+=== s12_places_and_order_d4
+fn all(a: ref [][9000000]u8) {
+}
+fn some[T](a: ref []T) {
+}
+fn f1(y: ref [9000000]u8) {
+    all([y, y])
+}
+fn f2(y: ref [9000000]u8) {
+    some([y, y])
+}
+fn f3(y: ref [9000000]u8) {
+    let x = [copy(y), y]
+}
+fn f4(y: ref [9000000]u8) {
+    let x = [y, 1]
+}
+fn f5(y: ref [9000000]u8) {
+    let x = [[y], [y]]
+}
+fn f6(y: ref [9000000]u8) {
+    let x = [y, zork]
+}
+fn f7(y: ref [9000000]u8) {
+    let x = [zork, y]
+}
+fn f8[T](y: ref [9000000]T) {
+    let x = [y, y]
+}
+fn f9(y: ref [9000000]u8) {
+    let x: [2]Zork = [y, y]
+}
+fn main() {}
+=== s12_shape_first_m2
+struct Names {
+    a: i32
+    added: [3]u8
+}
+fn f() {
+    var x: Names = Names{a: zork}
+}
+fn g() {
+    var x = Names{a: zork, b: 1}
+}
+fn h() {
+    var x = Names{b: zork, added: 1}
+}
+fn main() {}
+=== s12_shape_first_m3
+struct Names {
+    a: i32
+    l: List[u8]
+    added: [3]u8
+}
+fn f(z: mut Arena) {
+    var x: Names = Names{a: 1, l: alloc_list(mut y, 3)}
+}
+fn g(z: mut Arena) {
+    var x: Names = Names{a: 1, l: alloc_list(mut y, 3), added: 1}
+}
+fn main() {}
+=== s12_shape_first_m4
+struct Names {
+    a: i32
+    added: [limit]u8
+}
+let limit = "x"
+fn f(z: mut Arena) {
+    var x: Names = Names{a: zork}
+}
+fn g(z: mut Arena) {
+    var x: Names = Names{a: zork, added: 2}
+}
+fn main() {}
+=== s12_unsure_v1
+struct B[T] {
+    v: T
+}
+union U[T] {
+    A(T)
+}
+let n = n
+fn f1(a: B[[n]u8]) -> B[[2]u8] {
+    return a
+}
+fn f2(a: B[[n]u8]) {
+    let x: B[[2]u8] = copy(a)
+}
+fn f3(a: Option[[n]u8]) {
+    let x: Option[[2]u8] = copy(a)
+}
+fn f4(a: B[[n]u8]) {
+    let x: B[[2]i8] = copy(a)
+}
+fn f5(a: U[B[[n]u8]]) {
+    let x: U[B[[2]u8]] = copy(a)
+}
+fn f6(a: U[B[[n]u8]]) {
+    let x: U[[2]u8] = copy(a)
+}
+fn two[T](a: ref T, b: ref T) -> T {
+    return copy(a)
+}
+fn f7(a: B[[n]u8], b: B[[2]u8]) {
+    let x = two(a, b)
+}
+fn f8(a: B[[n]u8], b: B[[2]i8]) {
+    let x = two(a, b)
+}
+fn f9(a: B[[n]u8], b: B[[2]u8]) {
+    let x: bool = two(a, b)
+}
+fn g1(a: B[[n]u8]) {
+    let x: bool = a.v
+}
+fn g2(a: B[[n]u8]) {
+    let x: B[[3]u8] = B{v: copy(a.v)}
+}
+fn g3(a: B[[n]u8]) {
+    let x: [3]u8 = a.v
+}
+fn g4(a: B[[n]u8], b: B[[2]u8]) {
+    print(a == b)
+}
+fn g5(a: B[[n]u8]) {
+    let x = a
+}
+fn g6(a: U[[n]u8]) {
+    match a {
+        U.A(v) {
+            let x: bool = v
+        }
+    }
+}
+fn take(v: ref B[[2]u8]) {
+}
+fn g7(a: B[[n]u8]) {
+    take(a)
+}
+fn take2[T](v: ref B[[2]T]) -> T {
+    return copy(v.v[0])
+}
+fn g8(a: B[[n]u8]) {
+    let x: bool = take2(a)
+}
+fn g9(a: B[[n]bool]) {
+    let x: u8 = take2(a)
+}
+fn main() {}
+=== s12_unsure_v2
+struct B[T] {
+    v: T
+}
+struct Two[S, T] {
+    a: S
+    b: T
+}
+struct S3[T] {
+    a: [n]T
+    b: T
+}
+let n = n
+fn second[S, T](a: ref Two[S, T]) -> T {
+    return copy(a.b)
+}
+fn shape[T](a: ref B[T]) -> T {
+    return copy(a.v)
+}
+fn same[T](a: ref Two[T, T]) -> T {
+    return copy(a.b)
+}
+fn items[T](a: ref []T) -> T {
+    return copy(a[0])
+}
+fn wide[T](a: ref [n]T) -> T {
+    return copy(a[0])
+}
+fn f1(a: ref Two[[n]u8, i32]) {
+    let x: bool = second(a)
+}
+fn f2(a: ref [n]u8) {
+    let x: bool = shape(a)
+}
+fn f3(a: ref Two[[n]u8, i32]) {
+    let x: bool = shape(a)
+}
+fn f4(a: ref Two[[n]u8, i32]) {
+    let x: bool = same(a)
+}
+fn f5(a: ref [n]u8) {
+    let x: bool = items(a)
+}
+fn f6(a: ref [n]u8) {
+    let x: bool = wide(a)
+}
+fn f7(a: ref [3]u8) {
+    let x: bool = wide(a)
+}
+fn f8(a: ref u8) {
+    let x: bool = wide(a)
+}
+fn f9(a: ref [n]u8) {
+    let x = S3{a: copy(a), b: 1}
+    let y: bool = x
+}
+fn g1(a: ref [n]u8) {
+    let x = S3{a: copy(a), b: true}
+}
+fn g2(a: ref [3]u8) {
+    let x = S3{a: copy(a), b: true}
+}
+fn g3(a: ref Two[[n]u8, i32]) {
+    let x: bool = a.b
+}
+fn g4(a: ref Two[[n]u8, [n]i32]) {
+    let x: bool = same(a)
+}
+fn g5(a: ref S3[u8]) {
+    let x: bool = a.a
+}
+fn g6(a: ref S3[u8], b: ref Two[S3[u8], u8]) {
+    let x: bool = second(b)
+}
+fn main() {}
+=== s12_circle_in_length_x1
+struct X[T] {
+    a: T
+    b: X[i32]
+}
+let n: Handle[X[bool]] = zeroed()
+fn f() {
+    let a: [n]u8 = zeroed()
+}
+fn main() {}
+=== s12_circle_in_length_x2
+struct X {
+    b: X
+}
+let n: Handle[X] = zeroed()
+fn f() {
+    let a: [n]u8 = zeroed()
+}
+fn main() {}
+=== s12_circle_in_length_x5
+struct X[T] {
+    a: T
+    b: X[i32]
+}
+let n: Handle[X[bool]] = zeroed()
+fn g() -> bool {
+    return n
+}
+fn main() {}
+=== s12_circle_in_length_x6
+struct X[T] {
+    a: T
+    b: [0]u8
+}
+struct N {
+    d: [n]u8
+}
+let n: Handle[X[bool]] = zeroed()
+fn f(x: N) -> bool {
+    return x.q
+}
+fn main() {}
+=== s12_unknown_field_z1
+struct W[T] {
+    a: i32
+    x_1: [2]EOF
+    b: T
+}
+struct World {
+    p: List[i32]
+    isnan: [2]EOF
+    x_1: []i64
+    more: [3]i32
+}
+fn g(a: mut World, r: W[i32], q: ref [2]EOF) {
+    print(a.p.len)
+    print(r.x_1.len)
+    print(a.isnan.len)
+    print(a.isnan[0].len)
+    print(a.isnan.zork)
+    print(q.zork)
+}
+fn h(a: mut World) -> bool {
+    return a.x_1
+}
+fn h2(a: mut World) -> bool {
+    return a.isnan
+}
+fn h3(a: mut World) -> bool {
+    return a.zork
+}
+fn main() {}
+=== s12_unknown_field_z2
+struct World {
+    p: List[i32]
+    isnan: [2]EOF
+    x_1: [3]i64
+}
+fn g(a: mut World) {
+    print(a.x_1.zork)
+}
+fn g2(a: mut World) {
+    print(a.x_1.len)
+}
+fn main() {}
+=== s12_unknown_field_y1
+struct N2 {
+    i: [2]EOF
+}
+struct World {
+    p: List[i32]
+    x_1: i64
+    more: N2
+}
+fn g(a: mut World) {
+    print(a.x_1.len)
+}
+fn g2(a: mut World) {
+    print(a.x_1.zork)
+}
+fn g3(a: World) {
+    print(a.x_1.len)
+}
+fn main() {}
+=== s12_export_order_a1
+export "write" fn f(v: i32) {}
+=== s12_export_order_a2
+export "ab_write" fn f(v: i32) {}
+=== s12_export_order_a3
+export "a_b" fn f(v: i32) {}
+=== s12_export_order_a4
+export "ab_start"
+export "write" fn f(v: i32) {}
+=== s12_export_order_a5
+export "read" fn f(v: i32) {}
+=== s12_export_order_a6
+export "write" fn f(v: Zork) {}
+=== s12_export_order_a7
+export "foo" fn f(v: i32) {}
+export "foo" fn g(v: i32) {}
+=== s12_export_order_a8
+export "write" fn f() {}
+fn main() {}
+=== s12_export_order_b1
+export "ab_start"
+export "write"
+fn main() {}
+=== s12_export_order_b2
+export "write"
+fn main() {}
+=== s12_export_order_b3
+export "ab_start"
+export "ab_start"
+fn main() {}
+=== s12_export_order_b4
+export "ab_start"
+export "write"
+export "write"
+export "ab_x" fn f() {}
+=== s12_export_order_b5
+export "ab_start"
+export "ab_start"
+export "ab_x" fn f() {}
+=== s12_export_world_x_1
+export "ab_ok" fn okay() {
+}
+struct N2 {
+    i: [2]EOF
+}
+struct N3[T] {
+    i: [2]T
+}
+struct World {
+    p: List[i32]
+    x_1: i64
+    more: N2
+}
+export "ab_x" fn g2(a: mut World) -> bool {
+    print(a.zork)
+    return 1
+}
+=== s12_export_world_x_2
+export "ab_ok" fn okay() {
+}
+struct N2 {
+    i: [2]EOF
+}
+struct N3[T] {
+    i: [2]T
+}
+struct World {
+    p: List[i32]
+    x_1: i64
+    more: N2
+}
+export "ab_x" fn g2(a: ref World) -> bool {
+    print(a.zork)
+    return 1
+}
+=== s12_export_world_x_16
+export "ab_ok" fn okay() {
+}
+struct N2 {
+    i: [2]EOF
+}
+struct N3[T] {
+    i: [2]T
+}
+struct World {
+    p: i32
+    x_1: i64
+    more: N2
+}
+export "ab_x" fn g2(a: mut World) -> bool {
+    print(a.zork)
+    return 1
+}
+=== s12_export_world_x_31
+export "ab_ok" fn okay() {
+}
+struct N2 {
+    i: [2]EOF
+}
+struct N3[T] {
+    i: [2]T
+}
+struct World {
+    p: List[i32]
+    x_1: i64
+    more: N2
+}
+fn g2(a: mut World) -> bool {
+    print(a.zork)
+    return 1
+}
+=== s12_export_world_x_40
+struct N2 {
+    i: [2]EOF
+}
+struct World {
+    p: []u8
+    x_1: i64
+    more: N2
+}
+export "ab_ok" fn okay(a: ref World) -> bool {
+    return a.x_1
+}
+=== s12_export_world_x_41
+struct N2 {
+    i: [2]EOF
+}
+struct World {
+    p: Pool[N2]
+    x_1: i64
+}
+export "ab_ok" fn okay(a: ref World) -> bool {
+    return a.x_1
+}
+export "ab_ok2" fn okay2(a: ref World) -> bool {
+    return a.p
+}
+=== s12_export_world_x_42
+struct N2 {
+    i: [2]EOF
+}
+struct World {
+    p: List[N2]
+    x_1: i64
+}
+export "ab_ok" fn okay(a: ref []World) -> bool {
+    return a[0].x_1
+}
+export "ab_ok2" fn okay2(n: i64, b: mut Arena) -> World {
+    return World{x_1: true}
+}
+export "ab_ok3" fn okay3(n: i64, b: mut Arena) -> World {
+    return World{p: alloc_list(mut b, n), x_1: true}
+}
+=== s12_copies_of_types_before_their_declarations
+struct Outer {
+    o: Option[Later[u8]]
+    r: Result[Later[u8], i32]
+    l: Later[Option[Later[i8]]]
+}
+struct Around[T] {
+    o: Option[Later[T]]
+    l: Later[Later[T]]
+}
+struct Later[T] {
+    data: [3]T
+    more: Last[T]
+}
+struct Last[T] {
+    name: str
+    t: [100]T
+}
+fn a(x: ref Outer) {
+    let v = x.o
+}
+fn b(x: ref Outer) {
+    let v = x.r
+}
+fn c(x: ref Outer) {
+    let v = x.l
+}
+fn e[T](x: ref Around[T]) {
+    let v = x.l
+}
+fn main() {}
+=== s12_small_types_before_their_declarations
+struct Outer {
+    o: Option[Later[u8]]
+    l: Later[Option[Later[i8]]]
+}
+struct Later[T] {
+    more: Last[T]
+}
+struct Last[T] {
+    t: T
+}
+fn a(x: ref Outer) {
+    let v = x.o
+    let w = x.l
+}
+fn b[T](x: ref Later[T]) {
+    let v = x.more
+}
+fn main() {}
+=== s12_managed_types_before_their_declarations
+struct Outer {
+    o: Option[Later[u8]]
+}
+struct Inner {
+    o: [2]Later[u8]
+    h: Handle[Later[u8]]
+}
+struct Later[T] {
+    p: List[T]
+}
+fn a(x: ref Later[u8]) {
+    let v = x
+}
+fn main() {}
+=== s12_too_large_types_before_their_declarations
+struct Outer {
+    h: Handle[Later[u8]]
+    o: Handle[Option[Later[i8]]]
+}
+struct Small[T] {
+    h: Handle[Later[T]]
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [9000000]T
+}
+fn a(x: ref Small[u8]) {
+}
+fn main() {}
+=== s12_right_types_before_their_declarations
+struct Outer {
+    h: Handle[Later[u8]]
+    o: Handle[Option[Later[i8]]]
+}
+struct Small[T] {
+    h: Handle[Later[T]]
+    k: Handle[Later[u8]]
+}
+struct Later[T] {
+    more: [2]Last[T]
+}
+struct Last[T] {
+    t: [8000000]T
+}
+fn a(x: ref Small[u8]) {
+}
+fn main() {}
+=== s12_is_none_drops_a_result
+fn f[T](a: ref Option[T]) {
+    if copy(a) is None {
+    }
+}
+fn g[T](a: ref Option[T]) {
+    if copy(a) is Some(v) {
+        print(1)
+    }
+}
+fn main() {
+    let y: Option[i32] = Some(1)
+    f(y)
+    let x: Option[Result[i32]] = None
+    f(x)
+}
+=== s12_growing_types_are_doubtful
+struct A[T] {
+    n: i32
+    b: Option[Handle[A[Option[T]]]]
+}
+struct B[T] {
+    n: i32
+    b: Option[Handle[B[T]]]
+}
+struct C[T] {
+    n: i32
+    b: Option[Handle[D[[2]T]]]
+}
+struct D[T] {
+    n: i32
+    b: Option[Handle[C[T]]]
+}
+fn a(x: ref A[i32]) -> bool {
+    return x.n
+}
+fn b(x: ref B[i32]) -> bool {
+    return x.n
+}
+fn c(x: ref C[i32]) -> bool {
+    return x.n
+}
+fn d(x: ref D[i32]) -> bool {
+    return x.n
+}
+fn e(x: ref D[i32]) -> bool {
+    return 1
+}
+fn main() {}
+=== s12_growing_types_alone_are_doubtful
+struct A[T] {
+    n: i32
+    b: Option[Handle[A[Option[T]]]]
+}
+fn a(x: ref A[i32]) -> bool {
+    return x.n
+}
+fn main() {}
+=== s12_swizzle_and_its_vector
+struct S {
+    v: Vec3
+    w: Vec2
+    x: f32
+}
+fn part_and(a: mut f32, b: ref Vec2) {
+}
+fn vec_and(a: mut Vec3, b: ref Vec2) {
+}
+fn part_part(a: mut f32, b: f32) {
+}
+fn use_a(s: mut S) {
+    part_and(mut s.v.x, s.v.yz)
+}
+fn use_b(s: mut S) {
+    part_and(mut s.v.x, s.v.xy)
+}
+fn use_c(s: mut S) {
+    part_and(mut s.v.x, s.w.xy)
+}
+fn use_d(s: mut S) {
+    vec_and(mut s.v, s.v.xy)
+}
+fn use_e(s: mut S) {
+    part_and(mut s.x, s.v.xy)
+}
+fn use_i(s: mut S) {
+    part_part(mut s.v.x, s.v.y)
+}
+fn use_j(s: mut S) {
+    part_part(mut s.v.x, s.v.x)
+}
+fn use_k(s: mut S) {
+    part_part(mut s.v.x, s.v.yz.x)
+}
+fn use_l(s: mut S) {
+    part_part(mut s.w.x, s.w.yy.x)
+}
+fn main() {}
+=== s12_unsure_in_parts
+struct Box[T] {
+    v: T
+}
+union Tree[T] {
+    Node(T)
+}
+struct Two[S, T] {
+    a: S
+    b: T
+}
+let n = n
+fn both[T](a: ref T, b: ref T) -> T {
+    return copy(a)
+}
+fn take(v: bool) {
+}
+fn literal(a: ref [n]u8) {
+    let x = Box{v: copy(a)}
+    take(x)
+}
+fn of_case(a: ref [n]u8) {
+    let x = Tree.Node(copy(a))
+    take(x)
+}
+fn second(a: ref [n]u8) {
+    let x = Two{a: copy(a), b: true}
+    take(x)
+}
+fn known_first(a: ref [n]u8, b: ref [2]u8) {
+    let x = both(b, a)
+    take(x)
+}
+fn known_second(a: ref [n]u8, b: ref [2]u8) {
+    let x = both(a, b)
+    take(x)
+}
+fn no_type(a: ref [n]u8, b: ref [2]u8) {
+    let x: bool = both(b, a)
+}
+fn main() {}
+=== s12_copies_of_unions_before_their_declarations
+struct Outer {
+    o: Option[Later[u8]]
+    u: Un[Later[u8]]
+    p: Un[Last[u8]]
+    h: Result[Un[Last[i8]], i32]
+}
+union Un[T] {
+    A(T)
+    B(Last[T])
+}
+struct Later[T] {
+    more: Last[T]
+    name: str
+}
+struct Last[T] {
+    t: T
+}
+struct Deep {
+    o: Option[Option[Mid[u8]]]
+    r: [2]Option[Mid[u8]]
+    m: Mid[u8]
+}
+struct Mid[T] {
+    a: Low[T]
+}
+struct Low[T] {
+    a: Lowest[T]
+}
+struct Lowest[T] {
+    a: [100]T
+}
+fn use_o(x: ref Outer) {
+    let v = x.o
+}
+fn use_u(x: ref Outer) {
+    let v = x.u
+}
+fn use_p(x: ref Outer) {
+    let v = x.p
+}
+fn use_h(x: ref Outer) {
+    let v = x.h
+}
+fn use_deep(x: ref Deep) {
+    let v = x.o
+}
+fn use_more(x: ref Deep) {
+    let v = x.r
+}
+fn use_mid(x: ref Deep) {
+    let v = x.m
+}
+fn main() {}
+=== s12_copy_of_distinct
+let first: Handle[Stack[f32]] = zeroed()
+type Pix = distinct i32
+struct Stack[T] {
+    amount: Pix
+}
+let second: i8 = copy(copy(long))
+let long: Stack[f32] = Stack{amount: 0}
+fn main() {}
+=== s12_copy_of_distinct_after
+type Pix = distinct i32
+struct Stack[T] {
+    amount: Pix
+}
+fn f(a: ref Stack[u8]) {
+    let b = copy(a)
+}
+fn main() {}
+=== s12_arena_is_none
+fn of_user(a: mut Arena) {
+}
+fn zeros() {
+    let p: []u8 = alloc_zeroed(mut None, 1)
+}
+fn filled_ones() {
+    let p = alloc_filled(mut Ok, 1, 2)
+}
+fn lists() {
+    let p: List[i32] = alloc_list(mut None, 1)
+}
+fn pools() {
+    let p: Pool[i32] = alloc_pool(mut Ok, 1)
+}
+fn strings() {
+    let p = copy_string(mut None, "a")
+}
+fn users() {
+    of_user(mut None)
+}
+fn others() {
+    let v: i32 = 1
+    let p: []u8 = alloc_zeroed(mut v, 1)
+}
+fn main() {}
+=== s12_long_calls
+struct Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+    n: u8
+}
+struct L[A, B, C] {
+    a: A
+    b: B
+}
+union U[A, B, C] {
+    One(L[A, B, C])
+    Two(L[B, A, C])
+}
+struct H[A, B] {
+    one: L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+    two: Option[B]
+}
+fn two[A, B](a: ref A, v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]) -> B {
+    return copy(v.b)
+}
+fn back[A, B](v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: ref A) -> A {
+    return copy(v.a)
+}
+fn make[A, B](a: A, b: B) -> L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] {
+    return L{a: copy(a), b: copy(b)}
+}
+let n: i64 = zork
+fn f0(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, v)
+}
+fn f1(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, w)
+}
+fn f2(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(a, w)
+}
+fn f3(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, v)
+}
+fn f4(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(b, w)
+}
+fn f5(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(b, w)
+}
+fn f6(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(a, v)
+}
+fn f7(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(zork, v)
+}
+fn f8(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, zork)
+}
+fn f9(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: u8 = back(v, a)
+}
+fn f10(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: u8 = back(v, b)
+}
+fn f11(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = back(w, b)
+}
+fn main() {}
+=== s12_long_rest
+struct Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+    n: u8
+}
+struct L[A, B, C] {
+    a: A
+    b: B
+}
+union U[A, B, C] {
+    One(L[A, B, C])
+    Two(L[B, A, C])
+}
+struct H[A, B] {
+    one: L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+    two: Option[B]
+}
+fn two[A, B](a: ref A, v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]) -> B {
+    return copy(v.b)
+}
+fn back[A, B](v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: ref A) -> A {
+    return copy(v.a)
+}
+fn make[A, B](a: A, b: B) -> L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] {
+    return L{a: copy(a), b: copy(b)}
+}
+let n: i64 = zork
+fn f0(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = back(zork, b)
+}
+fn f1(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two([a], x)
+}
+fn f2(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = back(x, a)
+}
+fn f3(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let h: H[u8, i8] = H{one: make(a, b), two: Some(b)}
+}
+fn f4(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let h: H[u8, i8] = H{one: make(b, b), two: Some(b)}
+}
+fn f5(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let h = H{one: v, two: Some(a)}
+}
+fn f6(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let h = H{one: w, two: None}
+}
+fn f7(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let u = U.One(v)
+    let r: bool = u
+}
+fn f8(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let u: U[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] = U.Two(v)
+}
+fn f9(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let u: U[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] = U.Two(make(b, a))
+}
+fn main() {}
+=== s12_long_turned
+struct Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+    n: u8
+}
+struct L[A, B, C] {
+    a: A
+    b: B
+}
+union U[A, B, C] {
+    One(L[A, B, C])
+    Two(L[B, A, C])
+}
+struct H[A, B] {
+    one: L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+    two: Option[B]
+}
+fn two[A, B](a: ref A, v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]) -> B {
+    return copy(v.b)
+}
+fn back[A, B](v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: ref A) -> A {
+    return copy(v.a)
+}
+fn make[A, B](a: A, b: B) -> L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] {
+    return L{a: copy(a), b: copy(b)}
+}
+let n: i64 = zork
+fn f0(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = back(w, b)
+}
+fn f1(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: u8 = back(v, b)
+}
+fn f2(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: u8 = back(v, a)
+}
+fn f3(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, zork)
+}
+fn f4(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(zork, v)
+}
+fn f5(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(a, v)
+}
+fn f6(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(b, w)
+}
+fn f7(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(b, w)
+}
+fn f8(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, v)
+}
+fn f9(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: bool = two(a, w)
+}
+fn f10(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, w)
+}
+fn f11(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref L[i8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], x: ref L[[n]u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: u8, b: i8) {
+    let r: i8 = two(a, v)
+}
+fn main() {}
+=== s12_long_right
+struct Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+    n: u8
+}
+struct L[A, B, C] {
+    a: A
+    b: B
+}
+union U[A, B, C] {
+    One(L[A, B, C])
+    Two(L[B, A, C])
+}
+struct H[A, B] {
+    one: L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+    two: Option[B]
+}
+fn two[A, B](a: ref A, v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]) -> B {
+    return copy(v.b)
+}
+fn back[A, B](v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: ref A) -> A {
+    return copy(v.a)
+}
+fn make[A, B](a: A, b: B) -> L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] {
+    return L{a: copy(a), b: copy(b)}
+}
+fn main() {
+    let v = make(1, 2.5)
+    let w = make(true, 2)
+    print(two(1, v))
+    print(back(w, false))
+    let h = H{one: w, two: Some(7)}
+    print(h.one.b + two(true, h.one))
+    let u = U.Two(make(3, h.one.a))
+    match u {
+        U.One(l) {
+            print(l.a)
+        }
+        U.Two(l) {
+            print(l.a)
+        }
+    }
+}
+=== s12_long_lists
+struct Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+    n: u8
+}
+struct L[A, B, C] {
+    a: A
+    b: B
+}
+union U[A, B, C] {
+    One(L[A, B, C])
+    Two(L[B, A, C])
+}
+struct H[A, B] {
+    one: L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+    two: Option[B]
+}
+fn two[A, B](a: ref A, v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]) -> B {
+    return copy(v.b)
+}
+fn back[A, B](v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: ref A) -> A {
+    return copy(v.a)
+}
+fn make[A, B](a: A, b: B) -> L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] {
+    return L{a: copy(a), b: copy(b)}
+}
+union V[A, B] {
+    One(L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa])
+    Other(B)
+}
+fn main() {
+    let g: Option[H[u16, u32]] = None
+    let h: Option[H[u8, i8]] = None
+    let i: Option[H[i64, i64]] = None
+    if g is None {
+        print(1)
+    }
+    if h is None {
+        print(2)
+    }
+    if i is None {
+        print(3)
+    }
+    let a: V[i64, i64] = V.One(make(1, 2))
+    let b: V[bool, f64] = V.One(make(true, 2.5))
+    match a {
+        V.One(l) {
+            print(l.b)
+        }
+        V.Other(o) {
+            print(o)
+        }
+    }
+    match b {
+        V.One(l) {
+            print(l.b)
+        }
+        V.Other(o) {
+            print(o)
+        }
+    }
+}
+=== s12_long_lists_wrong
+struct Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+    n: u8
+}
+struct L[A, B, C] {
+    a: A
+    b: B
+}
+union U[A, B, C] {
+    One(L[A, B, C])
+    Two(L[B, A, C])
+}
+struct H[A, B] {
+    one: L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+    two: Option[B]
+}
+fn two[A, B](a: ref A, v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]) -> B {
+    return copy(v.b)
+}
+fn back[A, B](v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], a: ref A) -> A {
+    return copy(v.a)
+}
+fn make[A, B](a: A, b: B) -> L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] {
+    return L{a: copy(a), b: copy(b)}
+}
+union V[A, B] {
+    One(L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa])
+    Other(B)
+}
+fn give[A, B](a: ref A, b: ref B) -> Option[[2]L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]] {
+    return None
+}
+fn f(v: L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], b: ref [9000000]u8) {
+    let a: V[u8, i8] = V.One(v)
+}
+fn g(v: L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]) {
+    let a: V[i8, i8] = V.One(v)
+}
+fn h(b: ref [9000000]u8) {
+    let n = give(1, 2)
+    let o = give(1, b)
+}
+fn main() {
+}
+=== s12_part_over_two_types
+struct Pair[A, B] {
+    a: A
+    b: B
+}
+fn same[T](v: ref Pair[Option[T], Option[T]]) -> T {
+    for {}
+}
+fn deep[T](v: ref Pair[Pair[Handle[T], i8], Option[Pair[Handle[T], i8]]]) -> T {
+    for {}
+}
+fn f1(v: ref Pair[Option[u8], Option[i8]]) {
+    let x = same(v)
+}
+fn f2(v: ref Pair[Option[u8], Option[u8]]) {
+    let x: bool = same(v)
+}
+fn f3(v: ref Pair[Pair[Handle[u8], i8], Option[Pair[Handle[i8], i8]]]) {
+    let x = deep(v)
+}
+fn f4(v: ref Pair[Pair[Handle[u8], i8], Option[Pair[Handle[u8], i8]]]) {
+    let x: bool = deep(v)
+}
+fn main() {}
+=== s12_long_two_types
+struct Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
+    n: u8
+}
+struct L[A, B, C] {
+    a: A
+    b: B
+}
+fn first[A, B](v: ref L[A, B, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref B) -> A {
+    return copy(v.a)
+}
+fn second[A, B](v: ref L[B, A, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: ref A) -> A {
+    return copy(v.b)
+}
+fn f0(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: i8) {
+    let r: u8 = first(v, w)
+}
+fn f1(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: i8) {
+    let r: i8 = second(v, w)
+}
+fn f2(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: i8) {
+    let r: i8 = first(v, w)
+}
+fn f3(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], w: i8) {
+    let r: u8 = second(v, w)
+}
+fn main() {}
+=== s12_unknown_argument_of_call
+struct Wide {
+    p: List[u8]
+    a: [16777216]u8
+}
+fn any[C, Of](next: Of, z: ref C) -> Of {
+    for {}
+}
+fn known[C](next: ref C) -> bool {
+    for {}
+}
+fn f(w: ref u8) {
+    let y: bool = any(u8(1), w)
+}
+fn g() {
+    let y: bool = any(u8(1), zork)
+}
+fn h(w: ref Zork) {
+    let y: bool = any(u8(1), w)
+}
+fn i(w: ref Zork) {
+    let y: u8 = known(w)
+}
+fn j(w: ref u8) {
+    let y: u8 = known(w)
+}
+fn k(w: ref Wide) {
+    let y: bool = any(u8(1), w)
+}
+fn main() {}
+=== s12_circle_length
+struct Bag {
+    p: Pool[i16]
+    added: [n]u8
+}
+let n: Handle[Box[i16]] = zork
+struct Box[T] {
+    added: [2]Box[T]
+}
+struct Box2[T] {
+    a: Handle[Bag]
+}
+fn main() {}
+=== s12_circle_length_plain_use
+struct Bag {
+    p: Pool[i16]
+    added: [n]u8
+}
+let n: Handle[Box[i16]] = zork
+struct Box[T] {
+    added: [2]Box[T]
+}
+struct Box2 {
+    a: Handle[Bag]
+}
+fn main() {}
+=== s12_no_circle_length
+struct Bag {
+    p: Pool[i16]
+    added: [n]u8
+}
+let n: Handle[Box[i16]] = zork
+struct Box[T] {
+    added: T
+}
+struct Box2 {
+    a: Handle[Bag]
+}
+fn main() {}
+=== s12_circle_constant_handle
+let c: Handle[Box[bool]] = u16(1) < 7
+fn l() {
+    c = zeroed()
+}
+struct Box[T] {
+    h: Option[Handle[Box[T]]]
+    added: [2]Box[T]
+}
+fn main() {}
+=== s12_circle_constant
+let c: Handle[Box[bool]] = true
+fn l() {
+    c = zeroed()
+}
+struct Box[T] {
+    added: [2]Box[T]
+}
+fn main() {}
+=== s12_circle_constant_plain
+let c: Handle[Box] = true
+fn l() {
+    c = zeroed()
+}
+struct Box {
+    added: [2]Box
+}
+fn main() {}
+=== s12_circle_two
+struct Table[N] {
+    p: Pool[N]
+    added: Table[i32]
+}
+struct Grid {
+    added: []Table[u8]
+}
+struct Bag {
+    xs: List[[1]u32]
+    g: Grid
+    low: V
+}
+union V {
+    Added(Result[i32, V])
+}
+fn main() {}
+=== s12_circle_list
+struct Table[N] {
+    p: Pool[N]
+    added: Table[i32]
+}
+struct Grid {
+    added: List[Table[u8]]
+}
+fn f(g: Grid) {}
+fn main() {}
+=== s12_no_circle_unknown_field
+struct Table[N] {
+    p: Pool[N]
+    added: Zork
+}
+struct Grid {
+    added: []Table[u8]
+}
+struct Bag {
+    g: Grid
+}
+fn main() {}
+=== s12_unsure_call_two
+let n: i64 = zork
+struct Q[A, B] {
+    a: A
+    b: B
+}
+fn f[T, S](a: ref Option[S], b: ref Q[[n]T, i32]) -> Option[S] {
+    return None
+}
+fn g(a: ref Option[i8], b: ref Q[[n]u8, i32]) {
+    let r: Option[u8] = f(a, b)
+}
+fn main() {}
+=== s12_unsure_call_option
+let n: i64 = zork
+fn f[T, S](a: ref S, b: ref Option[[n]T]) -> Option[S] {
+    return None
+}
+fn g(a: ref i8, b: ref Option[[n]u8]) {
+    let r: Option[u8] = f(a, b)
+}
+fn main() {}
+=== s12_unsure_call_array
+let n: i64 = zork
+struct Q[A] {
+    a: A
+}
+fn f[T, S](a: ref S, b: ref [n]T) -> S {
+    return copy(a)
+}
+fn g(a: ref i8, b: ref [n]u8) {
+    let r: u8 = f(a, b)
+}
+fn main() {}
+=== s12_unsure_use_written
+let n: i64 = zork
+struct G[T] {
+    a: [n]T
+    b: T
+}
+fn f(a: ref [n]u8, b: u8) {
+    let r = G{a: a, b: b}
+}
+fn g(a: ref [n]u8, b: u8) {
+    let r: G[u8] = G{a: a, b: b}
+}
+fn h(a: ref [2]u8, b: ref [2]u8) {
+    let r = H{a: a, b: b}
+}
+struct H[T] {
+    a: T
+    b: [n]u8
+}
+fn take[T](a: [n]T, b: [2]u8) {
+}
+fn i(a: ref [n]u8, b: ref [2]u8) {
+    take(a, copy(b))
+}
+fn j(a: ref [n]u8, b: ref [2]u8) {
+    take(copy(a), b)
+}
+union W[T] {
+    Full([n]T)
+    Other(T)
+}
+fn k(a: ref [n]u8) {
+    let w = W.Full(a)
+}
+fn main() {}
+=== s12_unsure_use_settled
+let n: i64 = zork
+struct G[T] {
+    a: T
+}
+fn id[T](v: T) -> T {
+    return v
+}
+fn two[T](v: T, w: T) {
+}
+fn f(a: ref [n]u8) {
+    let r = G{a: a}
+}
+fn g(a: ref [n]u8) {
+    let r = id(a)
+}
+fn h(a: ref [n]u8, b: ref [2]u8) {
+    two(a, copy(b))
+}
+fn i(a: ref [n]u8, b: ref [2]u8) {
+    two(copy(a), b)
+}
+fn j(a: ref [n]u8, b: ref [2]u8) {
+    two(b, copy(a))
+}
+fn k(a: ref Option[[n]u8]) {
+    let r = id(a)
+}
+union W[T] {
+    Full(T)
+}
+fn l(a: ref [n]u8) {
+    let r = W.Full(a)
+}
+fn main() {}
+=== s12_unsure_use_shape
+let n: i64 = zork
+fn ten[T](v: [n]T) {
+}
+fn opt[T](v: Option[[n]T]) {
+}
+fn f(a: ref [2]u8) {
+    ten(a)
+}
+fn g(a: ref Option[[2]u8]) {
+    opt(a)
+}
+fn h(a: ref Option[[n]u8]) {
+    opt(a)
+}
+fn i(a: ref [n]Option[[2]u8]) {
+    ten(a)
 }
 fn main() {}
