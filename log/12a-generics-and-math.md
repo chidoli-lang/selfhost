@@ -4,7 +4,7 @@
 unions, and `Vec2`, `Vec3`, `Vec4` with the functions that need no lanes. Maps and columns are the second half. The author had written none of
 the steps before and had not seen that work.
 
-Start 11:50, first code 12:12, end @END@ (JST), with a pause from 15:28 to 17:10 because the machine was restarted. The blocks are between notes and commits:
+Start 11:50, first code 12:12, end 20:08 (JST), with a pause from 15:28 to 17:10 because the machine was restarted. The blocks are between notes and commits:
 
 | Block | Time | Mostly |
 | --- | --- | --- |
@@ -14,9 +14,9 @@ Start 11:50, first code 12:12, end @END@ (JST), with a pause from 15:28 to 17:10
 | Grids, limits, wrong versions, and their repairs; documents | 66 min | Testing with repairs |
 | New limit programs, and the repair of what the independent check found | 60 min | Testing with repairs |
 | After the pause: open questions, speed and memory, this log, and the run over everything | 65 min | Testing; most of it was waiting |
-| Repairs after a review, and the run over everything again | @L@ min | Testing with repairs; most of it was waiting |
+| Repairs after a review, and the run over everything again | 113 min | Testing with repairs; most of it was waiting |
 
-So about 22 minutes were reading and design, 66 writing, and @T@ testing with repairs. **Testing and repairs took more time than all the
+So about 22 minutes were reading and design, 66 writing, and 304 testing with repairs. **Testing and repairs took more time than all the
 rest**, and the worst bug was found in the last third of it.
 
 ## What was written
@@ -174,6 +174,9 @@ What was added against it:
 The second comparison found four more programs, all with many errors. One was a bug, and its cause was again the order: the new tests turned the declarations, but no grid had a distinct type in a
 generic one with a `copy` too much. Three are the open questions below.
 
+The last comparison was made on `566609c` with new seeds: 1,500 programs of modules and 1,500 libraries without a difference, and 2 of 2,000 single files. Both differ only in the number of errors after
+the 20th, by one. Each was made shorter by a script, and each is explained by one place where the specification can be read in two ways (below): without that place the numbers are the same.
+
 ## Wrong versions of the compiler
 
 97 versions, each with one change in the new code, were built one at a time and compared with the right compiler on programs that this repository has or makes. 5 of them could not be made any more at the end,
@@ -242,7 +245,7 @@ Of the others, several were caught only after a new test; how many was not count
   Here it reports E4011 and E5003 at `c = `, but only E4011 if `Box` has no `[T]`. This compiler reports only E4011 in both. The same is seen with a field
   `[]Table[u8]` where `Table` has a `Pool` in it and is in a circle (E4020 and E4030 in the structs and functions around it), and with such a constant as the length of an array (E4005; the sentence
   "Which errors a declaration has is decided here as 13.3 says, before any name counts as doubtful" makes it depend on whether E4010 needs the value or only the type). It explains three programs
-  of the independent comparisons. The code was not changed to match: by 13.3 a use should not differ from a struct without type parameters.
+  of the earlier independent comparisons. The code was not changed to match: by 13.3 a use should not differ from a struct without type parameters.
 - **The type of a call when a type parameter is unknown but the result does not name it.** 24.4, point 5: "The result has the result type with the settled types in it".
 
   ```
@@ -275,6 +278,25 @@ Of the others, several were caught only after a new test; how many was not count
   ```
 
   `T` is settled by `a`. This compiler reports E4001 at `last` and E7003; the official one only E7003. 24.4 does not say what such an argument settles. These programs are not in the fixed comparison of the repository.
+  The last random comparison found one more program of this kind: `any_200[C, Of, Value2](next: Of, z: ref C, ..) -> Of` in a `match`, where the argument for `z` comes from a literal of a struct
+  with E4012. This compiler takes the result as known and reports E4005 for a case that is not there.
+- **An array type with an unknown element type, as the result of a generic function or the field of a generic struct.**
+
+  ```
+  struct Plain {
+  }
+  fn arr[T](v: ref T) -> [3]Plain {
+      for {}
+  }
+  fn g() {
+      let y: bool = arr(1)
+  }
+  fn main() {}
+  ```
+
+  `Plain` has E4013, so what its name gives is unknown (17.2). The official compiler reports E4001 at `arr` too. It does not if `arr` has no type parameter, and not for a parameter `v: ref [3]Plain`. With
+  `-> Plain` or `-> Option[[3]Plain]` it reports nothing else in either case. By 13.3 "anything that needs an unknown one is itself unknown", so this compiler gives only E4013. 13.3 names types "written with
+  brackets that has an unknown type in it", but does not say whether `[3]Plain` is one. Found by the last random comparison, in the count after the 20th error. Not changed.
 - **A circle of 5.4 with `List[Q[A]]`**, where `Q` is managed: no E4020 from the official compiler, but one for the same circle without type parameters.
 - 13.3 allows more than one order of errors in one declaration, and the official order had to be found by trying: a size (E4012) comes before a missing `copy` (E6001), a
   cycle of a constant (E7003) before all others, a wrong number of types in brackets (E4032) before the circle it would make. A
@@ -284,19 +306,17 @@ Of the others, several were caught only after a new test; how many was not count
 ## Speed and memory
 
 Apple M5, macOS 27.2.1, processor time (user and system), medians of 31 runs, in turns forward and backward. Both are built by the official v0.6.1. The machine was busy: the
-load was 5.5 to 7.8. The middle half of the runs was about 4 ms wide.
+load was 21 to 25. The middle half of the runs was 7 to 13 ms wide, which is more than most of the differences.
 
 - `one`: a single file of 1.74 MB. Its C has 7.5 MB. `many`: 140 modules, with 6.5 MB of C. Neither has a generic declaration.
 - `uses`: 1.18 MB of generic functions and their uses, with 11.0 MB of C. The version before cannot compile it.
 
 | Version | `one` | `many` | `uses` | Peak memory `one` | `many` | `uses` |
 | --- | --- | --- | --- | --- | --- | --- |
-| Before (`c7884c8`) | 64.0 ms | 73.5 ms | | 53.7 MB | 47.6 MB | |
-| Now | 69.6 ms | 77.6 ms | 106.8 ms | 53.4 MB | 46.9 MB | 90.8 MB |
-| Before, `--check` | 38.4 ms | 52.4 ms | | 44.5 MB | 39.6 MB | |
-| Now, `--check` | 42.1 ms | 56.3 ms | 66.5 ms | 45.1 MB | 39.9 MB | 79.1 MB |
-
-**A program without generic declarations takes 6 to 10 % longer than before**, and the same memory. The cause was not looked for. About 4 ms are in the checks, in both programs.
+| Before (`c7884c8`) | 76.5 ms | 91.1 ms | | 53.7 MB | 47.6 MB | |
+| Now | 83.5 ms | 94.7 ms | 129.1 ms | 53.4 MB | 46.9 MB | 90.8 MB |
+| Before, `--check` | 48.5 ms | 63.5 ms | | 44.5 MB | 39.6 MB | |
+| Now, `--check` | 50.8 ms | 67.3 ms | 82.1 ms | 45.2 MB | 39.9 MB | 79.1 MB |
 
 On Linux (x86-64, clang 21, the machine had nothing else to do, load below 1), the same files and 31 runs:
 
@@ -307,7 +327,8 @@ On Linux (x86-64, clang 21, the machine had nothing else to do, load below 1), t
 | Before, `--check` | 58.4 ms | 61.5 ms | | 44.1 MB | 38.9 MB | |
 | Now, `--check` | 61.8 ms | 65.2 ms | 95.0 ms | 44.6 MB | 39.2 MB | 77.8 MB |
 
-There it is 4 to 6 % longer. These numbers are the better ones, since the other machine was busy.
+**A program without generic declarations takes 4 to 6 % longer than before**, and the same memory. The cause was not looked for. 3 to 4 ms are in the checks, in both programs. These numbers
+are the better ones, since the other machine was busy.
 
 ## Tests
 
