@@ -24,7 +24,7 @@ fast cores. Both are built by the same official compiler. "Before" is step 12 wi
 - `one`: a single file of 2.1 MB with 561,000 tokens and 270,000 nodes. `many`: the same kind of source in 201 modules. Both are made from the modules of `src/`.
 - `src`: the compiler itself, 0.73 MB.
 
-The modules in Chidoli have 40 lines more than before, 59 of them in `bodies.chi`, which took the walks out of four others. `compile.c` has 12 more.
+The modules in Chidoli have 40 lines more than before, 59 of them in `bodies.chi`, which took the walks out of four others. `compile.c` has 36 more.
 
 ## What was kept
 
@@ -101,7 +101,8 @@ What the checks of the language cost in all was not measured: a build without th
 ## Errors, bugs and what is hard to read
 
 - Errors of the official compiler for code that was right: none was noted.
-- Bugs: one, in the C. `scandir` is not declared with `-std=c11` alone, and the C compiler said so. The quadratic search in the directory was older, and
+- Bugs: one, in the C, found by review. The directory was read with `scandir`, which does not promise to report an error after some of the
+  entries, so a module could have been reported as missing. It is a loop over `readdir` with one sort now. The quadratic search in the directory was older, and
   was found by the programs of two sizes, not by a profile of the large inputs.
 - Hard to read: whether a list is filled before a walk needs it. `bodies.chi` does in one walk what four did after each other, so each of the four must not
   need what another one finds later in the same walk. The language has no way to say so, and only the tests check it.

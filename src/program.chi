@@ -94,8 +94,8 @@ pub struct Fact {
     //   the fields, or `nothing` for a length and for a field or a case that repeats a name, or
     //   `symbol_rows` for the rows of a pool and `symbol_swizzle` for letters of a vector;
     // - a type argument as it is written: the type parameter that it stands for, a row of `types`;
-    // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
-    //   there, or `nothing`.
+    // - a `let` or `var`, from bodies.chi on: its number among the variables of its function that
+    //   flow.chi follows, or `nothing`.
     symbol: i32
     // Its value in a constant expression, a row of `values`, or `nothing`. Few nodes have one.
     value: i32
@@ -119,7 +119,8 @@ pub struct Fact {
     // - a call, a struct or an array literal, before its type is known: its shape is wrong, so
     //   its parts are not checked against anything;
     // - the declaration of a constant: it has an error, or is in a cycle;
-    // - a type: it is in the brackets of a `Pool` or a `Handle` (order.chi).
+    // - a type in a struct or a union: it is or is in the type of the elements of a slice, a `List`, a
+    //   `Pool` or a `Handle` (order.chi). Nothing asks for it elsewhere, so it is not set there.
     bad: bool
     // An error in this expression itself, or a doubtful name (17.2), leaves it without a type.
     // The type of one that is only unknown, such as a local without a type, does not take away

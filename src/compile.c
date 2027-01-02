@@ -1,7 +1,7 @@
 /* compile [--library | --check | --header] <file>: writes the C of a Chidoli program or library, only its
    errors, or the header of a library, or why there is none (docs/compiler.md). Files, memory and the stack are here, everything else is in
    compile_main.chi. */
-/* For `scandir`. */
+/* For `strdup`. */
 #define _POSIX_C_SOURCE 200809L
 
 #include <dirent.h>
@@ -93,24 +93,48 @@ static int read_file(const char *name) {
   return result;
 }
 
-static int by_name(const struct dirent **one, const struct dirent **other) {
-  return strcmp((*one)->d_name, (*other)->d_name);
+/* The names in the directory of the program, sorted. */
+static char **entries;
+static size_t entry_count;
+
+static int by_name(const void *one, const void *other) {
+  return strcmp(*(char *const *)one, *(char *const *)other);
 }
 
-/* Compares a name with that of an entry. */
-static int match_entry(const void *name, const void *entry) {
-  return strcmp(name, (*(struct dirent *const *)entry)->d_name);
+/* Reads the directory. Gives 0, or -1 with `errno`, also for an error after some of the entries: `scandir` does not
+   promise that, and a module that was not seen would be reported as missing. */
+static int read_directory(const char *directory) {
+  DIR *open = opendir(directory);
+  if (open == NULL) return -1;
+  size_t room = 0;
+  struct dirent *entry;
+  while (errno = 0, (entry = readdir(open)) != NULL) {
+    if (entry_count == room) {
+      room = room == 0 ? 64 : room * 2;
+      char **more = realloc(entries, room * sizeof *more);
+      if (more == NULL) break;
+      entries = more;
+    }
+    entries[entry_count] = strdup(entry->d_name);
+    if (entries[entry_count] == NULL) break;
+    ++entry_count;
+  }
+  int error = errno;
+  closedir(open);
+  errno = error;
+  if (error != 0) return -1;
+  if (entry_count > 0) qsort(entries, entry_count, sizeof *entries, by_name);
+  return 0;
 }
 
 /* Whether the directory of the program has an entry with exactly this name (23.2): opening the file would not tell,
    where the file system does not see the difference between `a` and `A`. The directory is read once, since each module
-   asks. Gives 1 or 0, or -1 for a directory that cannot be read. */
+   asks. Gives 1 or 0, or -1 for a directory that cannot be read, which ends the program. */
 static int has_entry(const char *directory, const char *name) {
-  static struct dirent **entries;
-  static int count = -1;
-  if (count < 0) count = scandir(directory, &entries, NULL, by_name);
-  if (count < 0) return -1;
-  return bsearch(name, entries, (size_t)count, sizeof *entries, match_entry) != NULL;
+  static int is_read;
+  if (!is_read && read_directory(directory) != 0) return -1;
+  is_read = 1;
+  return entry_count > 0 && bsearch(&name, entries, entry_count, sizeof *entries, by_name) != NULL;
 }
 
 /* Reads the file of an imported module, if there is one. */
