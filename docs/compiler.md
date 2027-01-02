@@ -34,11 +34,11 @@ step that brings what they protect, not a step of their own.
 | 9 | Modules, exported functions and libraries. Then the compiler compiles `src/`. The sections "Several files", "What the program does" and "Functions that become parts of others" say what was decided at the start. |
 | After 9 | The mark `@noalloc` (29), also before an exported function. Before an external function it stays `unsupported`, as that is |
 | 10 | [A judgement](../log/10-judgement.md) |
-| 11 | v0.6.1: lists and slices as fields of a struct (38), also in worlds (38.7), and the texts that it settled: what has no type (13.3, 17.2), the new rule for inlining (11.8). Not in saves (38.5), attempts (38.6), generic structs, maps and columns, which are not taken in |
+| 11 | v0.6.1: lists and slices as fields of a struct (38), also in worlds (38.7), and the texts that it settled: what has no type (13.3, 17.2), the new rule for inlining (11.8). Not in saves (38.5), attempts (38.6), maps and columns, which are not taken in |
+| 12, first half | Generic functions, structs and unions (24), also with managed structs, `drop` (37.1), `@noalloc`, and beside exports. `Vec2`, `Vec3`, `Vec4` with their operators and swizzles, `dot`, `cross` and `sqrt` for numbers (22) |
 
-Not taken in: generic functions and types, maps, lanes, vectors and the functions of
-section 22, columns, resources, external functions, `clock_ns`, saves, bytes, attempts, recording and
-replaying, and leaving out proved checks (30). `src/` uses none of these. A step may
+Not taken in: maps, columns, lanes with their form of `sqrt`, resources, external functions, `clock_ns`, saves, bytes, attempts,
+recording and replaying, and leaving out proved checks (30). `src/` uses none of these. A step may
 move a feature to a later one, and says so here.
 
 ## What the program does
@@ -333,13 +333,13 @@ the source. The text of the C has at most 360 bytes for each node, and the names
 function gets a copy of its nodes and of the facts about them, in which the types of this use stand in the place of the type
 parameters, and a row in the list of the declarations. All that comes after the checks (costs, the choice of 11.8, the C)
 then sees functions without type parameters only, and is the same code as before. The declaration that was copied is a
-`template`, and these passes leave it out. 24.6 limits all uses to 1,000,000 tokens, so the copies are limited too.
+*generic row*, and these passes leave it out. 24.6 limits all uses to 1,000,000 tokens, so the copies are limited too.
 
 | What | Choice | Reason |
 | --- | --- | --- |
-| Lists of type arguments | A tree in the table `lists`: a row stands for a declaration with its first arguments, and knows the row before it and the last argument. It is found by the row before it and this argument in a table of pairs. A whole list is a row, and that row is the use | Two uses are the same if their numbers are, whatever the number of arguments. A row can tell the type or the function that was made for it |
+| Lists of type arguments | A tree in the table `types`, where each row has the form `form_given`: it stands for a declaration with its first arguments, and knows the row before it and the last argument. It is found by the row before it and this argument in the table of pairs that finds arrays too. A whole list is a row, and that row is the use | Two uses are the same if their numbers are, whatever the number of arguments. A row can tell the type or the function that was made for it. In `types`, a walk through a type goes through its arguments with the same code |
 | Generic types | The row of the declaration is its type with its own parameters as the arguments. Each other list of arguments has a row in `types` with its own fields, which are made by putting in the arguments when something looks into the type for the first time | Most types are only passed on. `Handle[Chain[T]]` needs no field of `Chain` |
-| Size | A new type has the mark `waits`. Its size is found when it is asked for, from the parts on, without calls. A type with a type parameter in it has no size, and is never asked | The declaration of a type in a handle may not be finished when the type is named. A chain of types can be as long as the file |
+| Size | A type that is made before its fields are known has the mark `waits`. Its size is found when it is asked for, from the parts on, without calls. A type with a type parameter in it has no size, and is never asked | The declaration of a type in a handle may not be finished when the type is named. A chain of types can be as long as the file |
 | What is known without the fields | For each type parameter whether its declaration contains it (24.2), and for each declaration whether it needs `copy` whatever its arguments are. So the need for `copy` of `Pair[i32, T]` follows from the arguments | The fields can take 2^39 types (the example with `S0` in 24.6) |
 | Putting in | `generics.put_in` walks a type with a list as its stack, and keeps what it found in the row of the type, with the number of this walk | A type can be as deep as the file, and a type that stands in it at two places would be walked twice at each level |
 | Type arguments of a call (24.4) | Each open call has its type parameters on one stack in the facts, `none` for one that is not settled, unknown after an error. An expression leaves before the one around it goes on, so the top of the stack is always that of the call that is asked about | A call can have 100,000 calls inside each other |
@@ -361,12 +361,30 @@ stands has no size there, so 5.6 and the frame cost wait for the uses. Phase 7 c
 uses, as many for what the bodies look into, and as many for sizes that are asked for before phase 7. A size beyond that is not found, and
 24.6 lets the E4012 go then, because E9001 follows. The room is asked for and not touched, so a small program does not pay for it.
 
+`test/limits_generics.sh` makes a program on both sides of each limit. The longest of them take 0.2 s and 91 MB. The C can be
+much larger than the source: 16,383 types, each of which has a name of two letters and two cases, are 8 MB. The names of copies count for its
+capacity, and a string in a generic function stands once in the C, for all copies: with one in each, 1 MB of source
+could become some GB.
+
 **C.** A use has the name `chdg_<n>_<name>` with the number of its declaration row or its type row (24.9). A use is one function for 11.8 and for
 the budget of the stack. Two copies of one call are one call in the program for 11.8, so each copy knows how far its nodes
 are from the first ones.
 
 **Modules.** A generic declaration belongs to its module as any other, and its uses too, whoever names them. So the text
 of the function is checked with what is visible there, and the types of a use are not asked whether they are visible (23.6).
+
+### Vectors
+
+`Vec2`, `Vec3` and `Vec4` are structs for all passes: the first three after the primitive types, with the fields `x`, `y`, `z`, `w`. So their
+literals, their fields as places, `copy`, parameters and sizes needed no code. Three things did:
+
+- **Operators.** The type of `v * f` is found by `expressions.math_type`. A literal beside a vector is an `f32` for `*` and `/`, whatever stands first.
+  In C, `data.write_vector_operation` computes one field after the other from operands that were evaluated before. The C has no vectors of the
+  processor: the C compiler makes them where it can, and the bits are the same, since each field has one operation that is rounded
+  once (`-ffp-contract=off`).
+- **Swizzles.** `v.zyx` is a member whose `symbol` says that it is none of a struct. Only its letters in the source are kept.
+  It is a value, never a place.
+- **Order.** `dot` is `x*x + y*y + z*z` from the left and `cross` as 22 writes it, so that the bits are those of the official compiler.
 
 ## What is recorded
 
