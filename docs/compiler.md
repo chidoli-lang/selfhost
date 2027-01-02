@@ -326,6 +326,48 @@ Not taken over is the form of 35.10 for few parameters, which come in registers.
 **Memory.** As in the [formatter](design.md#data), every capacity follows from the length of
 the source. The text of the C has at most 360 bytes for each node, and the names.
 
+### Generic declarations
+
+**One check, then copies.** The declaration of a generic function or type stands in the tree once and is checked once
+(24.3), like any other. Each of its type parameters is a type with a row of its own. After phase 6, each **use** (24.6) of a
+function gets a copy of its nodes and of the facts about them, in which the types of this use stand in the place of the type
+parameters, and a row in the list of the declarations. All that comes after the checks (costs, the choice of 11.8, the C)
+then sees functions without type parameters only, and is the same code as before. The declaration that was copied is a
+`template`, and these passes leave it out. 24.6 limits all uses to 1,000,000 tokens, so the copies are limited too.
+
+| What | Choice | Reason |
+| --- | --- | --- |
+| Lists of type arguments | A tree in the table `lists`: a row stands for a declaration with its first arguments, and knows the row before it and the last argument. It is found by the row before it and this argument in a table of pairs. A whole list is a row, and that row is the use | Two uses are the same if their numbers are, whatever the number of arguments. A row can tell the type or the function that was made for it |
+| Generic types | The row of the declaration is its type with its own parameters as the arguments. Each other list of arguments has a row in `types` with its own fields, which are made by putting in the arguments when something looks into the type for the first time | Most types are only passed on. `Handle[Chain[T]]` needs no field of `Chain` |
+| Size | A new type has the mark `waits`. Its size is found when it is asked for, from the parts on, without calls. A type with a type parameter in it has no size, and is never asked | The declaration of a type in a handle may not be finished when the type is named. A chain of types can be as long as the file |
+| What is known without the fields | For each type parameter whether its declaration contains it (24.2), and for each declaration whether it needs `copy` whatever its arguments are. So the need for `copy` of `Pair[i32, T]` follows from the arguments | The fields can take 2^39 types (the example with `S0` in 24.6) |
+| Putting in | `generics.put_in` walks a type with a list as its stack, and keeps what it found in the row of the type, with the number of this walk | A type can be as deep as the file, and a type that stands in it at two places would be walked twice at each level |
+| Type arguments of a call (24.4) | Each open call has its type parameters on one stack in the facts, `none` for one that is not settled, unknown after an error. An expression leaves before the one around it goes on, so the top of the stack is always that of the call that is asked about | A call can have 100,000 calls inside each other |
+| Order of the arguments | Two flags for each expression, open and with `None` or `[]` in it, are found with the nodes. An argument is followed by the next one of the same group, then by the first one of the next group | 24.4, point 2. Each argument is looked at three times at most |
+| Predeclared structs | `Vec2`, `Vec3` and `Vec4` have the first rows after the primitive types, with fields | Then a vector is a struct everywhere but in the operators and the swizzles |
+
+**Errors.** What is written in a generic declaration is checked in phases 4 to 6 as in others. A type in which a type parameter
+stands has no size there, so 5.6 and the frame cost wait for the uses. Phase 7 comes only after all others, in this order:
+
+1. E4033 for a circle with a function (24.7). The arrows are found from the names as they are written for types, and from the
+   lists that the calls have settled for functions. A circle of types alone is found with the circles of 5.4, before any type is made.
+2. All places that name a generic declaration, in the order of the text. A place outside of generic declarations is an origin:
+   the use that it names and all that this one leads to are gone through with a list, and belong to this origin if no place
+   before had them. The tokens are counted on the way.
+3. At the first origin with an error: E9001, then E4012, then E4039, then E4019.
+4. Types without a type parameter in generic declarations without uses have the same limit, counted apart.
+
+**Limits.** The tables have room for what 24.6 allows: 1,000,000 tokens of uses, as many for the types of declarations without
+uses, as many for what the bodies look into, and as many for sizes that are asked for before phase 7. A size beyond that is not found, and
+24.6 lets the E4012 go then, because E9001 follows. The room is asked for and not touched, so a small program does not pay for it.
+
+**C.** A use has the name `chdg_<n>_<name>` with the number of its declaration row or its type row (24.9). A use is one function for 11.8 and for
+the budget of the stack. Two copies of one call are one call in the program for 11.8, so each copy knows how far its nodes
+are from the first ones.
+
+**Modules.** A generic declaration belongs to its module as any other, and its uses too, whoever names them. So the text
+of the function is checked with what is visible there, and the types of a use are not asked whether they are visible (23.6).
+
 ## What is recorded
 
 As in the [first goal](design.md#what-is-recorded), one file for each step in
