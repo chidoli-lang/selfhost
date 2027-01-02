@@ -117,9 +117,10 @@ fn forget(order: mut Order) {
 // not have the element in it, so it is not needed (5.4). An array length in them is needed all the same.
 fn mark_handled(tree: ref parser.Tree, facts: mut program.Facts) {
     for top in 0..i32(tree.nodes.len) {
-        let outer = tree.nodes[top].parent
-        let inside = outer != parser.nothing and program.is_type(tree.nodes[outer].kind)
-        var node = select(program.is_type(tree.nodes[top].kind) and not inside, top, parser.nothing)
+        if not program.is_type(tree.nodes[top].kind) or program.is_type(tree.nodes[tree.nodes[top].parent].kind) {
+            continue
+        }
+        var node = top
         for node != parser.nothing {
             let here = tree.nodes[node]
             var handled = false
