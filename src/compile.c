@@ -187,9 +187,12 @@ static int run(void) {
   }
 
   int64_t work_bytes = 0, out_bytes = 0, path_length = (int64_t)strlen(path);
-  status = compile_work_bytes(text, (int64_t)length, &work_bytes);
+  struct program_Room room = {0};
+  status = compile_room(text, (int64_t)length, &room);
+  if (status != 0) return fail("compile_room", status);
+  status = compile_work_bytes(text, (int64_t)length, &room, &work_bytes);
   if (status != 0) return fail("compile_work_bytes", status);
-  status = compile_text_bytes(text, (int64_t)length, path_length, count, purpose, &out_bytes);
+  status = compile_text_bytes(text, (int64_t)length, &room, path_length, count, purpose, &out_bytes);
   if (status != 0) return fail("compile_text_bytes", status);
   void *block = malloc((size_t)out_bytes);
   if (block == NULL) return fail("malloc", 0);
@@ -201,7 +204,8 @@ static int run(void) {
   if (status != 0) return fail("compile_open", status);
 
   int32_t result = 0;
-  status = compile_run(text, (int64_t)length, (const uint8_t *)path, path_length, parts, count, purpose, out, &result);
+  status = compile_run(text, (int64_t)length, &room, (const uint8_t *)path, path_length, parts, count, purpose, out,
+                       &result);
   if (status != 0) return fail("compile_run", status);
   int printed = print(out);
   free(block);

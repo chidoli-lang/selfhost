@@ -103,9 +103,13 @@ fn end_line(text: ref []u8, parts: ref []modules.Module, file: i32, out: mut Lis
 
 // The program.
 //
+// What its generic declarations can need. This reads the whole text, so it is asked once.
+export "compile_room" fn find_room(text: ref []u8, room: mut program.Room) {
+    room = generics.room_for(text)
+}
+
 // The size of the work block for these files.
-export "compile_work_bytes" fn work_bytes(text: ref []u8) -> i64 {
-    let room = generics.room_for(text)
+export "compile_work_bytes" fn work_bytes(text: ref []u8, room: ref program.Room) -> i64 {
     return work_arena(text.len, room) + room.walks + 8 + modules.file_bytes(text.len)
 }
 
@@ -119,9 +123,14 @@ fn work_arena(length: i64, room: program.Room) -> i64 {
 }
 
 // The block for the longest text for these `count` files and a path of this length.
-export "compile_text_bytes" fn text_bytes(text: ref []u8, path_length: i64, count: i64, purpose: i32) -> i64 {
+export "compile_text_bytes" fn text_bytes(
+    text: ref []u8,
+    room: ref program.Room,
+    path_length: i64,
+    count: i64,
+    purpose: i32,
+) -> i64 {
     let length = text.len
-    let room = generics.room_for(text)
     if purpose == i32(program.for_header) {
         return header.capacity(length) + output.text_head
     }
@@ -144,13 +153,13 @@ export "compile_take" fn take(text: ref output.Text, start: i64, to: mut []u8) -
 // or for the purpose `for_reading` only those before the first file that cannot be read.
 export "compile_run" fn run(
     text: ref []u8,
+    room: ref program.Room,
     path: ref []u8,
     parts: mut []modules.Module,
     purpose: i32,
     out: mut output.Text,
 ) -> i32 {
     let length = text.len
-    let room = generics.room_for(text)
     arena work(work_arena(length, room)) {
         var tree = parser.Tree{
             source: alloc_zeroed(mut work, length),
