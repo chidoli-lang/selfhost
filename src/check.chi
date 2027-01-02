@@ -386,12 +386,14 @@ fn take_payload(
 ) {
     let here = tree.nodes[pattern]
     let row = facts.types[i32(kind)]
-    var payload = types.type_none
-    if row.given == types.type_none or row.filled {
-        payload = types.payload_of(facts.types, facts.fields, kind, number)
-    } else if types.payload_of(facts.types, facts.fields, types.Type(row.made), number) != types.type_none {
-        // Nothing looks into it after the limit of 24.6.
+    let declared = select(row.given == types.type_none, kind, types.Type(row.made))
+    var payload = types.payload_of(facts.types, facts.fields, declared, number)
+    if declared != kind and payload != types.type_none {
+        // After the limit of 24.6 it is unknown, also if something has looked into this type before.
         payload = types.type_unknown
+        if not facts.over {
+            payload = types.payload_of(facts.types, facts.fields, kind, number)
+        }
     }
     if program.has_payload_name(tree, here) != (payload != types.type_none) {
         state.report(mut s, 4007, program.case_token(tree, here))

@@ -203,14 +203,18 @@ pub fn check(
         state.report(mut s, 3012, word)
         return
     }
-    if is_start and (facts.first_start != s.declaration or facts.first_export == parser.nothing) {
-        state.report(mut s, 3013, word)
-    } else if not is_start and facts.first_export == s.declaration and facts.first_start == parser.nothing {
+    // Any of these errors can be the one that is reported (13.3). This is the order of the official compiler.
+    if is_start and facts.first_start != s.declaration {
         state.report(mut s, 3013, word)
     }
     let first = first_with_name(tree, mut facts, s.declaration)
     if first != s.declaration or not is_right(tree.source, tree.tokens[symbol]) {
         state.report(mut s, 3007, symbol)
+    }
+    if is_start and facts.first_export == parser.nothing {
+        state.report(mut s, 3013, word)
+    } else if not is_start and facts.first_export == s.declaration and facts.first_start == parser.nothing {
+        state.report(mut s, 3013, word)
     }
 }
 

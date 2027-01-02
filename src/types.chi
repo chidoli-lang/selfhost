@@ -853,8 +853,10 @@ pub fn instance_of(table: mut List[Row], given: Type) -> Type {
     for table[i32(argument)].length > 0 {
         let inner = table[i32(table[i32(argument)].element)]
         if table[i32(table[i32(parameter)].element)].contained {
-            copied = add_copied(copied, inner.copied)
-            fixed = add_copied(fixed, inner.fixed)
+            // If it is not known with type parameters, which need it, then a part that contains one has an error.
+            let known = declared.copied != copied_unknown
+            copied = add_copied(copied, select(known, inner.copied, copied_unknown))
+            fixed = add_copied(fixed, select(known, inner.fixed, copied_unknown))
             stored = stored or inner.stored
         }
         argument = table[i32(argument)].failure
@@ -1029,7 +1031,8 @@ pub fn finish_union(
 ) -> bool {
     let count = case_count(table, t)
     var row = start_over(table[i32(t)])
-    row.vague = false
+    // Its type arguments are a part of a generic one.
+    row.vague = row.given != type_none and table[i32(row.given)].vague
     row.twin = false
     row.alignment = tag_size
     row.depth = 1

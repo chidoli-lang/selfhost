@@ -636,6 +636,10 @@ fn begin_to_measure(facts: mut program.Facts, t: types.Type) -> bool {
     if row.given == types.type_none {
         return true
     }
+    if facts.types[row.made].waits {
+        // The declaration is further down and not finished: this waits too, and so does what contains it.
+        return false
+    }
     let declared = facts.declarations[facts.types[i32(row.given)].first]
     // In a circle of 5.4 or 24.7 this would not end. A program with too many tokens has an error anyway.
     facts.measured += i64(declared.tokens)
@@ -763,7 +767,8 @@ pub fn start_over(facts: mut program.Facts) {
         facts.types[i].standing = types.standing_unknown
         facts.types[i].filled = false
         let declared = row.form == types.form_struct or row.form == types.form_union
-        if declared and row.given != types.type_none and i32(i) != row.made {
+        if declared and row.given != types.type_none {
+            // A generic declaration waits too, until its fields are checked again.
             facts.types[i].waits = true
             facts.types[i].size = types.unknown
         }
@@ -886,9 +891,16 @@ pub let laid_wrong: Laid = 1
 pub let laid_no_value: Laid = 2
 
 // Lays the type of a parameter or a field over that of a value, and settles what is found at its type parameters. After an error
-// nothing is settled.
-pub fn lay_over(facts: mut program.Facts, written: types.Type, given: types.Type) -> Laid {
+// nothing is settled, and nothing either if the types are `unsure`: only what is surely wrong is an error then.
+pub fn lay_over(facts: mut program.Facts, written: types.Type, given: types.Type, unsure: bool) -> Laid {
     let first = current(facts).first
+    let count = current(facts).count
+    var settled_before: [max_parameters]bool = zeroed()
+    if unsure {
+        for i in 0..count {
+            settled_before[i] = facts.settled[first + i] != types.type_none
+        }
+    }
     let bottom = facts.walk_count
     push_walk(mut facts, written)
     push_walk(mut facts, given)
@@ -942,6 +954,12 @@ pub fn lay_over(facts: mut program.Facts, written: types.Type, given: types.Type
     facts.walk_count = bottom
     if laid != laid_right {
         forget(mut facts, written)
+    } else if unsure {
+        for i in 0..count {
+            if not settled_before[i] and facts.settled[first + i] != types.type_none {
+                facts.settled[first + i] = types.type_unknown
+            }
+        }
     }
     return laid
 }

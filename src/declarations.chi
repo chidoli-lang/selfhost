@@ -497,6 +497,10 @@ fn check_constant(
     let here = tree.nodes[declared.node]
     let value = program.initializer(tree, declared.node)
     let before = s.errors
+    if declared.cycle == s.declaration {
+        // The names are collected before the value is checked (6.10).
+        state.report(mut s, 7003, here.name)
+    }
     var kind = types.type_none
     if here.child != value {
         s.outside = true
@@ -522,9 +526,6 @@ fn check_constant(
         check_visible(facts, here, kind, here.name, mut s)
     } else {
         check_visible(facts, here, kind, tree.nodes[here.child].first, mut s)
-    }
-    if declared.cycle == s.declaration {
-        state.report(mut s, 7003, here.name)
     }
     facts.nodes[declared.node].kind = kind
     // Without the type that is written, the value would not be one of its type. An error of the name counts
@@ -598,7 +599,7 @@ fn check_head(
         facts.nodes[child].kind = kind
         if exported {
             exports.check_parameter(tree, facts, child, written, result, mut s)
-            if types.has_unknown(facts.types, kind) {
+            if types.has_unknown(facts.types, kind) and not types.is_world(facts.types, kind) {
                 // It is not known whether C can have it, so nothing else is said about it.
                 facts.nodes[child].kind = types.type_unknown
             }
@@ -849,12 +850,7 @@ fn check_brackets(tree: ref parser.Tree, names: ref symbols.Names, facts: ref pr
         return
     }
     let meaning = state.meaning_of(tree, names, facts, node, s)
-    var count: i32 = 0
-    var child = here.child
-    for child != parser.nothing {
-        count += 1
-        child = tree.nodes[child].next
-    }
+    let count = program.count_arguments(tree, node)
     let declared = facts.nodes[node].declared
     let wrong_type = is_declared_type(meaning) and (declared == parser.nothing or facts.declarations[declared].generics != count)
     let id = facts.nodes[node].id

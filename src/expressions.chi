@@ -609,12 +609,16 @@ fn settle_part(
     }
     let inner = program.inside(tree, place)
     let given = as_passed(tree, mut facts, inner, written, fact.kind)
-    let laid = generics.lay_over(mut facts, written, given)
+    // With a length that is not known a type settles nothing (13.3). The official compiler does not ask the part of a
+    // literal or a case for it, only its field.
+    let passed = tree.nodes[node].kind == parser.node_call and types.is_unsure(facts.types, fact.kind)
+    let unsure = passed or types.is_unsure(facts.types, written)
+    let laid = generics.lay_over(mut facts, written, given, unsure)
     if laid == generics.laid_wrong {
         state.report(mut s, 4001, state.anchor(tree, place))
         facts.nodes[part].failed = true
     } else if laid == generics.laid_no_value {
-        state.report(mut s, 4020, tree.nodes[place].first)
+        state.report(mut s, 4020, state.anchor(tree, place))
         facts.nodes[part].failed = true
     } else if fact.role == program.role_operand {
         use_value(tree, mut facts, place, mut s)
@@ -649,9 +653,7 @@ fn generic_call_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32,
             state.report(mut s, 4012, token)
         }
     }
-    // A type parameter that no parameter has (E4031) is not settled.
-    let lost = result == types.type_none and declared.kind != types.type_none
-    return select(lost, types.type_unknown, result)
+    return result
 }
 
 // The type of a struct literal or a case whose parts have theirs.
@@ -1213,6 +1215,9 @@ fn enter_array(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mu
         return here.child
     }
     facts.nodes[node].bad = false
+    if as_slice {
+        drop check_array_size(tree, mut facts, node, row.element, mut s)
+    }
     expect_elements(tree, mut facts, here.child, want(row.element, program.role_used))
     return here.child
 }
@@ -1241,6 +1246,8 @@ fn follow_first_element(
         facts.nodes[parent].failed = true
         wish = unknown_wish
     } else {
+        // The size of the whole is found before the elements are used.
+        drop check_array_size(tree, mut facts, parent, kind, mut s)
         use_value(tree, mut facts, node, mut s)
     }
     expect_elements(tree, mut facts, tree.nodes[node].next, wish)
@@ -1767,11 +1774,14 @@ fn member_type(
         return types.type_i64
     }
     if types.is_struct(facts.types, base.kind) {
-        if looks_into(mut facts, base.kind, here.name, mut s) {
-            return types.type_unknown
-        }
-        let field = types.find_field(facts.types, facts.found, base.kind, id)
-        if field != parser.nothing {
+        // A name that no field has does not count (24.6). The declaration has the same names as each use of it.
+        let row = facts.types[i32(base.kind)]
+        let declared = select(row.given == types.type_none, base.kind, types.Type(row.made))
+        if types.find_field(facts.types, facts.found, declared, id) != parser.nothing {
+            if looks_into(mut facts, base.kind, here.name, mut s) {
+                return types.type_unknown
+            }
+            let field = types.find_field(facts.types, facts.found, base.kind, id)
             facts.nodes[node].symbol = field
             facts.nodes[node].place = base.place
             return facts.fields[field].kind
@@ -1895,18 +1905,33 @@ fn array_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut
     if not types.is_known(element) {
         return types.type_unknown
     }
+    let count = check_array_size(tree, mut facts, node, element, mut s)
+    return types.array_of(mut facts.types, mut facts.found, mut facts.finished, element, count)
+}
+
+// How many elements an array literal has with elements of this type, or `unknown` after an error because they are too many.
+fn check_array_size(
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    node: i32,
+    element: types.Type,
+    s: mut state.State,
+) -> i32 {
+    if not types.is_known(element) {
+        return types.unknown
+    }
     var count: i32 = 0
-    var part = here.child
+    var part = tree.nodes[node].child
     for part != parser.nothing {
         count += 1
         part = tree.nodes[part].next
     }
     let wrong = generics.breaks(mut facts, element)
     if wrong or not types.array_fits(facts.types, element, count) {
-        state.report(mut s, 4012, here.first)
-        count = types.unknown
+        state.report(mut s, 4012, tree.nodes[node].first)
+        return types.unknown
     }
-    return types.array_of(mut facts.types, mut facts.found, mut facts.finished, element, count)
+    return count
 }
 
 fn unary_type(tree: ref parser.Tree, facts: ref program.Facts, here: parser.Node, s: mut state.State) -> types.Type {

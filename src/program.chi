@@ -755,6 +755,17 @@ pub fn inside(tree: ref parser.Tree, expression: i32) -> i32 {
     return node
 }
 
+// How many types stand in the brackets after this one.
+pub fn count_arguments(tree: ref parser.Tree, written: i32) -> i32 {
+    var count: i32 = 0
+    var child = tree.nodes[written].child
+    for child != parser.nothing {
+        count += 1
+        child = tree.nodes[child].next
+    }
+    return count
+}
+
 // The name at which a place begins.
 pub fn root_of(tree: ref parser.Tree, place: i32) -> i32 {
     return first_part(tree, place)

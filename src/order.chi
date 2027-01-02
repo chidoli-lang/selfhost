@@ -373,7 +373,9 @@ fn next_needed(
                 let sort = program.sort_of(tree, facts, needed)
                 var uses = is_value and sort == parser.node_const
                 if kind == parser.node_type {
-                    uses = program.has_parts(sort) and (is_const or not facts.nodes[node].bad)
+                    // A wrong number of types in brackets makes none (24.2).
+                    let whole = not facts.nodes[node].bad and has_right_count(tree, facts, node, needed)
+                    uses = program.has_parts(sort) and (is_const or whole)
                 } else if makes_struct or makes_union {
                     uses = sort == select(makes_union, parser.node_union, parser.node_struct)
                 }
@@ -384,6 +386,10 @@ fn next_needed(
         }
     }
     return None
+}
+
+fn has_right_count(tree: ref parser.Tree, facts: ref program.Facts, node: i32, declared: i32) -> bool {
+    return program.count_arguments(tree, node) == facts.declarations[declared].generics
 }
 
 // Marks the constants whose value the length of an array needs, also through others. One with an
