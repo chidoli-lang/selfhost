@@ -13468,3 +13468,98 @@ fn use_l(s: mut S) {
     part_part(mut s.w.x, s.w.yy.x)
 }
 fn main() {}
+=== s12_unsure_in_parts
+struct Box[T] {
+    v: T
+}
+union Tree[T] {
+    Node(T)
+}
+struct Two[S, T] {
+    a: S
+    b: T
+}
+let n = n
+fn both[T](a: ref T, b: ref T) -> T {
+    return copy(a)
+}
+fn take(v: bool) {
+}
+fn literal(a: ref [n]u8) {
+    let x = Box{v: copy(a)}
+    take(x)
+}
+fn of_case(a: ref [n]u8) {
+    let x = Tree.Node(copy(a))
+    take(x)
+}
+fn second(a: ref [n]u8) {
+    let x = Two{a: copy(a), b: true}
+    take(x)
+}
+fn known_first(a: ref [n]u8, b: ref [2]u8) {
+    let x = both(b, a)
+    take(x)
+}
+fn known_second(a: ref [n]u8, b: ref [2]u8) {
+    let x = both(a, b)
+    take(x)
+}
+fn no_type(a: ref [n]u8, b: ref [2]u8) {
+    let x: bool = both(b, a)
+}
+fn main() {}
+=== s12_copies_of_unions_before_their_declarations
+struct Outer {
+    o: Option[Later[u8]]
+    u: Un[Later[u8]]
+    p: Un[Last[u8]]
+    h: Result[Un[Last[i8]], i32]
+}
+union Un[T] {
+    A(T)
+    B(Last[T])
+}
+struct Later[T] {
+    more: Last[T]
+    name: str
+}
+struct Last[T] {
+    t: T
+}
+struct Deep {
+    o: Option[Option[Mid[u8]]]
+    r: [2]Option[Mid[u8]]
+    m: Mid[u8]
+}
+struct Mid[T] {
+    a: Low[T]
+}
+struct Low[T] {
+    a: Lowest[T]
+}
+struct Lowest[T] {
+    a: [100]T
+}
+fn use_o(x: ref Outer) {
+    let v = x.o
+}
+fn use_u(x: ref Outer) {
+    let v = x.u
+}
+fn use_p(x: ref Outer) {
+    let v = x.p
+}
+fn use_h(x: ref Outer) {
+    let v = x.h
+}
+fn use_deep(x: ref Deep) {
+    let v = x.o
+}
+fn use_more(x: ref Deep) {
+    let v = x.r
+}
+fn use_mid(x: ref Deep) {
+    let v = x.m
+}
+fn main() {}

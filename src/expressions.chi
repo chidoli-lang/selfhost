@@ -609,10 +609,8 @@ fn settle_part(
     }
     let inner = program.inside(tree, place)
     let given = as_passed(tree, mut facts, inner, written, fact.kind)
-    // With a length that is not known a type settles nothing (13.3). The official compiler does not ask the part of a
-    // literal or a case for it, only its field.
-    let passed = tree.nodes[node].kind == parser.node_call and types.is_unsure(facts.types, fact.kind)
-    let unsure = passed or types.is_unsure(facts.types, written)
+    // A type with a length in it that is not known settles nothing, as the official compiler has it.
+    let unsure = types.is_unsure(facts.types, fact.kind) or types.is_unsure(facts.types, written)
     let laid = generics.lay_over(mut facts, written, given, unsure)
     if laid == generics.laid_wrong {
         state.report(mut s, 4001, state.anchor(tree, place))
