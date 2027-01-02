@@ -10,6 +10,7 @@
 #   grid_generic_patterns_*  a value of each type against each pattern, with a use of its payload, and fields of each type
 #   grid_generic_heads_*     lists of type parameters, for each kind of declaration
 #   grid_generic_types_*     types with types in brackets, in each place where a type is written
+#   grid_generic_unsure_*    values of types in which a length is not known, where types are compared or settled
 #   phase_*          pairs of the errors that are only looked for in the uses (24.6, 24.7), in both orders
 set -eu
 LC_ALL=C
@@ -700,6 +701,56 @@ fn f#(p: ref @B) {}
 struct S# {\n    q: @B\n}
 END
 pairs "$parts/sites" "$parts/written" '@A' | sh "$here/functions.sh" "$folder" generic_types 19 "$parts/head"
+
+# A length that is not known can be any (13.3): such a type is no other than one of the same form, and as an argument it settles
+# nothing.
+cat > "$parts/before" << 'END'
+struct Box[T] {
+    v: T
+}
+union Tree[T] {
+    Node(T)
+}
+struct Two[S, T] {
+    a: S
+    b: T
+}
+struct Fixed[T] {
+    a: [n]T
+    b: T
+}
+let n = n
+fn one[T](a: ref T) -> T {
+    return copy(a)
+}
+fn both[T](a: ref T, b: ref T) -> T {
+    return copy(a)
+}
+fn in_box[T](a: ref Box[T], b: ref T) -> T {
+    return copy(b)
+}
+fn second[S, T](a: ref Two[S, T]) -> T {
+    return copy(a.b)
+}
+fn same[T](a: ref Two[T, T]) -> T {
+    return copy(a.b)
+}
+fn fixed[T](a: ref [n]T) -> T {
+    return copy(a[0])
+}
+END
+awk 'BEGIN {
+    forms = split("%|Option[%]|Box[%]|Tree[%]|Box[Box[%]]|Handle[%]|[3]%|Two[%, i32]|Two[%, %]|Fixed[u8]", form, "|")
+    others = split("[n]u8|[2]u8|[2]i8|[n]i8", other, "|")
+    texts = split("let x = both(a, b)|let x = both(b, a)|let x: bool = both(a, b)|let x: $ = one(a)|let x: $ = copy(a)|let x = [copy(a), copy(b)]|let x = in_box(Box{v: copy(a)}, b)|let x = in_box(Box{v: copy(b)}, a)|let x: bool = in_box(Box{v: copy(a)}, a)|let x: Box[$] = Box{v: copy(a)}|let x: bool = Box{v: copy(a)}|let x: bool = Tree.Node(copy(a))|let x: bool = one(a)|let x: bool = Some(copy(a))|let x: bool = copy(a)|let x: bool = second(a)|let x: bool = same(a)|let x: bool = fixed(a)|let x = Fixed{a: copy(a), b: true}|let x: bool = Fixed{a: copy(a), b: 1}", text, "|")
+    for (f = 1; f <= forms; f++) for (o = 1; o <= others + 1; o++) for (t = 1; t <= texts; t++) {
+        a = form[f]; gsub(/%/, "[n]u8", a)
+        b = form[f]; gsub(/%/, other[o], b)
+        if (o > others) b = "bool"
+        line = text[t]; gsub(/[$]/, b, line)
+        print "fn f#(a: ref " a ", b: ref " b ") {\\n    " line "\\n}"
+    }
+}' < /dev/null | "$here/functions.sh" "$folder" generic_unsure 17 "$parts/before"
 
 # Errors of phase 7, two in each program: in one function, and in two ones in both orders, with the generic declarations before
 # and after them. Each name of a part also is that of what calls it.

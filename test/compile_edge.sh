@@ -592,6 +592,7 @@ test/grids_noalloc.sh "$edge" || exit 1
 test/grids_generics.sh "$edge" || exit 1
 test/grids_vectors.sh "$edge" || exit 1
 test/limits_generics.sh "$edge" || exit 1
+test/grids_orders.sh "$edge" || exit 1
 # Where the imports of a file end, and errors around that place.
 test/heads.sh "$edge" || exit 1
 
