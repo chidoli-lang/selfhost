@@ -167,6 +167,8 @@ pub struct Declaration {
     moved: i32
     // The program has a use of this generic declaration.
     used: bool
+    // How many variables of a function flow.chi follows.
+    variables: i32
 }
 
 // One for each module, in the order of 23.3.
@@ -661,6 +663,7 @@ fn add_declaration(
         head: 0,
         moved: 0,
         used: false,
+        variables: 0,
     }
     let row = i32(facts.declarations.len)
     append(mut facts.declarations, made)

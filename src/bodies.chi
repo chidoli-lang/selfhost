@@ -1,0 +1,59 @@
+// What the passes after the checks need of each function, found in one walk over its nodes: its cost (11.3), which
+// functions it calls (11.8), whether it takes memory itself (29.2), and its variables that start without a value (8.1).
+
+import costs
+import flow
+import inlining
+import memory
+import parser
+import program
+
+// Adds each function that takes memory itself to `waiting`. Gives the most variables of one function that are followed.
+pub fn look_through(
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    calls: mut inlining.Calls,
+    waiting: mut List[i32],
+) -> i64 {
+    var most: i32 = 0
+    for i in 0..i32(facts.declarations.len) {
+        if program.sort_of(tree, facts, i) == parser.node_fn {
+            look_at(tree, mut facts, i, mut calls, mut waiting)
+            let variables = facts.declarations[i].variables
+            most = select(variables > most, variables, most)
+        }
+    }
+    return i64(most)
+}
+
+fn look_at(
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    row: i32,
+    calls: mut inlining.Calls,
+    waiting: mut List[i32],
+) {
+    let function = facts.declarations[row]
+    // That of a generic one is only known in its uses.
+    let has_cost = function.generics == 0
+    var cost = select(has_cost, costs.cost_of_frame(facts, function), 0)
+    var variables: i32 = 0
+    for node in function.first..function.node {
+        let kind = tree.nodes[node].kind
+        if has_cost {
+            cost += costs.cost_of(tree, facts, node)
+        }
+        if kind == parser.node_let or kind == parser.node_var {
+            let is_followed = flow.starts_without_value(tree, node)
+            facts.nodes[node].symbol = select(is_followed, variables, parser.nothing)
+            variables += select(is_followed, 1, 0)
+        } else if program.calls_function(tree, facts, node) {
+            inlining.add_call(mut calls, row, facts.nodes[node].symbol)
+        } else if not facts.declarations[row].takes_memory and memory.is_source(tree, facts, node) {
+            facts.declarations[row].takes_memory = true
+            append(mut waiting, row)
+        }
+    }
+    facts.declarations[row].cost = cost
+    facts.declarations[row].variables = variables
+}

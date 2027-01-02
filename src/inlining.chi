@@ -60,31 +60,14 @@ pub fn table_bytes(length: i64, room: program.Room) -> i64 {
     return (program.declaration_capacity(length) + room.declarations) * (48 + 4) + edge_capacity(length, room) * 16
 }
 
-// Finds who calls whom, after the costs are known. This is asked twice if there are generic functions: first for these as they
-// are written, and then, `with_uses`, for their uses instead.
-pub fn begin(tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls, with_uses: bool) {
+// No function calls another one yet. Who walks over the bodies adds the calls.
+pub fn begin(facts: ref program.Facts, calls: mut Calls) {
     clear(mut calls.rows)
     clear(mut calls.edges)
-    for i in 0..i32(facts.declarations.len) {
-        let declared = facts.declarations[i]
-        var count: i32 = 0
-        if is_taken(tree, facts, i, with_uses) {
-            count = program.count_tokens(tree, tree.nodes[declared.node].first, tree.nodes[declared.node].last + 1)
-        }
-        let row = Row{need: declared.cost, places: 0, waits: 0, tokens: count, added: 0, first: parser.nothing, last: parser.nothing, copied: parser.nothing, twice: false}
+    for i in 0..facts.declarations.len {
+        let row = Row{need: 0, places: 0, waits: 0, tokens: 0, added: 0, first: parser.nothing, last: parser.nothing, copied: parser.nothing, twice: false}
         append(mut calls.rows, row)
     }
-    find_calls(tree, mut facts, mut calls, with_uses)
-    if with_uses {
-        find_twice(mut facts, mut calls)
-    }
-}
-
-fn is_taken(tree: ref parser.Tree, facts: ref program.Facts, function: i32, with_uses: bool) -> bool {
-    if with_uses {
-        return program.is_made(tree, facts, function)
-    }
-    return program.sort_of(tree, facts, function) == parser.node_fn
 }
 
 // Finds which functions are called by one call in two uses. The call as it is written has the last one in its `case_id`.
@@ -109,8 +92,14 @@ pub fn choose(
     calls: mut Calls,
 ) {
     for i in 0..i32(facts.declarations.len) {
-        if program.is_made(tree, facts, i) and calls.rows[i].waits == 0 {
-            append(mut calls.queue, i)
+        if program.is_made(tree, facts, i) {
+            let declared = facts.declarations[i]
+            let here = tree.nodes[declared.node]
+            calls.rows[i].need = declared.cost
+            calls.rows[i].tokens = program.count_tokens(tree, here.first, here.last + 1)
+            if calls.rows[i].waits == 0 {
+                append(mut calls.queue, i)
+            }
         }
     }
     sort(parts, tree, facts, mut calls.queue)
@@ -246,9 +235,12 @@ fn byte_of_number(number: i32, length: i64, at: i64) -> u8 {
     return '0' + u8(rest % 10)
 }
 
-fn find_calls(tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls, with_uses: bool) {
+// Finds who calls whom again, when the uses of generic functions have their own nodes: these calls count, and not those of the
+// functions as they are written.
+pub fn find_calls(tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls) {
+    begin(facts, mut calls)
     for caller in 0..i32(facts.declarations.len) {
-        if is_taken(tree, facts, caller, with_uses) {
+        if program.is_made(tree, facts, caller) {
             let declared = facts.declarations[caller]
             for node in declared.first..declared.node {
                 if program.calls_function(tree, facts, node) {
@@ -262,9 +254,10 @@ fn find_calls(tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls,
             }
         }
     }
+    find_twice(mut facts, mut calls)
 }
 
-fn add_call(calls: mut Calls, caller: i32, callee: i32) {
+pub fn add_call(calls: mut Calls, caller: i32, callee: i32) {
     calls.rows[callee].places += 1
     let last = calls.rows[callee].last
     if last != parser.nothing and calls.edges[last].caller == caller {

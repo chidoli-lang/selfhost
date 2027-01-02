@@ -13,7 +13,7 @@ fn is_marked(tree: ref parser.Tree, facts: ref program.Facts, function: i32) -> 
 }
 
 // Whether a node in a body is one of the things that take memory (29.2).
-fn is_source(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+pub fn is_source(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
     let kind = tree.nodes[node].kind
     if kind != parser.node_call {
         return kind == parser.node_arena
@@ -23,21 +23,9 @@ fn is_source(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool
     return library.allocates(id) or id == symbols.name_copy_string
 }
 
-// Finds `takes_memory` for all functions, by the calls in the other direction. Each function comes into `waiting` at most
-// once, so a circle ends. What calls one with the mark does not take memory because of that.
+// Finds `takes_memory` for all functions, by the calls in the other direction. `waiting` has those that take it themselves, and
+// each function comes into it at most once, so a circle ends. What calls one with the mark does not take memory because of that.
 pub fn find_reaching(tree: ref parser.Tree, facts: mut program.Facts, calls: ref inlining.Calls, waiting: mut List[i32]) {
-    for i in 0..i32(facts.declarations.len) {
-        let declared = facts.declarations[i]
-        if program.sort_of(tree, facts, i) == parser.node_fn {
-            for node in declared.first..declared.node {
-                if is_source(tree, facts, node) {
-                    facts.declarations[i].takes_memory = true
-                    append(mut waiting, i)
-                    break
-                }
-            }
-        }
-    }
     var at = 0
     for at < waiting.len {
         let callee = waiting[at]
