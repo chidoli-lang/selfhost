@@ -271,7 +271,7 @@ fn find_modules(
     var heads: []i32 = alloc_filled(mut work, size, nothing)
     var links: []i32 = alloc_filled(mut work, count, nothing)
     for i in 0..count {
-        let slot = i64(tree.tokens[tree.nodes[first_node + i].name].hash) % size
+        let slot = i64(lexer.hash_of(tree.source, tree.tokens[tree.nodes[first_node + i].name])) % size
         links[i] = heads[slot]
         heads[slot] = i32(i)
     }
@@ -279,7 +279,7 @@ fn find_modules(
         let token = tree.tokens[i]
         if token.kind == lexer.kind_name and tree.tokens[i + 1].kind == lexer.kind_dot and
             tree.tokens[i - 1].kind != lexer.kind_dot {
-            var row = heads[i64(token.hash) % size]
+            var row = heads[i64(lexer.hash_of(tree.source, token)) % size]
             for row != nothing and not same_text(tree.source, token, tree.tokens[tree.nodes[first_node + i64(row)].name]) {
                 row = links[row]
             }

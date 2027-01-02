@@ -126,9 +126,6 @@ pub struct Token {
     start: i32
     length: i32
     line: i32
-    // Of a name, the hash of its bytes. The passes after this one find names by it, so nobody reads
-    // the bytes of a name again only to look it up.
-    hash: u32
     kind: Kind
     class: Class
 }
@@ -170,8 +167,6 @@ struct State {
     // Tokens so far, without the inserted terminators.
     count: i64
     open: i64
-    // Of the last word.
-    hash: u32
     // The last token, and where it ends.
     previous: Kind
     end: i64
@@ -199,9 +194,9 @@ pub fn comment_capacity(length: i64) -> i64 {
     return length / 2
 }
 
-// The bytes that the two lists take in an arena: 20 for a token, 12 for a comment.
+// The bytes that the two lists take in an arena: 16 for a token, 12 for a comment.
 pub fn table_bytes(length: i64) -> i64 {
-    return token_capacity(length) * 20 + comment_capacity(length) * 12 + 32
+    return token_capacity(length) * 16 + comment_capacity(length) * 12 + 32
 }
 
 // Adds the tokens and the comments of a file to lists with the capacities above, in the order of the source, and gives
@@ -223,7 +218,6 @@ pub fn scan(
         line: before.lines + 1,
         count: before.tokens,
         open: 0,
-        hash: hash_start,
         previous: kind_newline,
         end: 0,
         fault: None,
@@ -305,7 +299,6 @@ fn add(tokens: mut List[Token], s: mut State, kind: Kind, end: i64) {
             start: i32(s.first + s.at),
             length: i32(end - s.at),
             line: s.line,
-            hash: s.hash,
             kind: kind,
             class: class_lower,
         }
@@ -326,7 +319,6 @@ fn end_line(tokens: mut List[Token], s: mut State) {
             start: i32(s.first + s.end),
             length: 0,
             line: s.line,
-            hash: hash_start,
             kind: kind_newline,
             class: class_lower,
         }
@@ -351,13 +343,7 @@ fn ends_statement(kind: Kind) -> bool {
 
 fn scan_name(source: ref []u8, tokens: mut List[Token], s: mut State) {
     let start = s.at
-    var end = start
-    var hash = hash_start
-    for end < source.len and is_word(source[end]) {
-        hash = hash_step(hash, source[end])
-        end += 1
-    }
-    s.hash = hash
+    let end = word_end(source, start)
     if end - start > max_name {
         exceed(mut s)
         return
@@ -374,6 +360,15 @@ pub let hash_start: u32 = 2166136261
 // The hash of some bytes and one more.
 pub fn hash_step(hash: u32, b: u8) -> u32 {
     return wrapping_mul(hash ^ u32(b), 16777619)
+}
+
+// The hash of the bytes of a token.
+pub fn hash_of(source: ref []u8, token: Token) -> u32 {
+    var hash = hash_start
+    for i in token.start..token.start + token.length {
+        hash = hash_step(hash, source[i])
+    }
+    return hash
 }
 
 fn scan_underscore(source: ref []u8, tokens: mut List[Token], s: mut State) {

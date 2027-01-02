@@ -21,7 +21,6 @@ pub struct Module {
     // Where its name stands in this text: in the first import of it. The main module has none.
     name: i32
     name_length: i32
-    hash: u32
     // The number of tokens, without the inserted terminators, and of lines in all files before it.
     tokens: i32
     lines: i32
@@ -136,7 +135,6 @@ pub fn number(text: ref []u8, modules: ref []Module, count: i64, names: mut symb
             start: file.name,
             length: file.name_length,
             line: 0,
-            hash: file.hash,
             kind: lexer.kind_name,
             class: lexer.class_lower,
         }
@@ -180,7 +178,6 @@ pub fn find_wanted(
                     length: -1,
                     name: token.start,
                     name_length: token.length,
-                    hash: token.hash,
                     tokens: 0,
                     lines: 0,
                     nodes: 0,
