@@ -24,5 +24,7 @@ int main(void) {
     printf("%.9g %.9g %.9g %.9g\n", f, to3.x, to3.y, to3.z);
   }
   SHOW(generic_pick(list, 3, 1, &list[1], &f));
+  free(block);
+  free(work);
   return 0;
 }
