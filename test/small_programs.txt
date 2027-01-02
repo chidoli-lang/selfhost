@@ -10985,3 +10985,118 @@ struct Names {
 }
 fn f(n: Handle[Names]) {}
 fn main() {}
+=== s11_element_comes_later
+struct A {
+    rows: List[[2]B]
+    more: [][2]B
+    both: List[Option[[2]B]]
+}
+fn f(a: ref A) -> bool {
+    return a.rows[0][1].v
+}
+fn g(a: ref A) -> bool {
+    return a.more[0][1].v
+}
+fn h(a: ref A) -> bool {
+    return a.both[0]
+}
+struct B {
+    v: i64
+}
+fn main() {}
+=== s11_element_comes_later_right
+struct A {
+    rows: List[[2]B]
+    more: [][2]B
+}
+fn main() {
+    arena work(256) {
+        var a = A{rows: alloc_list(mut work, 2), more: alloc_zeroed(mut work, 2)}
+        a.more[1][0].v = 5
+        append(mut a.rows, copy(a.more[1]))
+        print(a.rows[0][0].v)
+    }
+}
+struct B {
+    v: i64
+}
+=== s11_element_is_the_struct
+struct A {
+    rows: List[[2]A]
+}
+struct B {
+    rows: [][2]B
+}
+struct C {
+    rows: List[Option[C]]
+}
+struct D {
+    first: i64
+    rows: List[[2][3]D]
+}
+struct E {
+    rows: [][zork]E
+}
+fn main() {}
+=== s11_elements_in_a_circle
+struct A {
+    rows: List[[2]B]
+    more: [][2]B
+}
+struct B {
+    up: Handle[[2]B]
+    v: i64
+}
+fn f(a: ref A) -> bool {
+    return a.rows[0][1].v
+}
+fn g(a: ref A) -> bool {
+    return a.more[0][1].up
+}
+fn main() {}
+=== s11_elements_too_large
+struct A {
+    rows: List[[4194304]B]
+}
+struct C {
+    rows: [][4194304]B
+}
+struct D {
+    rows: List[Option[[4194304]B]]
+}
+struct E {
+    rows: List[[4194304]B]
+}
+struct F {
+    rows: List[[2097151]B]
+}
+fn f(a: ref E) -> bool {
+    return a.rows[0][1].v
+}
+fn g(a: ref F) -> bool {
+    return a.rows[0][1].v
+}
+struct B {
+    v: i64
+}
+fn main() {}
+=== s11_world_in_parentheses
+struct Names {
+    list: List[i64]
+    heads: []i64
+}
+export "a_start"
+export "a_one" fn one(s: mut Arena) -> Names {
+    return (Names{list: alloc_list(mut s, 1), heads: alloc_zeroed(mut s, 1)})
+}
+export "a_two" fn two(s: mut Arena) -> Names {
+    arena other(64) {
+        return (Names{list: alloc_list(mut s, 1), heads: alloc_zeroed(mut other, 1)})
+    }
+}
+export "a_three" fn three(s: mut Arena) -> Names {
+    arena other(64) {
+        return ((Names{list: (alloc_list(mut other, 1)), heads: alloc_zeroed(mut s, 1)}))
+    }
+}
+fn main() {}
