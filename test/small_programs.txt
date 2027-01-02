@@ -13563,3 +13563,21 @@ fn use_mid(x: ref Deep) {
     let v = x.m
 }
 fn main() {}
+=== s12_copy_of_distinct
+let first: Handle[Stack[f32]] = zeroed()
+type Pix = distinct i32
+struct Stack[T] {
+    amount: Pix
+}
+let second: i8 = copy(copy(long))
+let long: Stack[f32] = Stack{amount: 0}
+fn main() {}
+=== s12_copy_of_distinct_after
+type Pix = distinct i32
+struct Stack[T] {
+    amount: Pix
+}
+fn f(a: ref Stack[u8]) {
+    let b = copy(a)
+}
+fn main() {}

@@ -5,6 +5,8 @@
 #   grid_run_orders_*  a generic type in a field of another one in a field of a struct, each in each kind of type, with the
 #                      declarations in four orders. Each runs: what is wrong in the order of the types in C is seen only then
 #   grid_generic_circles_*  generic types in types that are in a circle with a constant, so they are checked before each other (6.10)
+#   grid_generic_copied_*  `copy` of a generic type with a distinct type somewhere in it, in four orders: whether it is needed (9.3)
+#                      must be known when a use stands before the declarations
 #   turned_*           the programs of test/programs and test/small_programs.txt and those of test/grids_generics.sh with the declarations
 #                      in the opposite order
 set -eu
@@ -57,6 +59,23 @@ awk -v folder="$folder" 'BEGIN {
         printf "struct Gen[T] {\n    g: T\n}\n" > file
         kinds = split("Outer|Mid[u8]|Option[Low]|Option[Mid[i8]]|" outer[o], kind, "|")
         for (i = 1; i <= kinds; i++) printf "fn use%d(x: ref %s) {\n    let v = x\n}\n", i, kind[i] > file
+        printf "fn main() {}\n" > file
+        close(file)
+    }
+}' < /dev/null
+
+awk -v folder="$folder" 'BEGIN {
+    kinds = split("Pix|[2]Pix|Option[Pix]|Result[Pix]|In|Ge[Pix]|Handle[Pix]|Ge[T]|T|Un|Ge[Option[Pix]]", kind, "|")
+    arguments = split("Pix|i32", argument, "|")
+    orders = split("12345 45321 43125 34215", order, " ")
+    part[1] = "type Pix = distinct i32\n"
+    part[2] = "struct In {\n    a: Pix\n}\nstruct Ge[T] {\n    a: T\n}\nunion Un {\n    A(Pix)\n    B\n}\n"
+    for (k = 1; k <= kinds; k++) for (a = 1; a <= arguments; a++) for (o = 1; o <= orders; o++) {
+        part[3] = "struct St[T] {\n    f: " kind[k] "\n    g: i32\n}\n"
+        part[4] = "fn f(a: ref St[" argument[a] "]) {\n    let x = copy(a)\n}\n"
+        part[5] = "fn g(a: ref St[" argument[a] "]) {\n    let y = a\n    let b = [a, a]\n}\n"
+        file = folder "/grid_generic_copied_" k "_" a "_" o ".chi"
+        for (i = 1; i <= 5; i++) printf "%s", part[substr(order[o], i, 1)] > file
         printf "fn main() {}\n" > file
         close(file)
     }

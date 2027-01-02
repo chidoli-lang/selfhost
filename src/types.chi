@@ -914,6 +914,7 @@ pub fn set_base(table: mut []Row, t: Type, base: Type) {
     let inner = table[i32(base)]
     table[i32(t)].element = base
     table[i32(t)].copied = select(is_known(base), copied_no, copied_unknown)
+    table[i32(t)].fixed = table[i32(t)].copied
     table[i32(t)].in_c = inner.in_c
     table[i32(t)].size = inner.size
     table[i32(t)].alignment = inner.alignment
