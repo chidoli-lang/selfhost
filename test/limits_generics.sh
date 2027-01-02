@@ -5,9 +5,12 @@ set -eu
 folder=$1
 
 awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
-    function begin(name) {
+    function begin(name) { begin_file("generic_limit_" name) }
+    # The C of these takes a minute to build, so they are only accepted: see compile_edge.sh.
+    function begin_long(name) { begin_file("long_generic_limit_" name) }
+    function begin_file(name) {
         if (file != "") close(file)
-        file = folder "/generic_limit_" name ".chi"
+        file = folder "/" name ".chi"
         fresh(file, folder)
         printf "" > file
     }
@@ -164,13 +167,13 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         put("fn used[T](v: ref T, h: ref []Handle[S0[u8]]) {\n}\nstruct Un[T] {\n    h: Handle[S0[i8]]\n}\nfn main() {\n    used(true, [])\n}")
 
         # The same with sizes: those of uses and those of types without one together are more than one limit.
-        begin("sizes_apart_right"); wide(60000)
-        put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool"); put("}\nfn main() {"); options("u32 i32 u64"); put("    print(7)\n}")
+        begin("sizes_apart_right"); wide(30000)
+        put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool [1]u8 [1]i8 [1]u16 [1]i16 [1]bool"); put("}\nfn main() {"); options("u32 i32"); put("    print(7)\n}")
         begin("sizes_apart_wrong"); wide(60000)
         put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool"); put("}\nfn main() {"); options("u32 i32 u64")
         put("    let x: Option[[200]G[i64]] = None\n}")
         # Almost a limit of cases in each of the three counts.
-        begin("cases_right"); cases(60000); put("fn looks[T](v: ref T) {")
+        begin_long("cases_right"); cases(60000); put("fn looks[T](v: ref T) {")
         for (i = 1; i <= 16; i++) put("    let a" i ": G[" handles("T", i) "] = G.C1")
         put("}\nfn unused[T](v: ref T) {"); options("i8 i16 i32 i64 [1]i8 [1]i16 [1]i32 [1]i64 [2]i8 [2]i16 [2]i32 [2]i64 [3]i8 [3]i16 [3]i32 [3]i64")
         put("}\nfn main() {"); options("u8 u16 u32 u64 [1]u8 [1]u16 [1]u32 [1]u64 [2]u8 [2]u16 [2]u32 [2]u64 [3]u8 [3]u16 [3]u32 [3]u64")
