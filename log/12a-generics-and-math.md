@@ -194,8 +194,10 @@ What was added against it:
 The second comparison found four more programs, all with many errors. One was a bug, and its cause was again the order: the new tests turned the declarations, but no grid had a distinct type in a
 generic one with a `copy` too much. Three are the open questions below.
 
-The last comparison was made on `566609c` with new seeds: 1,500 programs of modules and 1,500 libraries without a difference, and 2 of 2,000 single files. Both differed only in the number of errors after
+A comparison was made on `566609c` with new seeds: 1,500 programs of modules and 1,500 libraries without a difference, and 2 of 2,000 single files. Both differed only in the number of errors after
 the 20th, by one. Each was made shorter by a script, and each is explained by one place where the specification can be read in two ways (below).
+
+After the last repairs it was made again on `6ea8b95` with new seeds: again 1,500 numbers of modules and 1,500 of libraries without a difference, and 2 of 2,000 single files. Those two are in the findings.
 
 ## Wrong versions of the compiler
 
@@ -317,7 +319,29 @@ Of the others, several were caught only after a new test; how many was not count
 
   `Plain` has E4013, so what its name gives is unknown (17.2). The official compiler reports E4001 at `arr` too. It does not if `arr` has no type parameter, and not for a parameter `v: ref [3]Plain`. With
   `-> Plain` or `-> Option[[3]Plain]` it reports nothing else in either case. By 13.3 "anything that needs an unknown one is itself unknown", so this compiler gives only E4013. 13.3 names types "written with
-  brackets that has an unknown type in it", but does not say whether `[3]Plain` is one. Found by the last random comparison, in the count after the 20th error. Not changed: it is the one difference of these comparisons that is left.
+  brackets that has an unknown type in it", but does not say whether `[3]Plain` is one. Found by the last random comparison, in the count after the 20th error. Not changed.
+- **A generic union with a payload that is too large (E4012): has a use of it an unknown size, or an unknown type?** The same question as for a circle:
+
+  ```
+  union Event[A] {
+      Int([16777217]u8)
+      B(A)
+  }
+  struct Names {
+      part_0: List[u64]
+      added: Event[u8]
+  }
+  fn p(w: mut Names) {
+      for i in 0..w.part_0.len {
+          w.part_0 = zeroed()
+      }
+  }
+  fn main() {}
+  ```
+
+  The official compiler reports only E4012, and E5003 at `w.part_0 = ` too if `Event` has no type parameter. This compiler reports both in either case. Found by the last random comparison, after the last repairs, and not changed.
+- **One more program of that comparison is not explained yet:** in a wrong program of 766 lines with 50 mistakes this compiler gives an E4026 for a `match` that the official one does not give. No short program with
+  this difference was found. These two and the program with `[3]Plain` are the differences that are left: more errors or fewer in a program that both refuse.
 - **A circle of 5.4 with `List[Q[A]]`**, where `Q` is managed: no E4020 from the official compiler, but one for the same circle without type parameters.
 - 13.3 allows more than one order of errors in one declaration, and the official order had to be found by trying: a size (E4012) comes before a missing `copy` (E6001), a
   cycle of a constant (E7003) before all others, a wrong number of types in brackets (E4032) before the circle it would make. A
