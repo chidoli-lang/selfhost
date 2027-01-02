@@ -365,9 +365,12 @@ uses, and as many for what the bodies look into. Sizes are found for types of th
 24.6 lets the E4012 go then, because E9001 follows. A case without a payload is one token, so the fields can be as many as
 the tokens. Constants have no limit before phase 7. A case in one finds the type of its payload alone, and a struct literal has
 at least three tokens for each field. The room is asked for and not touched, so a small program does not pay for it. For the
-longest text it is 1,006 of the 1,024 MiB that C can give a library (35.6), so there is none for what only a wrong program would need: with more sizes than
-the limits allow the table of types can be full in phase 7. Then the E9001 is at the use that found it full, which may be
-another one than the right place. No program is known that does so.
+longest text it is 1,006 of the 1,024 MiB that C can give a library (35.6), so there is none for what only a wrong program would need.
+No limit counts what constants look into before phase 7, so 50,000 constants, each with 65 types, can ask for more. Therefore the types that are made from
+others are counted apart from those of the text, which have a room of their own: at most one for each token. When there is no room, what was asked for
+is unknown from then on, and phase 7 gives E9001 where it needs such a type, or before that, where the limit is. The most that one token or node can add to each table stands
+at `room_for` in `generics.chi`, and `dense` in `test/limits_generics.sh` makes a program of almost only this form for each of them. Bodies find no
+new types after that, so some of the errors in them are not reported, but the program is refused.
 
 **Long types.** The type of a parameter can be as long as half of the file, and the other half can call the function. What came of a walk
 over a type of 256 bytes or more is kept for the same type and the same settled type arguments (`answers.chi`). Other types are walked through each time.

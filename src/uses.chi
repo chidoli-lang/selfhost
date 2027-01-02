@@ -35,12 +35,17 @@ pub fn make_uses(tree: mut parser.Tree, facts: mut program.Facts, faults: mut Li
         append(mut faults, growing)
         return
     }
+    let refused = facts.refused
     generics.begin_uses(mut facts)
     let found = find_uses(mut tree, mut facts)
     let other = find_other_types(mut tree, mut facts, count)
     var first = found
     if other.code != 0 and (found.code == 0 or other.token < found.token) {
         first = other
+    }
+    if first.code == 0 and refused {
+        // No program is known that comes here, but types are missing, so there can be no C.
+        first = program.Fault{code: 9001, token: tree.nodes[facts.declarations[0].node].name}
     }
     if first.code != 0 {
         append(mut faults, first)
@@ -108,7 +113,7 @@ fn take_place(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut
     let named = named_by(tree, facts, node)
     if named != types.type_none {
         add_use(tree, mut facts, named, mut s)
-        if tree.nodes[node].kind == parser.node_call and not s.over and not generics.is_full(facts) {
+        if tree.nodes[node].kind == parser.node_call and not s.over and not facts.refused {
             facts.nodes[node].symbol = facts.types[i32(named)].made
         }
     }
@@ -135,7 +140,7 @@ fn named_by(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> types
 fn add_use(tree: ref parser.Tree, facts: mut program.Facts, given: types.Type, s: mut Search) {
     let list = facts.types[i32(given)]
     let is_function = list.given == types.type_none
-    if s.over or generics.is_full(facts) or list.filled or s.only_types and is_function {
+    if s.over or facts.refused or list.filled or s.only_types and is_function {
         return
     }
     let declared = facts.declarations[list.first]
@@ -177,7 +182,7 @@ fn rank_of(code: i32) -> i32 {
 
 // Goes through the uses that one place leads to.
 fn follow_uses(tree: mut parser.Tree, facts: mut program.Facts, s: mut Search) {
-    for s.waiting != types.type_none and not s.over and not generics.is_full(facts) {
+    for s.waiting != types.type_none and not s.over and not facts.refused {
         let given = s.waiting
         let list = facts.types[i32(given)]
         s.waiting = types.Type(list.size)
@@ -188,7 +193,7 @@ fn follow_uses(tree: mut parser.Tree, facts: mut program.Facts, s: mut Search) {
             follow_type(tree, mut facts, given, mut s)
         }
     }
-    if generics.is_full(facts) and not s.over {
+    if facts.refused and not s.over {
         s.over = true
         report(9001, mut s)
     }
@@ -232,8 +237,11 @@ fn follow_type(tree: ref parser.Tree, facts: mut program.Facts, given: types.Typ
     if s.only_types {
         return
     }
-    let made = types.instance_of(mut facts.types, given)
-    generics.look_into(mut facts, made)
+    let made = generics.instance_of(mut facts, given)
+    let looked = generics.look_into(mut facts, made)
+    if not looked or facts.refused {
+        return
+    }
     let row = facts.types[i32(made)]
     var wrong = generics.breaks(mut facts, made)
     for field in row.first..row.first + row.length {
@@ -315,7 +323,7 @@ fn follow_node(tree: ref parser.Tree, facts: mut program.Facts, node: i32, befor
         add_use(tree, mut facts, named, mut s)
         if here.kind == parser.node_call {
             // It calls the copy now.
-            facts.nodes[node].symbol = select(s.over or generics.is_full(facts), fact.symbol, facts.types[i32(named)].made)
+            facts.nodes[node].symbol = select(s.over or facts.refused, fact.symbol, facts.types[i32(named)].made)
         }
     }
     // A call of a generic function gives types too, but `gives_type` says no for it: they stand in the head of the function that
@@ -342,7 +350,9 @@ fn move_field(tree: ref parser.Tree, facts: mut program.Facts, node: i32, before
     let declared = facts.types[i32(facts.nodes[whole - shift].kind)]
     let kind = facts.nodes[whole].kind
     if types.is_known(kind) and facts.types[i32(kind)].given != types.type_none {
-        generics.look_into(mut facts, kind)
+        if not generics.look_into(mut facts, kind) {
+            return
+        }
         facts.nodes[node].symbol = facts.types[i32(kind)].first + field - declared.first
     }
 }
@@ -351,6 +361,7 @@ fn move_field(tree: ref parser.Tree, facts: mut program.Facts, node: i32, before
 //
 // Those without a type parameter in the generic declarations that the program does not use.
 fn find_other_types(tree: mut parser.Tree, facts: mut program.Facts, count: i64) -> program.Fault {
+    facts.refused = false
     var s = Search{tokens: 0, over: false, only_types: true, waiting: types.type_none, fault: 0}
     for i in 0..facts.types.len {
         facts.types[i].filled = facts.types[i].filled and facts.types[i].form != types.form_given
