@@ -179,10 +179,10 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         constants = split("G.C1|G.Full(1)|G.Full(true)|G.Open(1)", value, "|")
         for (j = 1; j <= constants; j++) {
             begin("constants_" j); cases(60000)
-            for (i = 1; i <= 60; i++) put("let c" i ": G[" (j == 1 ? handles("u8", i) : "u8") "] = " (j == 1 || i == 60 ? value[j] : "G.C2"))
+            for (i = 1; i <= 150; i++) put("let c" i ": G[" (j == 1 ? handles("u8", i) : "u8") "] = " (j == 1 || i == 150 ? value[j] : "G.C2"))
             end()
             begin("constants_many_" j); cases(60000)
-            for (i = 1; i <= 60; i++) put("let c" i ": G[" handles("u8", i) "] = G.C2")
+            for (i = 1; i <= 150; i++) put("let c" i ": G[" handles("u8", i) "] = G.C2")
             put("let last: G[u8] = " value[j]); end()
         }
         # Long types of parameters, which are not looked through again for each call.
