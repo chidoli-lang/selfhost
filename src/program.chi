@@ -206,11 +206,17 @@ pub struct Facts {
     files: List[File]
     // See types.chi.
     types: List[types.Row]
-    // See `generics.is_full`.
-    most_types: i64
     fields: List[types.Field]
     found: List[pairs.Pair]
     finished: List[types.Type]
+    // How many types were made from others with type arguments in the place of type parameters, and the most that there is room
+    // for. Those of the text have room of their own. See `generics.count_made`.
+    made: i64
+    most_made: i64
+    // The most that `fields` has room for.
+    most_fields: i64
+    // Whether there was no room for something.
+    refused: bool
     // Where each line of all files begins, for the columns. Filled by `find_lines`.
     lines: List[i32]
     // The first declaration of the main module with the name `main` that is not a valid one, or `nothing` (4.7).

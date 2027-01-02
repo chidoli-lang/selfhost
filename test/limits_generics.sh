@@ -74,6 +74,68 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
     }
     # A type with n levels of `Handle` around it.
     function handles(type, n) { return repeat("Handle[", n) type repeat("]", n) }
+    # `text` so many times, separated by commas. `#` is the number.
+    function listed(text, n,    i, j, list, count, parts) {
+        count = split(text, parts, /#/)
+        for (i = 1; i <= n; i++) {
+            list = list (i > 1 ? ", " : "") parts[1]
+            for (j = 2; j <= count; j++) list = list i parts[j]
+        }
+        return list
+    }
+    # `P` with n type parameters and nothing of them in it, and types that have only such a type as their part.
+    function phantom(n) { put("struct P[" listed("A#", n) "] {\n    n: u8\n}") }
+    # Programs of the form that gives a table the most rows for a token, one for each table.
+    function dense(    i, j, k, n, all, kinds, counts) {
+        # A type parameter as a type argument has three edges in the search of 24.2.
+        split("12 6 64 64 64", kinds, " "); split("5 15 3 300 7500", counts, " ")
+        for (i = 1; i <= 5; i++) {
+            begin("dense_edges_" i); phantom(kinds[i]); put("struct S[T] {")
+            for (j = 1; j <= counts[i]; j++) put("    f" j ": P[" listed("T", kinds[i]) "]")
+            put("}"); end()
+        }
+        # 65 types for each constant, which no limit counts before phase 7. The types of the text come after them.
+        all = listed("T", 64)
+        for (i = 1; i <= 2; i++) {
+            begin("dense_payloads_" (i == 1 ? "right" : "wrong")); phantom(64); put("union G[T] {\n    Full(P[" all "])\n    Empty\n}")
+            for (j = 1; j <= (i == 1 ? 3600 : 46500); j++) put("let c" j ": G[[" j "]u8] = G.Full(zeroed())")
+            for (j = 1; j <= (i == 1 ? 1 : 8000); j++) put("fn g" j "(v: [" j "]i8) {\n}")
+            end()
+        }
+        begin("dense_fields_wrong"); phantom(64); put("struct G[T] {\n    a: P[" all "]\n}")
+        for (j = 1; j <= 49000; j++) put("let c" j ": G[[" j "]u8] = G{a: zeroed()}")
+        end()
+        # The same where a literal settles all of them.
+        for (i = 1; i <= 2; i++) {
+            begin("dense_settled_" (i == 1 ? "right" : "wrong")); phantom(64); n = i == 1 ? 40 : 240
+            for (j = 1; j <= n; j++) put("struct S" j "[" listed("A#", 64) "] {\n    a: P[" listed("A#", 64) "]\n}")
+            for (j = 1; j <= n; j++) put("let b" j ": P[[" j "]u8, " listed("i8", 63) "] = zeroed()")
+            for (j = 1; j <= n; j++) for (k = 1; k <= n; k++) put("let c" j "_" k " = S" k "{a: b" j "}")
+            end()
+        }
+        # In each round of the checks other names are doubtful, so the bodies look into other types.
+        begin("dense_rounds"); cases(60000); put("struct D {\n    a: u8\n    a: u8\n}")
+        for (i = 1; i <= 3; i++) {
+            put("fn f" i "() {")
+            for (j = 1; j <= 40; j++) put("    let a" j ": G[[" j "]" (i == 1 ? "D" : i == 2 ? "i8" : "u8") "] = G.C1")
+            put("}")
+        }
+        put("let c: [67108860]u8 = zeroed()"); end()
+        # Calls inside each other, each with 64 type parameters that are open.
+        begin("dense_open"); phantom(64)
+        put("fn f[" listed("A#", 64) "](v: P[" listed("A#", 64) "]) -> P[" listed("A#", 64) "] {\n    return v\n}\nfn main() {")
+        put("    let b: P[" listed("[#]u8", 64) "] = P{n: 7}\n    print(" repeat("f(", 250) "b" repeat(")", 250) ".n)\n}")
+        # Almost only copies of the shortest function and calls of four tokens.
+        for (n = 10; n <= 180; n += 170) {
+            if (n == 10) begin("dense_copies"); else begin_long("dense_copies")
+            for (i = 1; i <= 300; i++) put("fn g" i "[T](v: ref T) {\n}")
+            put("fn all[T](v: ref T) {")
+            for (i = 1; i <= 300; i++) put("    g" i "(v)")
+            put("}\nfn main() {")
+            for (i = 1; i <= n; i++) put("    let a" i ": [" i "]u8 = zeroed()\n    all(a" i ")")
+            put("    print(1)\n}")
+        }
+    }
     # A long type for a parameter: `P` has 60 type arguments, and there are so many groups of it in groups of groups. Each part is
     # another one.
     function long_type(groups,    i, j, text, list, all) {
@@ -197,6 +259,7 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         begin("constants_full"); cases(60000)
         for (i = 1; i <= 150; i++) put("let c" i ": G[[" i "]u8] = G.Full(zeroed())")
         end()
+        dense()
         # Long types of parameters, which are not looked through again for each call.
         begin("long_call"); long_calls(100000, "f(v)")
         begin("long_second"); long_calls(80000, "second(a, v)")

@@ -25,17 +25,31 @@ let max_open = 257
 
 let max_parameters = 64
 
-// In `find_growing`, for each type: a mark, and if it is open the edges from its parts. Also enough for `find_parameters`, where
-// there is a type for two nodes at most.
+// What is made before it is counted: a list for each type parameter, and the type. That much can be too many each time that `refused` begins
+// again: for each of the rounds of the checks, and twice in phase 7.
+let at_once: i64 = 65
+
+pub let most_too_many = 8 * at_once
+
+// In `find_growing`, for each type: a mark, and if it is open three edges. They come from its two parts, and from its list or, if
+// it is a list itself, to the type parameter at its last place. `find_parameters` needs 116 bytes for a node and 8 for a type then, and
+// comes before any type is made from others: the 92 for each of these and what is there for phase 5 are more.
 let bytes_for_mark = 32
 
 let bytes_for_type = bytes_for_mark + 3 * 20
 
 // What the tables need beside what each token gives. Without generic declarations it is nothing.
 //
-// A type made with type arguments has a list for each argument and one type for each place in it. `P[P[..]]` has the most: a list
-// and a type for three tokens. Phase 5 makes them for what bodies look into and for sizes, and a right program needs no others
-// in phase 7, since each of its uses has a size. In a wrong one there can be more: see `is_full`.
+// For each table, the most that one token can give:
+//
+// - Types: `P[P[..]]` has a list and a type for three tokens. With more arguments each one is a list for two tokens. Phase 5 makes them
+//   for what bodies look into and for sizes, and a right program needs no others in phase 7, since each of its uses has a size.
+//   In a wrong one there can be more, since no limit counts constants before phase 7: see `count_made`. What the text itself gives has room
+//   of its own.
+// - Nodes: one. Declarations: the shortest copy has ten tokens.
+// - Edges of `find_parameters`: three for a node. See there.
+// - Walks: two rows for a type, see `walk_capacity`.
+// - Calls for 11.8: one for three tokens, in copies too.
 //
 // A type can have as many fields as tokens, since a case without a payload is one. Phase 7 looks into the uses once more, and a literal
 // in a constant has a token for each field. The copies of functions have less nodes than tokens, and the shortest one has ten.
@@ -48,7 +62,7 @@ pub fn room_for(text: ref []u8) -> program.Room {
     return program.Room{
         nodes: max_tokens,
         declarations: max_tokens / 10,
-        types: 2 * (max_tokens + max_measured) / 3,
+        types: 2 * (max_tokens + max_measured) / 3 + most_too_many,
         fields: 2 * max_tokens + max_measured,
         settled: (max_open + 1) * max_parameters,
         openings: max_open + 1,
@@ -178,16 +192,17 @@ pub fn find_parameters(tree: ref parser.Tree, names: mut symbols.Names, facts: m
             name_arguments(tree, mut facts, node, named)
         }
     }
-    // Each node gives one place at most, and two edges.
+    // Each node gives one place at most, and three edges: a `T` in `P[T, T]` has one from its declaration, one to the type
+    // around it, and one to the type parameter that it is given for.
     let marks = count * (32 + 4)
-    arena work(count * 12 + facts.types.len * 8 + marks + count * 2 * 20 + 64) {
+    arena work(count * 12 + facts.types.len * 8 + marks + count * 3 * 20 + 64) {
         var places: List[Place] = alloc_list(mut work, count)
         // For each type parameter, the places that wait for it, as a row of `places`.
         var waiting: []i32 = alloc_filled(mut work, facts.types.len, parser.nothing)
         var graph = order.Order{
             marks: alloc_filled(mut work, count, order.no_mark()),
             sorted: alloc_list(mut work, 0),
-            edges: alloc_list(mut work, count * 2),
+            edges: alloc_list(mut work, count * 3),
         }
         for row in 0..i32(facts.declarations.len) {
             let declared = facts.declarations[row]
@@ -549,17 +564,38 @@ fn became_of(facts: ref program.Facts, t: types.Type) -> types.Type {
     return select(row.open, row.became, t)
 }
 
-// Whether there is no room for more types. Only a program with more sizes than the limits of 24.6 allow comes to this, so there is
-// an E9001 in phase 7. It is at the place where the room ended then, which can be before the right one.
-pub fn is_full(facts: ref program.Facts) -> bool {
-    return facts.types.len >= facts.most_types
+// Counts the types that are made since there were `before`, and finds whether there is no room for more that are made from others. Only a program that exceeds the limits of 24.6 comes to this, and what
+// it asks for is unknown from then on. If phase 7 needs a type that is not there, its E9001 is at that place.
+fn count_made(facts: mut program.Facts, before: i64) {
+    facts.made += facts.types.len - before
+    if facts.types.len > before and facts.made > facts.most_made {
+        facts.refused = true
+    }
+}
+
+// The struct or the union with these type arguments, or an unknown type if there is no room.
+pub fn instance_of(facts: mut program.Facts, given: types.Type) -> types.Type {
+    if facts.refused {
+        return types.type_unknown
+    }
+    let before = facts.types.len
+    let made = types.instance_of(mut facts.types, given)
+    count_made(mut facts, before)
+    return made
 }
 
 // A type made of what its parts became.
 fn made_again(facts: mut program.Facts, row: types.Row) -> types.Type {
-    if is_full(facts) {
+    if facts.refused {
         return types.type_unknown
     }
+    let before = facts.types.len
+    let made = made_of_parts(mut facts, row)
+    count_made(mut facts, before)
+    return made
+}
+
+fn made_of_parts(facts: mut program.Facts, row: types.Row) -> types.Type {
     if row.form == types.form_struct or row.form == types.form_union {
         let given = became_of(facts, row.given)
         return select(types.is_known(given), types.instance_of(mut facts.types, given), given)
@@ -591,13 +627,17 @@ fn made_again(facts: mut program.Facts, row: types.Row) -> types.Type {
 }
 
 // Finds the types of the fields or the cases of a type, which are only made when something asks for them: most types are
-// only passed on.
-pub fn look_into(facts: mut program.Facts, t: types.Type) {
+// only passed on. Gives false if there is no room for them, as in `count_made`.
+pub fn look_into(facts: mut program.Facts, t: types.Type) -> bool {
     let row = facts.types[i32(t)]
     if row.given == types.type_none or row.made == i32(t) or row.filled {
-        return
+        return true
     }
     if row.first == parser.nothing {
+        if facts.fields.len + i64(row.length) > facts.most_fields {
+            facts.refused = true
+            return false
+        }
         types.add_fields(mut facts.types, mut facts.fields, t)
     }
     let declared = facts.types[row.made]
@@ -614,6 +654,7 @@ pub fn look_into(facts: mut program.Facts, t: types.Type) {
     renew(mut facts)
     // The declaration can be unfinished, if a constant needs it in a circle.
     facts.types[i32(t)].filled = not declared.waits
+    return true
 }
 
 // The type of the payload of a case of a union, as `look_into` would find it. Constants can name many cases of large unions,
@@ -692,7 +733,10 @@ fn begin_to_measure(facts: mut program.Facts, t: types.Type) -> bool {
         facts.types[i32(t)].waits = false
         return false
     }
-    look_into(mut facts, t)
+    if not look_into(mut facts, t) {
+        facts.types[i32(t)].waits = false
+        return false
+    }
     return true
 }
 
@@ -789,6 +833,7 @@ pub fn measure_all(facts: mut program.Facts) {
 
 // Before the uses are looked for: the marks that phase 5 left are theirs now.
 pub fn begin_uses(facts: mut program.Facts) {
+    facts.refused = false
     for i in 0..facts.types.len {
         facts.types[i].standing = types.standing_unknown
         if facts.types[i].form == types.form_given {
@@ -801,6 +846,7 @@ pub fn begin_uses(facts: mut program.Facts) {
 pub fn start_over(facts: mut program.Facts) {
     facts.looked = 0
     facts.over = false
+    facts.refused = false
     facts.measured = 0
     if not facts.generic {
         return
@@ -927,13 +973,19 @@ pub fn close(facts: mut program.Facts, declaration: i32) -> types.Type {
     facts.opening_count -= 1
     facts.settled_count = opening.first
     var list = empty_list(facts, declaration)
+    if facts.refused {
+        return types.type_unknown
+    }
+    let before = facts.types.len
     for i in opening.first..opening.first + opening.count {
         let t = facts.settled[i]
         if not types.is_known(t) {
-            return types.type_unknown
+            list = types.type_unknown
+            break
         }
         list = types.list_of(mut facts.types, mut facts.found, list, t)
     }
+    count_made(mut facts, before)
     return list
 }
 

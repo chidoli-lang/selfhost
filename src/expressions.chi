@@ -671,7 +671,7 @@ fn literal_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: m
             drop is_over(mut facts, given, tokens, token, mut s)
             return types.type_unknown
         }
-        kind = types.instance_of(mut facts.types, given)
+        kind = generics.instance_of(mut facts, given)
         settled = true
     } else if fact.bad {
         return types.type_unknown
@@ -685,7 +685,9 @@ fn literal_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: m
     }
     if settled and tree.nodes[node].kind == parser.node_struct_lit {
         // They were those of the declaration.
-        generics.look_into(mut facts, kind)
+        if not generics.look_into(mut facts, kind) {
+            return types.type_unknown
+        }
         var part = tree.nodes[node].child
         var field = facts.types[i32(kind)].first
         for part != parser.nothing {
@@ -792,10 +794,7 @@ pub fn looks_into(facts: mut program.Facts, kind: types.Type, token: i32, s: mut
     if is_over(mut facts, row.given, declared.tokens, token, mut s) {
         return true
     }
-    if not s.constant {
-        generics.look_into(mut facts, kind)
-    }
-    return false
+    return not s.constant and not generics.look_into(mut facts, kind)
 }
 
 // The role of an argument for this parameter.
@@ -1171,7 +1170,9 @@ fn enter_struct(
         facts.nodes[node].bad = false
         return open_types(tree, mut facts, node, declaration, row.first)
     }
-    generics.look_into(mut facts, kind)
+    if not generics.look_into(mut facts, kind) {
+        return here.child
+    }
     row = facts.types[i32(kind)]
     facts.nodes[node].bad = false
     field = row.first
