@@ -317,7 +317,8 @@ pub fn write_text(
     } else if here.kind == parser.node_member {
         write_length(tree, facts, here.child, mut out)
     } else if here.kind == parser.node_string {
-        texts.write_label("s", node, mut out)
+        let shared = facts.nodes[node].prefix
+        texts.write_label("s", select(shared == parser.nothing, node, shared), mut out)
     } else if is_aggregate(here.kind) {
         texts.write_label("c", node, mut out)
     } else {

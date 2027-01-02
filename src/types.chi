@@ -1066,6 +1066,10 @@ fn finish(table: mut []Row, finished: mut List[Type], t: Type, made: Row, comple
         row.broken = false
         row.waits = false
     }
+    if row.made == i32(t) {
+        // A generic declaration has no size, and its fields are found now.
+        row.waits = false
+    }
     // C has no generic types (27.1).
     row.in_c = row.in_c and row.given == type_none
     table[i32(t)] = row

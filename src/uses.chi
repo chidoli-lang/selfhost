@@ -268,6 +268,10 @@ fn copy_function(tree: mut parser.Tree, facts: mut program.Facts, given: types.T
         } else if here.kind == parser.node_name {
             // A local of this function. What is declared elsewhere stays.
             fact.symbol = moved_node(fact.symbol, declared, moved)
+        } else if here.kind == parser.node_string {
+            // All copies have the string of the first one.
+            fact.prefix = select(fact.prefix == parser.nothing, node + moved, fact.prefix)
+            facts.nodes[node].prefix = fact.prefix
         }
         append(mut facts.nodes, fact)
     }
@@ -308,9 +312,7 @@ fn follow_node(tree: ref parser.Tree, facts: mut program.Facts, node: i32, befor
         if here.kind == parser.node_call {
             // It calls the copy now.
             facts.nodes[node].symbol = select(s.over, fact.symbol, facts.types[i32(named)].made)
-            if generics.breaks_call(tree, mut facts, named) {
-                report(4012, mut s)
-            }
+            // The types that the call gives are written in the head of that use, which is looked at itself.
         }
     }
     let gives = expressions.gives_type(tree, facts, node)
@@ -359,7 +361,7 @@ fn find_other_types(tree: mut parser.Tree, facts: mut program.Facts, count: i64)
             let here = tree.nodes[node]
             if here.kind == parser.node_call and named_by(tree, facts, node) != types.type_none {
                 add_given(tree, mut facts, node, mut s)
-            } else if expressions.gives_type(tree, facts, node) {
+            } else if expressions.gives_type(tree, facts, node) and not is_around(tree, facts, node) {
                 let kind = facts.nodes[node].kind
                 add_standing(tree, mut facts, kind, mut s)
             }
@@ -371,6 +373,12 @@ fn find_other_types(tree: mut parser.Tree, facts: mut program.Facts, count: i64)
         }
     }
     return program.no_fault
+}
+
+// Whether a node is a written type that gives no use itself. Those in it have places of their own.
+fn is_around(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    let named = named_by(tree, facts, node)
+    return program.is_type(tree.nodes[node].kind) and (named == types.type_none or facts.types[i32(named)].open)
 }
 
 // The types that the call of a generic function gives: those of its parameters and its result.

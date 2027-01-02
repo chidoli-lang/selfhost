@@ -256,6 +256,8 @@ pub struct Room {
     openings: i64
     // In bytes, for the walks of generics.chi that end before the next one begins.
     walks: i64
+    // In bytes, for the names of copies in the C.
+    names: i64
 }
 
 pub fn table_bytes(length: i64, room: Room) -> i64 {

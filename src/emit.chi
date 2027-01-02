@@ -79,7 +79,7 @@ let long_literal: i32 = 1000
 // most. The path of each module has the directory of the first one in it.
 pub fn capacity(length: i64, path_length: i64, count: i64, room: program.Room) -> i64 {
     let paths = count * (4 * path_length + 32)
-    return (parser.node_capacity(length) + room.nodes) * bytes_for_node + 4 * length + paths + runtime.max_bytes + 4096
+    return (parser.node_capacity(length) + room.nodes) * bytes_for_node + 4 * length + room.names + paths + runtime.max_bytes + 4096
 }
 
 pub fn write_program(
@@ -115,6 +115,7 @@ pub fn write_program(
     data.write_types(facts, mut out)
     data.write_vectors(facts, mut out)
     data.write_constants(tree, facts, sorted, mut out)
+    data.write_shared_strings(tree, facts, mut out)
     // A function may be called before its declaration.
     for i in 0..i32(facts.declarations.len) {
         if program.is_made(tree, facts, i) {

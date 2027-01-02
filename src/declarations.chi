@@ -398,7 +398,10 @@ fn check_distinct(
         let before = s.errors
         let id = facts.nodes[child].id
         let whole = tree.nodes[child].child != parser.nothing
-        if whole and state.meaning_of(tree, names, facts, child, s) == state.means_built_in_type {
+        let meaning = state.meaning_of(tree, names, facts, child, s)
+        // A struct is none, whatever is in its brackets, and nothing that has some.
+        let declares = meaning == state.means_struct or meaning == state.means_union
+        if declares or whole and meaning != state.means_doubtful {
             state.report(mut s, 4020, tree.nodes[child].first)
         }
         // The types in brackets have errors of their own, also after a doubtful `Option`.
@@ -407,7 +410,7 @@ fn check_distinct(
         let given = facts.nodes[child].declared != parser.nothing
         if s.errors > before {
             base = types.type_unknown
-        } else if not whole and (given or base == types.type_str) {
+        } else if not whole and (given or base == types.type_str or types.is_vector(base)) {
             state.report(mut s, 4020, tree.nodes[child].first)
             base = types.type_unknown
         }
@@ -475,7 +478,8 @@ fn check_parts(
     } else {
         fits = types.finish_struct(mut facts.types, mut facts.finished, facts.fields, declared.kind)
     }
-    if not fits {
+    if not fits and not facts.types[i32(declared.kind)].open {
+        // A generic one is too large only where it has a use (24.6).
         state.report(mut s, 4012, here.name)
     }
     if declared.cycle != parser.nothing or declared.growth != parser.nothing {
@@ -580,7 +584,6 @@ fn check_head(
     s.exported = exported
     bind_parameters(tree, mut names, facts, node, mut s)
     unbind_parameters(tree, mut names, facts, node)
-    report_unused(tree, names, mut facts, mut s)
     if exported and written != parser.nothing {
         // Whether a parameter can be an arena depends on it (35.3).
         result = check_type(tree, names, mut facts, written, at_exported, mut s)
@@ -622,6 +625,7 @@ fn check_head(
             child = tree.nodes[child].next
         }
     }
+    report_unused(tree, names, mut facts, mut s)
     facts.declarations[s.declaration].parameters = count
     facts.declarations[s.declaration].kind = result
 }

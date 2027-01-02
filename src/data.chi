@@ -602,7 +602,7 @@ pub fn write_literals(
 ) {
     for node in first..end {
         let kind = tree.nodes[node].kind
-        if kind == parser.node_string {
+        if kind == parser.node_string and facts.nodes[node].prefix == parser.nothing {
             write_string(tree.source, tree.tokens[tree.nodes[node].first], node, mut out)
         } else if values.is_aggregate(kind) and facts.nodes[node].plain and not is_inner(tree, facts, node) {
             output.write_text("static const ", mut out)
@@ -610,6 +610,15 @@ pub fn write_literals(
             texts.write_label(" c", node, mut out)
             write_parts(tree, facts, node, mut out)
             output.write_text(";\n", mut out)
+        }
+    }
+}
+
+// The strings in copies of generic functions. Each stands once in the C, as in the source: there can be very many copies.
+pub fn write_shared_strings(tree: ref parser.Tree, facts: ref program.Facts, out: mut List[u8]) {
+    for node in 0..i32(facts.nodes.len) {
+        if tree.nodes[node].kind == parser.node_string and facts.nodes[node].prefix == node {
+            write_string(tree.source, tree.tokens[tree.nodes[node].first], node, mut out)
         }
     }
 }

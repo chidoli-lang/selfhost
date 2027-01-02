@@ -1965,11 +1965,7 @@ fn scaled_type(
     let whole = facts.nodes[tree.nodes[first].parent]
     let other = whole.required and types.is_known(whole.wanted) and not types.is_vector(whole.wanted)
     if types.is_vector(a) {
-        // That it is asked for was asked already.
-        if b != types.type_f32 {
-            state.report(mut s, 4001, state.anchor(tree, second))
-            return types.type_unknown
-        }
+        // The factor had an expected type, so it is an `f32`.
         return a
     }
     if a != types.type_f32 or other {

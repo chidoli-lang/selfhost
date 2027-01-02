@@ -32,8 +32,9 @@ let bytes_for_type = 32 + 3 * 20
 // and the shortest one has ten.
 pub fn room_for(text: ref []u8) -> program.Room {
     if not has_any(text) {
-        return program.Room{nodes: 0, declarations: 0, types: 0, settled: 0, openings: 0, walks: 0}
+        return program.Room{nodes: 0, declarations: 0, types: 0, settled: 0, openings: 0, walks: 0, names: 0}
     }
+    let name = 2 * longest_name(text) + 1
     // Of the calls in a body, each one inside the last has its own list, and one more is for a walk.
     return program.Room{
         nodes: max_tokens,
@@ -43,7 +44,20 @@ pub fn room_for(text: ref []u8) -> program.Room {
         openings: max_open + 1,
         // The uses are found after this, so half of the types are not there.
         walks: (types.capacity(text.len, 0) + max_tokens) * bytes_for_type + 64,
+        // The name of a copy is written at each call, which has four tokens, and three times where it is declared.
+        names: (max_tokens / 4 + 3 * (max_tokens / 10)) * name,
     }
+}
+
+// The length of the longest name, as far as one may be (12.6). Before it there can be that of a module.
+fn longest_name(text: ref []u8) -> i64 {
+    var longest = 0
+    var length = 0
+    for i in 0..text.len {
+        length = select(lexer.is_word(text[i]), length + 1, 0)
+        longest = select(length > longest and length <= lexer.max_name, length, longest)
+    }
+    return longest
 }
 
 // Whether there can be a generic declaration: `fn`, `struct` or `union`, a name, and a `[`. It is asked for the size of the
@@ -401,11 +415,13 @@ pub fn renew(facts: mut program.Facts) {
     facts.time += 1
 }
 
-fn push(list: mut List[types.Type], count: mut i32, t: types.Type) {
+// Puts a value on a list that is used as a stack. Nothing takes the last element off a list, so the height is a number of
+// its own.
+fn push[T](list: mut List[T], count: mut i32, value: T) {
     if i64(count) == list.len {
-        append(mut list, t)
+        append(mut list, copy(value))
     } else {
-        list[count] = t
+        list[count] = copy(value)
     }
     count += 1
 }
@@ -588,7 +604,9 @@ pub fn measure(facts: mut program.Facts, t: types.Type) {
         var count: i32 = 2
         if row.given != types.type_none {
             count = row.length
-            part = select(at < count, facts.fields[row.first + select(at < count, at, 0)].kind, part)
+            if at < count {
+                part = facts.fields[row.first + at].kind
+            }
         } else {
             part = select(at == 0, row.element, row.failure)
         }
@@ -789,12 +807,7 @@ pub fn open(facts: mut program.Facts, count: i32, member: i32) {
     for i in 0..count {
         push(mut facts.settled, mut facts.settled_count, types.type_none)
     }
-    if i64(facts.opening_count) == facts.openings.len {
-        append(mut facts.openings, opening)
-    } else {
-        facts.openings[facts.opening_count] = opening
-    }
-    facts.opening_count += 1
+    push(mut facts.openings, mut facts.opening_count, opening)
 }
 
 // The one that was opened last. Those in its parts are closed before the next part begins.

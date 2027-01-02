@@ -302,16 +302,20 @@ fn check_match(
         }
         arm = tree.nodes[arm].next
     }
+    var complete = true
     if has_cases {
         let kind = facts.nodes[value].kind
         drop expressions.looks_into(mut facts, kind, tree.nodes[node].first, mut s)
         expressions.use_value(tree, mut facts, value, mut s)
-        check_patterns(tree, names, mut facts, node, mut s)
+        complete = check_patterns(tree, names, mut facts, node, mut s)
     }
     arm = first
     for arm != parser.nothing {
         check_case_block(tree, mut names, mut facts, tree.nodes[arm].child, mut s)
         arm = tree.nodes[arm].next
+    }
+    if not complete {
+        state.report(mut s, 4026, tree.nodes[node].first)
     }
 }
 
@@ -397,14 +401,14 @@ fn take_payload(
 }
 
 // The patterns of a `match` whose value has a type with cases (7.10). Each gets the type of its
-// payload.
+// payload. Gives false if a case is missing.
 fn check_patterns(
     tree: ref parser.Tree,
     names: ref symbols.Names,
     facts: mut program.Facts,
     node: i32,
     s: mut state.State,
-) {
+) -> bool {
     let value = tree.nodes[node].child
     let kind = facts.nodes[value].kind
     var row = facts.types[i32(kind)]
@@ -451,9 +455,7 @@ fn check_patterns(
         }
         take_payload(tree, mut facts, kind, pattern, number, mut s)
     }
-    if right and count < types.case_count(facts.types, kind) {
-        state.report(mut s, 4026, tree.nodes[node].first)
-    }
+    return not right or count >= types.case_count(facts.types, kind)
 }
 
 // The number of the case of this type that a pattern names in the right way, or `nothing`.
