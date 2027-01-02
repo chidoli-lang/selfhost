@@ -52,6 +52,48 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         for (i = 1; i < n; i++) put("fn f" i "[T](v: ref T) {\n    let next: Two[T, T] = Two{n: 0}\n    f" i + 1 "(next)\n}")
         put("fn f" n "[T](v: ref T) {\n}\nfn main() {\n    let b: u8 = 1\n    f1(b)\n}")
     }
+    # A declaration with so many fields that a few types of it are close to a limit: `a1: T`, 3 tokens each.
+    function wide(n,    i) {
+        put("struct G[T] {")
+        for (i = 1; i <= n; i++) put("    a" i ": T")
+        put("}")
+    }
+    # The same with cases without a payload, 1 token each, and two with one.
+    function cases(n,    i) {
+        put("union G[T] {\n    Full(T)\n    Open(Handle[T])")
+        for (i = 1; i <= n; i++) put("    C" i)
+        put("}")
+    }
+    # `Option[G[..]]` for each of these types, separated by blanks. Only the sizes need the fields then.
+    function options(list,    i, count, parts) {
+        count = split(list, parts, " ")
+        for (i = 1; i <= count; i++) put("    let " substr("abcdefghijklmnopqrstuvwxyz", i, 1) ": Option[G[" parts[i] "]] = None")
+    }
+    # A type with n levels of `Handle` around it.
+    function handles(type, n) { return repeat("Handle[", n) type repeat("]", n) }
+    # A long type for a parameter: `P` has 60 type arguments, and there are so many groups of it in groups of groups. Each part is
+    # another one.
+    function long_type(groups,    i, j, text, list, all) {
+        for (i = 1; i <= groups; i++) {
+            list = ""
+            for (j = 1; j <= 60; j++) list = list (j > 1 ? ", " : "") "[" i * 60 + j "]T"
+            text = text (text == "" ? "" : ", ") "P[" list "]"
+            if (i % 60 == 0) {
+                all = all "P[" text "], "
+                text = ""
+            }
+        }
+        return "Handle[P[" all "u8" repeat(", u8", 59 - groups / 60) "]]"
+    }
+    function long_calls(n, text,    i, list, type) {
+        for (i = 1; i <= 60; i++) list = list (i > 1 ? ", " : "") "T" i
+        type = long_type(120)
+        put("struct P[" list "] {\n    n: u8\n}\nstruct H[T] {\n    a: " type "\n}\nunion U[T] {\n    Full(" type ")\n    Empty\n}")
+        put("fn f[T](v: ref " type ") {\n}\nfn second[T](a: ref T, v: ref " type ") {\n}\nfn g[T](a: ref T, v: " type ") {")
+        for (i = 1; i <= n; i++) { list = text; gsub(/#/, i, list); put(list) }
+        put("}")
+        end()
+    }
     # A type that is written with this number of bytes, as the type of a field or of a value that is given to a function
     # with a name of one letter.
     function long_name(bytes, called,    i, parameters, arguments, rest) {
@@ -111,12 +153,45 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         begin("call_name_wrong"); long_name(4094, 1)
         # A string in 1,100 copies: with one in each, the C would have more than 1 GiB.
         begin("strings_right"); long_string(1000000, 1100)
+        # The tables for the longest text that 12.6 allows have to be less than 1 GiB (35.6).
+        begin("file_right"); put("fn say[T](v: ref T) {\n    print(7)\n}\nfn main() {\n    say(true)\n}")
+        put(repeat("// " repeat("a", 96) "\n", 41942))
         begin("parameters_right"); parameters(64)
         begin("parameters_wrong"); parameters(65)
         begin("types_right"); doubled(14); put("struct Un {\n    h: Handle[S0[u8]]\n}"); end()
         # More than half of the limit for the uses, and the same for the types without one.
         begin("types_apart_right"); doubled(14)
         put("fn used[T](v: ref T, h: ref []Handle[S0[u8]]) {\n}\nstruct Un[T] {\n    h: Handle[S0[i8]]\n}\nfn main() {\n    used(true, [])\n}")
+
+        # The same with sizes: those of uses and those of types without one together are more than one limit.
+        begin("sizes_apart_right"); wide(60000)
+        put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool"); put("}\nfn main() {"); options("u32 i32 u64"); put("    print(7)\n}")
+        begin("sizes_apart_wrong"); wide(60000)
+        put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool"); put("}\nfn main() {"); options("u32 i32 u64")
+        put("    let x: Option[[200]G[i64]] = None\n}")
+        # Almost a limit of cases in each of the three counts.
+        begin("cases_right"); cases(60000); put("fn looks[T](v: ref T) {")
+        for (i = 1; i <= 16; i++) put("    let a" i ": G[" handles("T", i) "] = G.C1")
+        put("}\nfn unused[T](v: ref T) {"); options("i8 i16 i32 i64 [1]i8 [1]i16 [1]i32 [1]i64 [2]i8 [2]i16 [2]i32 [2]i64 [3]i8 [3]i16 [3]i32 [3]i64")
+        put("}\nfn main() {"); options("u8 u16 u32 u64 [1]u8 [1]u16 [1]u32 [1]u64 [2]u8 [2]u16 [2]u32 [2]u64 [3]u8 [3]u16 [3]u32 [3]u64")
+        put("    print(7)\n}")
+        # No limit counts what constants look into, before the uses are counted.
+        constants = split("G.C1|G.Full(1)|G.Full(true)|G.Open(1)", value, "|")
+        for (j = 1; j <= constants; j++) {
+            begin("constants_" j); cases(60000)
+            for (i = 1; i <= 150; i++) put("let c" i ": G[" (j == 1 ? handles("u8", i) : "u8") "] = " (j == 1 || i == 150 ? value[j] : "G.C2"))
+            end()
+            begin("constants_many_" j); cases(60000)
+            for (i = 1; i <= 150; i++) put("let c" i ": G[" handles("u8", i) "] = G.C2")
+            put("let last: G[u8] = " value[j]); end()
+        }
+        # Long types of parameters, which are not looked through again for each call.
+        begin("long_call"); long_calls(100000, "f(v)")
+        begin("long_second"); long_calls(80000, "second(a, v)")
+        begin("long_wrong"); long_calls(100000, "f(a)")
+        begin("long_struct"); long_calls(40000, "let x# = H{a: v}")
+        begin("long_case"); long_calls(35000, "let x#: U[T] = U.Full(v)")
+        begin("long_open_case"); long_calls(40000, "let x# = U.Full(v)")
 
         # The place of the error, in a declaration without uses or outside of generic ones.
         # Some awks also split at the ends of lines, so these are written as two characters.

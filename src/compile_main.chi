@@ -213,7 +213,8 @@ fn compile(
         declarations: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
         files: alloc_list(mut work, parts.len),
         types: alloc_list(mut work, types.capacity(length, room.types)),
-        fields: alloc_list(mut work, types.capacity(length, room.types)),
+        most_types: types.capacity(length, room.types) - 4,
+        fields: alloc_list(mut work, types.capacity(length, room.fields)),
         found: alloc_list(mut work, types.pair_capacity(length, room.types)),
         finished: alloc_list(mut work, types.capacity(length, room.types)),
         lines: alloc_list(mut work, program.line_capacity(length)),
@@ -232,6 +233,8 @@ fn compile(
         time: 0,
         looked: 0,
         over: false,
+        answers: alloc_list(mut work, room.answers),
+        kept: alloc_list(mut work, room.kept),
         measured: 0,
     }
     symbols.begin(mut names)

@@ -687,6 +687,7 @@ fn literal_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: m
     }
     if settled and tree.nodes[node].kind == parser.node_struct_lit {
         // They were those of the declaration.
+        generics.look_into(mut facts, kind)
         var part = tree.nodes[node].child
         var field = facts.types[i32(kind)].first
         for part != parser.nothing {
@@ -704,7 +705,7 @@ fn literal_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: m
 // The type that a literal or a case of this type has because of the expected one (24.5): its own if it is not generic,
 // and none if its parts settle it. It is unknown after an error, or if the expected one is.
 fn expected_literal(
-    facts: mut program.Facts,
+    facts: ref program.Facts,
     node: i32,
     declared: types.Type,
     token: i32,
@@ -719,7 +720,6 @@ fn expected_literal(
         state.report(mut s, 4001, token)
         return types.type_unknown
     }
-    generics.look_into(mut facts, wanted)
     return wanted
 }
 
@@ -783,7 +783,8 @@ pub fn dropped_by(tree: ref parser.Tree, facts: ref program.Facts, node: i32) ->
     return parser.nothing
 }
 
-// A place that looks into a struct or a union (24.6): gives whether that is too much. Only a generic one counts.
+// A place that looks into a struct or a union (24.6): gives whether that is too much. Only a generic one counts. In a constant
+// only literals and cases look into one, and these find the types that they need themselves.
 pub fn looks_into(facts: mut program.Facts, kind: types.Type, token: i32, s: mut state.State) -> bool {
     let row = facts.types[i32(kind)]
     if row.given == types.type_none {
@@ -793,7 +794,9 @@ pub fn looks_into(facts: mut program.Facts, kind: types.Type, token: i32, s: mut
     if is_over(mut facts, row.given, declared.tokens, token, mut s) {
         return true
     }
-    generics.look_into(mut facts, kind)
+    if not s.constant {
+        generics.look_into(mut facts, kind)
+    }
     return false
 }
 
@@ -1073,7 +1076,7 @@ fn enter_case(
         state.report(mut s, 4007, token)
         return here.child
     }
-    let kind = expected_literal(mut facts, node, declared, here.name, mut s)
+    let kind = expected_literal(facts, node, declared, here.name, mut s)
     if kind == types.type_unknown {
         return here.child
     }
@@ -1082,7 +1085,7 @@ fn enter_case(
     }
     facts.nodes[node].bad = false
     if has_payload {
-        let payload = types.payload_of(facts.types, facts.fields, kind, number)
+        let payload = generics.payload_in(mut facts, kind, number)
         expect(tree, mut facts, here.child, want_part(payload, s))
     }
     return here.child
@@ -1151,7 +1154,7 @@ fn enter_struct(
         state.report(mut s, 4008, here.name)
         return here.child
     }
-    let kind = expected_literal(mut facts, node, declared, here.name, mut s)
+    let kind = expected_literal(facts, node, declared, here.name, mut s)
     if kind == types.type_unknown {
         return here.child
     }
@@ -1170,6 +1173,7 @@ fn enter_struct(
         facts.nodes[node].bad = false
         return open_types(tree, mut facts, node, declaration, row.first)
     }
+    generics.look_into(mut facts, kind)
     row = facts.types[i32(kind)]
     facts.nodes[node].bad = false
     field = row.first

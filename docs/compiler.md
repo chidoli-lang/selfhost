@@ -344,7 +344,7 @@ then sees functions without type parameters only, and is the same code as before
 | Size | A type that is made before its fields are known has the mark `waits`. Its size is found when it is asked for, from the parts on, without calls. While the declaration itself waits, a use of it stays with the mark, and so does all that contains it. Each new round of the checks (17.2) sets all marks again. A type with a type parameter in it has no size, and is never asked | The declaration of a type in a handle may not be finished when the type is named. A chain of types can be as long as the file. Nothing in the language gives the order of the declarations a meaning, and a size that is asked for too early is wrong without a word |
 | What is known without the fields | For each type parameter whether its declaration contains it (24.2), and for each declaration whether it needs `copy` whatever its arguments are. So the need for `copy` of `Pair[i32, T]` follows from the arguments | The fields can take 2^39 types (the example with `S0` in 24.6) |
 | Putting in | `generics.put_in` walks a type with a list as its stack, and keeps what it found in the row of the type, with the number of this walk | A type can be as deep as the file, and a type that stands in it at two places would be walked twice at each level |
-| Type arguments of a call (24.4) | Each open call has its type parameters on one stack in the facts, `none` for one that is not settled, unknown after an error. An expression leaves before the one around it goes on, so the top of the stack is always that of the call that is asked about | A call can have 100,000 calls inside each other |
+| Type arguments of a call (24.4) | Each open call has its type parameters on one stack in the facts, `none` for one that is not settled, unknown after an error. An expression leaves before the one around it goes on, so the top of the stack is always that of the call that is asked about | The calls inside each other, up to 256 by 12.6, need one stack and no list of their own |
 | Order of the arguments | Two flags for each expression, open and with `None` or `[]` in it, are found with the nodes. An argument is followed by the next one of the same group, then by the first one of the next group | 24.4, point 2. Each argument is looked at three times at most |
 | Predeclared structs | `Vec2`, `Vec3` and `Vec4` have the first rows after the primitive types, with fields | Then a vector is a struct everywhere but in the operators and the swizzles |
 
@@ -360,8 +360,17 @@ stands has no size there, so 5.6 and the frame cost wait for the uses. Phase 7 c
 4. Types without a type parameter in generic declarations without uses have the same limit, counted apart.
 
 **Limits.** The tables have room for what 24.6 allows: 1,000,000 tokens of uses, as many for the types of declarations without
-uses, as many for what the bodies look into, and as many for sizes that are asked for before phase 7. A size beyond that is not found, and
-24.6 lets the E4012 go then, because E9001 follows. The room is asked for and not touched, so a small program does not pay for it.
+uses, and as many for what the bodies look into. Sizes are found for types of the first two kinds, each type once, so a right program needs
+2,000,000 tokens for them at most. After more of them one of the two limits is exceeded: no size is found any more, and
+24.6 lets the E4012 go then, because E9001 follows. A case without a payload is one token, so the fields can be as many as
+the tokens. Constants have no limit before phase 7. A case in one finds the type of its payload alone, and a struct literal has
+at least three tokens for each field. The room is asked for and not touched, so a small program does not pay for it. For the
+longest text it is 1,006 of the 1,024 MiB that C can give a library (35.6), so there is none for what only a wrong program would need: with more sizes than
+the limits allow the table of types can be full in phase 7. Then the E9001 is at the use that found it full, which may be
+another one than the right place. No program is known that does so.
+
+**Long types.** The type of a parameter can be as long as half of the file, and the other half can call the function. What came of a walk
+over a type of 256 bytes or more is kept for the same type and the same settled type arguments (`answers.chi`). Other types are walked through each time.
 
 `test/limits_generics.sh` makes a program on both sides of each limit. The longest of them take 0.2 s and 91 MB. The C can be
 much larger than the source: 16,383 types, each of which has a name of two letters and two cases, are 8 MB. The names of copies count for its
