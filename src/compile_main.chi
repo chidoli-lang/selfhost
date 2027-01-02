@@ -2,9 +2,9 @@
 // place that uses something not taken in (docs/compiler.md). C calls it
 // (src/compile.c).
 
+import bodies
 import borrows
 import check
-import costs
 import emit
 import flow
 import generics
@@ -103,9 +103,13 @@ fn end_line(text: ref []u8, parts: ref []modules.Module, file: i32, out: mut Lis
 
 // The program.
 //
+// What its generic declarations can need. This reads the whole text, so it is asked once.
+export "compile_room" fn find_room(text: ref []u8, room: mut program.Room) {
+    room = generics.room_for(text)
+}
+
 // The size of the work block for these files.
-export "compile_work_bytes" fn work_bytes(text: ref []u8) -> i64 {
-    let room = generics.room_for(text)
+export "compile_work_bytes" fn work_bytes(text: ref []u8, room: ref program.Room) -> i64 {
     return work_arena(text.len, room) + room.walks + 8 + modules.file_bytes(text.len)
 }
 
@@ -119,9 +123,14 @@ fn work_arena(length: i64, room: program.Room) -> i64 {
 }
 
 // The block for the longest text for these `count` files and a path of this length.
-export "compile_text_bytes" fn text_bytes(text: ref []u8, path_length: i64, count: i64, purpose: i32) -> i64 {
+export "compile_text_bytes" fn text_bytes(
+    text: ref []u8,
+    room: ref program.Room,
+    path_length: i64,
+    count: i64,
+    purpose: i32,
+) -> i64 {
     let length = text.len
-    let room = generics.room_for(text)
     if purpose == i32(program.for_header) {
         return header.capacity(length) + output.text_head
     }
@@ -144,13 +153,13 @@ export "compile_take" fn take(text: ref output.Text, start: i64, to: mut []u8) -
 // or for the purpose `for_reading` only those before the first file that cannot be read.
 export "compile_run" fn run(
     text: ref []u8,
+    room: ref program.Room,
     path: ref []u8,
     parts: mut []modules.Module,
     purpose: i32,
     out: mut output.Text,
 ) -> i32 {
     let length = text.len
-    let room = generics.room_for(text)
     arena work(work_arena(length, room)) {
         var tree = parser.Tree{
             source: alloc_zeroed(mut work, length),
@@ -198,7 +207,9 @@ fn compile(
     }
     var facts = program.Facts{
         purpose: purpose,
+        unsupported: subset.Missing{feature: subset.feature_none, token: 0},
         nodes: alloc_list(mut work, parser.node_capacity(length) + room.nodes),
+        values: alloc_list(mut work, parser.node_capacity(length)),
         declarations: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
         files: alloc_list(mut work, parts.len),
         types: alloc_list(mut work, types.capacity(length, room.types)),
@@ -232,7 +243,7 @@ fn compile(
     symbols.begin(mut names)
     types.begin(mut facts.types, mut facts.fields, mut facts.found, mut facts.finished, length, room.types)
     program.begin(path, parts, tree, mut names, mut facts)
-    let missing = subset.first_missing(tree, facts)
+    let missing = facts.unsupported
     if missing.feature != subset.feature_none {
         let token = tree.tokens[missing.token]
         let file = program.file_of(facts, token)
@@ -259,7 +270,11 @@ fn compile(
         queue: alloc_list(mut work, program.declaration_capacity(length) + room.declarations),
     }
     if faults.len == 0 {
-        let variables = flow.most_variables(tree, facts)
+        // The copies of generic functions come after this.
+        var waiting: List[i32] = alloc_list(mut work, facts.declarations.len)
+        inlining.begin(facts, mut calls)
+        let variables = bodies.look_through(tree, mut facts, mut calls, mut waiting)
+        memory.find_reaching(tree, mut facts, calls, mut waiting)
         var sets = flow.Sets{
             rows: alloc_zeroed(mut work, flow.row_capacity(variables)),
             depths: alloc_zeroed(mut work, variables),
@@ -269,16 +284,11 @@ fn compile(
             found: alloc_list(mut work, pairs.capacity(borrows.capacity(length))),
         }
         borrows.begin(mut paths, length)
-        costs.find_costs(tree, mut facts)
-        inlining.begin(tree, mut facts, mut calls, false)
-        // The copies of generic functions come after this.
-        var waiting: List[i32] = alloc_list(mut work, facts.declarations.len)
-        memory.find_reaching(tree, mut facts, calls, mut waiting)
         flow.check_flow(tree, mut facts, mut sets, mut paths, mut faults)
         if facts.generic and faults.len == 0 {
             uses.make_uses(mut tree, mut facts, mut faults)
             // The copies call each other, and no more the declarations that they were made of.
-            inlining.begin(tree, mut facts, mut calls, true)
+            inlining.find_calls(tree, mut facts, mut calls)
         }
     }
     if faults.len > 0 {

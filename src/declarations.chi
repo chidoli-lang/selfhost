@@ -543,9 +543,7 @@ fn evaluate(
     }
     let value = program.initializer(tree, node)
     if constants.evaluate(tree, mut facts, value, mut s) {
-        let fact = facts.nodes[value]
-        facts.nodes[node].whole = fact.whole
-        facts.nodes[node].number = fact.number
+        facts.nodes[node].value = facts.nodes[value].value
         facts.nodes[node].known = true
     }
 }
@@ -1001,7 +999,7 @@ fn check_length(
             return types.unknown
         }
         // A negative number has bits that are larger than all lengths.
-        let value = facts.nodes[node].whole
+        let value = program.value_of(facts, node).whole
         if value <= types.largest(types.type_i32) {
             return i32(value)
         }

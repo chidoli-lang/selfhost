@@ -15,8 +15,8 @@ pub struct Pair {
     next: i32
 }
 
-// Every head is filled at the start, so there are never more than this.
-let max_heads = 65536
+// Every head is filled at the start, and the chains of a large program are short with these too.
+let max_heads = 16384
 
 fn head_count(count: i64) -> i64 {
     var heads = 16

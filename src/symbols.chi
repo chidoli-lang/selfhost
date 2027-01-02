@@ -167,6 +167,8 @@ pub struct Name {
     // Whether it is snake_case, or PascalCase (4.1).
     snake: bool
     pascal: bool
+    // Whether any module has a declaration with this name. Most names are those of locals, and need not be looked for.
+    declared: bool
 }
 
 pub struct Names {
@@ -263,6 +265,7 @@ fn add_name(names: mut Names, head: i64, start: i32, length: i32, snake: bool, p
         local: parser.nothing,
         snake: snake,
         pascal: pascal,
+        declared: false,
     }
     append(mut names.list, name)
     names.heads[head] = row
@@ -271,7 +274,7 @@ fn add_name(names: mut Names, head: i64, start: i32, length: i32, snake: bool, p
 
 // The number of the name that this token is.
 pub fn number_of(source: ref []u8, token: lexer.Token, names: mut Names) -> i32 {
-    let head = head_of(names, token.hash)
+    let head = head_of(names, lexer.hash_of(source, token))
     var row = names.heads[head]
     for row != parser.nothing {
         let name = names.list[row]

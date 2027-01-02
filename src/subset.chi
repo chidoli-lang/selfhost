@@ -3,7 +3,6 @@
 import lexer
 import output
 import parser
-import program
 import symbols
 
 pub type Feature = distinct u8
@@ -33,24 +32,24 @@ pub struct Missing {
     token: i32
 }
 
-// The first place in the program that uses something not taken in.
-pub fn first_missing(tree: ref parser.Tree, facts: ref program.Facts) -> Missing {
-    var found = Missing{feature: feature_none, token: 0}
-    for i in 0..tree.nodes.len {
-        let node = tree.nodes[i]
-        var here = Missing{feature: of_node(node.kind), token: node.first}
-        if node.kind == parser.node_param {
-            here.token = node.name + 2
-            let moved = tree.tokens[here.token].kind == lexer.kind_move
-            here.feature = select(moved, feature_resource, feature_none)
-        } else if has_known_name(node.kind) {
-            here.feature = of_name(facts.nodes[i].id)
-        }
-        if here.feature != feature_none and (found.feature == feature_none or here.token < found.token) {
-            found = here
-        }
+// Keeps in `found` the first place in the program that uses something not taken in. It is asked for each node, where `id` is
+// the number of its name.
+pub fn look_at(tree: ref parser.Tree, node: parser.Node, id: i32, found: mut Missing) {
+    var token = node.first
+    var feature = of_node(node.kind)
+    if node.kind == parser.node_param {
+        token = node.name + 2
+        feature = select(tree.tokens[token].kind == lexer.kind_move, feature_resource, feature_none)
+    } else if has_known_name(node.kind) {
+        feature = of_name(id)
     }
-    return found
+    if feature == feature_none or found.feature != feature_none and token >= found.token {
+        return
+    }
+    // After a module a predeclared name means nothing.
+    if not parser.has_module(tree, node) {
+        found = Missing{feature: feature, token: token}
+    }
 }
 
 // Whether a node names something by a name that can be predeclared.

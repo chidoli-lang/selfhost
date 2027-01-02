@@ -89,14 +89,16 @@ pub fn check_expression(
 // others (6.2): in `x << wrapping_add(1, 1)` the amount is an `i64`.
 fn expect(tree: ref parser.Tree, facts: mut program.Facts, node: i32, wish: Wish) {
     let usable = wish.required or not types.is_known(wish.kind) or takes_default(tree, facts, node)
-    facts.nodes[node].wanted = select(usable, wish.kind, types.type_none)
-    facts.nodes[node].required = wish.required
-    facts.nodes[node].second = wish.second
-    facts.nodes[node].role = wish.role
-    facts.nodes[node].bad = false
-    facts.nodes[node].failed = false
-    facts.nodes[node].place = false
-    facts.nodes[node].settles = false
+    var fact = facts.nodes[node]
+    fact.wanted = select(usable, wish.kind, types.type_none)
+    fact.required = wish.required
+    fact.second = wish.second
+    fact.role = wish.role
+    fact.bad = false
+    fact.failed = false
+    fact.place = false
+    fact.settles = false
+    facts.nodes[node] = fact
 }
 
 fn takes_default(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {

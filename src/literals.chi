@@ -74,15 +74,16 @@ pub fn type_literal(
             kept = kept and code == 4001
             bad = true
         }
-        facts.nodes[node].kind = kind
-        facts.nodes[node].bad = bad
-        facts.nodes[node].constant = s.constant
-        facts.nodes[node].role = program.role_operand
+        var part = facts.nodes[node]
+        part.kind = kind
+        part.bad = bad
+        part.constant = s.constant
+        part.role = program.role_operand
+        facts.nodes[node] = part
     }
     // The role of the whole says how its value is used. Parentheses pass it on.
     facts.nodes[root].role = fact.role
-    let part = program.inside(tree, root)
-    facts.nodes[part].role = fact.role
+    facts.nodes[program.inside(tree, root)].role = fact.role
     if not kept {
         facts.nodes[root].kind = types.type_unknown
     }

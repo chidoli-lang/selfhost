@@ -4,6 +4,7 @@ import lexer
 import modules
 import pairs
 import parser
+import subset
 import symbols
 import types
 
@@ -60,12 +61,16 @@ pub struct Opening {
     start: i32
 }
 
+// The value of a number or a `bool` in a constant expression.
+pub struct Value {
+    // A negative number has the bits of an `i64`, `true` is 1.
+    whole: u64
+    // Floats are here, also those of an `f32`.
+    number: f64
+}
+
 // About a node of the tree, in the same row.
 pub struct Fact {
-    // The value of a number or a `bool` in a constant expression. A negative number has the bits
-    // of an `i64`, `true` is 1. Floats are in `number`, also those of an `f32`.
-    whole: u64
-    number: f64
     // The number of its name (symbols.chi), or `nothing`. That of a pattern is the name of its
     // payload, because it declares it.
     id: i32
@@ -89,9 +94,11 @@ pub struct Fact {
     //   the fields, or `nothing` for a length and for a field or a case that repeats a name, or
     //   `symbol_rows` for the rows of a pool and `symbol_swizzle` for letters of a vector;
     // - a type argument as it is written: the type parameter that it stands for, a row of `types`;
-    // - a `let` or `var`, only in flow.chi: its number among the variables that are followed
-    //   there, or `nothing`.
+    // - a `let` or `var`, from bodies.chi on: its number among the variables of its function that
+    //   flow.chi follows, or `nothing`.
     symbol: i32
+    // Its value in a constant expression, a row of `values`, or `nothing`. Few nodes have one.
+    value: i32
     // Of an expression, or of what a declaration declares; of a `for`, that of its variable.
     kind: types.Type
     // The expected type (6.1).
@@ -112,7 +119,8 @@ pub struct Fact {
     // - a call, a struct or an array literal, before its type is known: its shape is wrong, so
     //   its parts are not checked against anything;
     // - the declaration of a constant: it has an error, or is in a cycle;
-    // - a type: it is in the brackets of a `Pool` or a `Handle` (order.chi).
+    // - a type in a struct or a union: it is or is in the type of the elements of a slice, a `List`, a
+    //   `Pool` or a `Handle` (order.chi). Nothing asks for it elsewhere, so it is not set there.
     bad: bool
     // An error in this expression itself, or a doubtful name (17.2), leaves it without a type.
     // The type of one that is only unknown, such as a local without a type, does not take away
@@ -167,6 +175,8 @@ pub struct Declaration {
     moved: i32
     // The program has a use of this generic declaration.
     used: bool
+    // How many variables of a function flow.chi follows.
+    variables: i32
 }
 
 // One for each module, in the order of 23.3.
@@ -201,7 +211,10 @@ pub let for_reading: Purpose = 4
 
 pub struct Facts {
     purpose: Purpose
+    // The first use of something that is not taken in yet.
+    unsupported: subset.Missing
     nodes: List[Fact]
+    values: List[Value]
     declarations: List[Declaration]
     files: List[File]
     // See types.chi.
@@ -278,9 +291,9 @@ pub struct Room {
 }
 
 pub fn table_bytes(length: i64, room: Room) -> i64 {
-    let nodes = (parser.node_capacity(length) + room.nodes) * 56
+    let nodes = (parser.node_capacity(length) + room.nodes) * 44 + parser.node_capacity(length) * 16
     let declarations = (declaration_capacity(length) + room.declarations) * 80
-    let lines = line_capacity(length) * 4 + modules.max_modules * 20
+    let lines = line_capacity(length) * 4 + modules.max_modules * 24
     let stacks = room.settled * 4 + room.openings * 12 + room.answers * 16 + room.kept * 4 + walk_capacity(length, room) * 4
     let fields = (room.fields - room.types) * 16
     return nodes + declarations + types.table_bytes(length, room.types) + fields + lines + stacks + 160
@@ -293,6 +306,26 @@ pub fn walk_capacity(length: i64, room: Room) -> i64 {
 
 pub fn line_capacity(length: i64) -> i64 {
     return length + modules.max_modules
+}
+
+// The value of a node, if something has found it, or 0.
+pub fn value_of(facts: ref Facts, node: i32) -> Value {
+    let row = facts.nodes[node].value
+    if row == parser.nothing {
+        return Value{whole: 0, number: 0.0}
+    }
+    return facts.values[row]
+}
+
+// The same expression can be evaluated more than once.
+pub fn set_value(facts: mut Facts, node: i32, value: Value) {
+    let row = facts.nodes[node].value
+    if row == parser.nothing {
+        facts.nodes[node].value = i32(facts.values.len)
+        append(mut facts.values, value)
+    } else {
+        facts.values[row] = value
+    }
 }
 
 // Makes the rows of all nodes and declarations, numbers the names, and finds what they name. `path` is that of the
@@ -308,13 +341,12 @@ pub fn begin(
     for i in 0..tree.nodes.len {
         let node = tree.nodes[i]
         var fact = Fact{
-            whole: 0,
-            number: 0.0,
             id: parser.nothing,
             declared: parser.nothing,
             prefix: parser.nothing,
             case_id: parser.nothing,
             symbol: parser.nothing,
+            value: parser.nothing,
             kind: types.type_none,
             wanted: types.type_none,
             required: false,
@@ -347,6 +379,7 @@ pub fn begin(
                 fact.id = symbols.number_of(tree.source, tree.tokens[payload_token(node)], mut names)
             }
         }
+        subset.look_at(tree, node, fact.id, mut facts.unsupported)
         // The parser makes the operands of an expression before the expression.
         if node.kind == parser.node_int or node.kind == parser.node_float {
             fact.literal = true
@@ -364,7 +397,7 @@ pub fn begin(
         }
         append(mut facts.nodes, fact)
     }
-    find_declarations(path, parts, tree, names, mut facts)
+    find_declarations(path, parts, tree, mut names, mut facts)
     let count = facts.declarations.len
     for i in 0..count {
         let declaration = facts.declarations[i]
@@ -408,7 +441,9 @@ fn find_declared(
     } else if id < symbols.name_clock_end {
         return
     }
-    facts.nodes[node].declared = declared_in(facts, place, id)
+    if names.list[id].declared {
+        facts.nodes[node].declared = declared_in(facts, place, id)
+    }
 }
 
 // The first declaration in a module with this name (4.2), or `nothing`.
@@ -599,7 +634,7 @@ fn find_declarations(
     path: ref []u8,
     parts: ref []modules.Module,
     tree: ref parser.Tree,
-    names: ref symbols.Names,
+    names: mut symbols.Names,
     facts: mut Facts,
 ) {
     var first: i32 = 0
@@ -619,7 +654,7 @@ fn find_declarations(
             end = i64(parts[file + 1].nodes)
         }
         for node != parser.nothing and i64(node) < end {
-            add_declaration(path, tree, names, file, node, first, mut facts)
+            add_declaration(path, tree, mut names, file, node, first, mut facts)
             first = node + 1
             node = tree.nodes[node].next
         }
@@ -630,7 +665,7 @@ fn find_declarations(
 fn add_declaration(
     path: ref []u8,
     tree: ref parser.Tree,
-    names: ref symbols.Names,
+    names: mut symbols.Names,
     file: i32,
     node: i32,
     first: i32,
@@ -673,11 +708,13 @@ fn add_declaration(
         head: 0,
         moved: 0,
         used: false,
+        variables: 0,
     }
     let row = i32(facts.declarations.len)
     append(mut facts.declarations, made)
     if id != parser.nothing and declared_in(facts, file, id) == parser.nothing {
         pairs.add(mut facts.found, first_key + file, id, row)
+        names.list[id].declared = true
         if id < symbols.name_clock_end {
             facts.files[file].takes_known = true
         }

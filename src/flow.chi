@@ -47,23 +47,8 @@ pub struct Sets {
 // Blocks, and with them `if` and `for`, are at most 256 deep, and one of them is the body.
 let max_depth = 255
 
-// Of the function with the most variables that are followed: how many it has.
-pub fn most_variables(tree: ref parser.Tree, facts: ref program.Facts) -> i64 {
-    var most = 0
-    for i in 0..facts.declarations.len {
-        let function = facts.declarations[i]
-        if program.sort_of(tree, facts, i32(i)) == parser.node_fn {
-            var count = 0
-            for node in function.first..function.node {
-                count += select(starts_without_value(tree, node), 1, 0)
-            }
-            most = select(count > most, count, most)
-        }
-    }
-    return most
-}
-
-fn starts_without_value(tree: ref parser.Tree, node: i32) -> bool {
+// Whether this is a `let` or `var` that is followed.
+pub fn starts_without_value(tree: ref parser.Tree, node: i32) -> bool {
     let kind = tree.nodes[node].kind
     return (kind == parser.node_let or kind == parser.node_var) and program.initializer(tree, node) == parser.nothing
 }
@@ -100,7 +85,7 @@ pub fn check_flow(
             continue
         }
         var s = Flow{
-            count: 0,
+            count: function.variables,
             loops: 0,
             reached: true,
             loop_depth: 0,
@@ -112,7 +97,6 @@ pub fn check_flow(
         if function.cost > costs.budget {
             report(mut s.fault, 4019, tree.nodes[function.node].name)
         }
-        number_variables(tree, mut facts, function, mut s)
         let body = last_child(tree, function.node)
         follow_block(tree, facts, body, 0, mut sets, mut paths, mut s)
         if s.reached and s.fault.code == 0 and function.kind != types.type_none {
@@ -125,20 +109,6 @@ pub fn check_flow(
         }
         if s.fault.code != 0 {
             append(mut faults, s.fault)
-        }
-    }
-}
-
-fn number_variables(tree: ref parser.Tree, facts: mut program.Facts, function: program.Declaration, s: mut Flow) {
-    for i in function.first..function.node {
-        let kind = tree.nodes[i].kind
-        if kind == parser.node_let or kind == parser.node_var {
-            if starts_without_value(tree, i) {
-                facts.nodes[i].symbol = s.count
-                s.count += 1
-            } else {
-                facts.nodes[i].symbol = parser.nothing
-            }
         }
     }
 }

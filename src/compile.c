@@ -1,6 +1,9 @@
 /* compile [--library | --check | --header] <file>: writes the C of a Chidoli program or library, only its
    errors, or the header of a library, or why there is none (docs/compiler.md). Files, memory and the stack are here, everything else is in
    compile_main.chi. */
+/* For `strdup`. */
+#define _POSIX_C_SOURCE 200809L
+
 #include <dirent.h>
 #include <errno.h>
 #include <pthread.h>
@@ -90,19 +93,48 @@ static int read_file(const char *name) {
   return result;
 }
 
-/* Whether the directory has an entry with exactly this name (23.2): opening the file would not tell, where the
-   file system does not see the difference between `a` and `A`. Gives 1 or 0, or -1 for a directory that cannot
-   be read. */
-static int has_entry(const char *directory, const char *name) {
+/* The names in the directory of the program, sorted. */
+static char **entries;
+static size_t entry_count;
+
+static int by_name(const void *one, const void *other) {
+  return strcmp(*(char *const *)one, *(char *const *)other);
+}
+
+/* Reads the directory. Gives 0, or -1 with `errno`, also for an error after some of the entries: `scandir` does not
+   promise that, and a module that was not seen would be reported as missing. */
+static int read_directory(const char *directory) {
   DIR *open = opendir(directory);
   if (open == NULL) return -1;
-  int found = 0;
+  size_t room = 0;
   struct dirent *entry;
-  errno = 0;
-  while (!found && (entry = readdir(open)) != NULL) found = strcmp(entry->d_name, name) == 0;
-  if (!found && errno != 0) found = -1;
+  while (errno = 0, (entry = readdir(open)) != NULL) {
+    if (entry_count == room) {
+      room = room == 0 ? 64 : room * 2;
+      char **more = realloc(entries, room * sizeof *more);
+      if (more == NULL) break;
+      entries = more;
+    }
+    entries[entry_count] = strdup(entry->d_name);
+    if (entries[entry_count] == NULL) break;
+    ++entry_count;
+  }
+  int error = errno;
   closedir(open);
-  return found;
+  errno = error;
+  if (error != 0) return -1;
+  if (entry_count > 0) qsort(entries, entry_count, sizeof *entries, by_name);
+  return 0;
+}
+
+/* Whether the directory of the program has an entry with exactly this name (23.2): opening the file would not tell,
+   where the file system does not see the difference between `a` and `A`. The directory is read once, since each module
+   asks. Gives 1 or 0, or -1 for a directory that cannot be read, which ends the program. */
+static int has_entry(const char *directory, const char *name) {
+  static int is_read;
+  if (!is_read && read_directory(directory) != 0) return -1;
+  is_read = 1;
+  return entry_count > 0 && bsearch(&name, entries, entry_count, sizeof *entries, by_name) != NULL;
 }
 
 /* Reads the file of an imported module, if there is one. */
@@ -187,9 +219,12 @@ static int run(void) {
   }
 
   int64_t work_bytes = 0, out_bytes = 0, path_length = (int64_t)strlen(path);
-  status = compile_work_bytes(text, (int64_t)length, &work_bytes);
+  struct program_Room room = {0};
+  status = compile_room(text, (int64_t)length, &room);
+  if (status != 0) return fail("compile_room", status);
+  status = compile_work_bytes(text, (int64_t)length, &room, &work_bytes);
   if (status != 0) return fail("compile_work_bytes", status);
-  status = compile_text_bytes(text, (int64_t)length, path_length, count, purpose, &out_bytes);
+  status = compile_text_bytes(text, (int64_t)length, &room, path_length, count, purpose, &out_bytes);
   if (status != 0) return fail("compile_text_bytes", status);
   void *block = malloc((size_t)out_bytes);
   if (block == NULL) return fail("malloc", 0);
@@ -201,7 +236,8 @@ static int run(void) {
   if (status != 0) return fail("compile_open", status);
 
   int32_t result = 0;
-  status = compile_run(text, (int64_t)length, (const uint8_t *)path, path_length, parts, count, purpose, out, &result);
+  status = compile_run(text, (int64_t)length, &room, (const uint8_t *)path, path_length, parts, count, purpose, out,
+                       &result);
   if (status != 0) return fail("compile_run", status);
   int printed = print(out);
   free(block);
