@@ -1521,13 +1521,16 @@ fn leave(
     if not fact.second {
         check_use(tree, mut facts, node, mut s)
     }
-    let compared = fact.required and types.is_known(fact.wanted) and types.is_known(kind)
-    let unsure = types.is_unsure(facts.types, fact.wanted) or types.is_unsure(facts.types, kind)
-    let given = as_argument(tree, mut facts, node, kind)
-    if compared and unsure and not types.differ(facts.types, given, fact.wanted) {
-        // Whether it has the required type is not known, so its own is not known either: `-zeroed()` as an
-        // array of unknown length is no E4002.
-        facts.nodes[node].kind = types.type_unknown
+    if not fact.required or not types.is_known(fact.wanted) or not types.is_known(kind) {
+        return
+    }
+    if types.is_unsure(facts.types, fact.wanted) or types.is_unsure(facts.types, kind) {
+        let given = as_argument(tree, mut facts, node, kind)
+        if not types.differ(facts.types, given, fact.wanted) {
+            // Whether it has the required type is not known, so its own is not known either: `-zeroed()` as an
+            // array of unknown length is no E4002.
+            facts.nodes[node].kind = types.type_unknown
+        }
     }
 }
 
@@ -1551,6 +1554,9 @@ fn as_passed(tree: ref parser.Tree, facts: mut program.Facts, node: i32, wanted:
         return kind
     }
     let element = facts.types[i32(kind)].element
+    if element == facts.types[i32(wanted)].element {
+        return wanted
+    }
     return with_elements(mut facts, types.form_slice, element)
 }
 
