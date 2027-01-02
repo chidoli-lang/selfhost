@@ -35,13 +35,23 @@ pub let type_str: Type = 13
 
 pub let type_arena: Type = 14
 
+// The vectors (22.2), from `Vec2` on. They are structs without a declaration.
+pub let type_vec2: Type = 15
+
+pub let type_vec3: Type = 16
+
+pub let type_vec4: Type = 17
+
 // The types of the program begin here.
-let first_own: Type = 15
+let first_own: Type = 18
 
 // What is 5.6: in bytes, and in types inside each other.
 let max_size = 16777216
 
 pub let max_depth: i32 = 1000
+
+// 24.6, for a use as it is written.
+pub let max_written: i32 = 4096
 
 // The number of the case, before the payload (5.5).
 let tag_size: i32 = 4
@@ -81,6 +91,12 @@ pub let form_rows: Form = 12
 
 pub let form_arena: Form = 13
 
+// A type parameter (24.2).
+pub let form_parameter: Form = 14
+
+// A list of type arguments. It is no type of the language, but is made of types as they are: see `list_of`.
+pub let form_given: Form = 15
+
 // What may be done with the values of a type (5.9).
 pub type Class = distinct u8
 
@@ -112,6 +128,15 @@ pub let copied_yes: Copied = 1
 
 pub let copied_unknown: Copied = 2
 
+// What is known about the types that stand in a type.
+pub type Standing = distinct u8
+
+pub let standing_unknown: Standing = 0
+
+pub let standing_right: Standing = 1
+
+pub let standing_broken: Standing = 2
+
 pub struct Row {
     form: Form
     copied: Copied
@@ -128,15 +153,43 @@ pub struct Row {
     // A C value (27.1): C has every value of its bytes. An unknown type counts as one, so that nothing is
     // reported for it.
     in_c: bool
+    // A type parameter stands anywhere in it (24.6), or is a part of it by 24.2.
+    open: bool
+    stored: bool
+    // Of a type parameter: its declaration contains it (24.2).
+    contained: bool
+    // Its size is not found yet, because nothing has asked for it, or a struct in it is not finished.
+    waits: bool
+    // It is too large or too deep (5.6), or a type is that it contains.
+    broken: bool
+    // Whether a type that stands in it is broken (24.6): see `generics.breaks`.
+    standing: Standing
+    // Whether it needs `copy` whatever the type parameters in it are.
+    fixed: Copied
+    // The types of its fields are found. Of a list of type arguments, it is counted for the limit of phase 5.
+    filled: bool
     // Of a type with elements the type of these, of a distinct type its base type, of an `Option` or a
-    // `Result` that of its value, which is none for a `Result[E]`.
+    // `Result` that of its value, which is none for a `Result[E]`, of a list of type arguments the last one.
     element: Type
-    // The type of the error of a `Result`.
+    // The type of the error of a `Result`. Of a list of type arguments, the list without the last one.
     failure: Type
-    // Of an array, or `unknown`. Of a struct or a union the number of its fields or cases.
+    // Of an array, or `unknown`. Of a struct or a union the number of its fields or cases. Of a list of type
+    // arguments their number, of a type parameter its place in its declaration.
     length: i32
-    // The row of the first field of a struct or case of a union. The others follow.
+    // The row of the first field of a struct or case of a union, and the others follow, or `nothing` if they are not
+    // made yet. Of a list of type arguments or a type parameter the declaration.
     first: i32
+    // Of a generic struct or union its type arguments, in its declaration its own type parameters. Of a list for a struct
+    // or a union the type of the declaration. Otherwise none.
+    given: Type
+    // Of a generic struct or union the type of its declaration. Of a list what is made with it: a type, or for a
+    // function a row of `declarations`, or `nothing`.
+    made: i32
+    // The bytes of the type as 24.8 writes it, or more than the limit of 24.6.
+    written: i32
+    // What a type became when types were put into it last, and the number of that time (generics.chi).
+    became: Type
+    time: i32
     // 5.5 and 5.6. With a size that is `unknown`, the other two have no meaning.
     size: i32
     alignment: i32
@@ -173,40 +226,93 @@ pub struct Made {
 // Each token gives at most one: `[n][n]i32` has two types with their length, two more where only
 // `n` in the outer or the inner one is not known, and two for a constant in a cycle. `Some(x)` has one.
 // `p.rows` has two: its own, and the slice that it is passed as.
-pub fn capacity(length: i64) -> i64 {
-    return parser.node_capacity(length) + i64(i32(first_own))
+//
+// Generic declarations give `more`.
+pub fn capacity(length: i64, more: i64) -> i64 {
+    return parser.node_capacity(length) + i64(i32(first_own)) + more
 }
 
-pub fn table_bytes(length: i64) -> i64 {
-    let count = capacity(length)
-    return count * (36 + 16 + 4) + pairs.table_bytes(count) + 48
+// Few programs need all of `more`, so there are less heads for it: each of them has to be written.
+fn head_pairs(length: i64, more: i64) -> i64 {
+    return capacity(length, more / 16)
 }
 
-pub fn begin(table: mut List[Row], found: mut List[pairs.Pair], length: i64) {
-    pairs.begin(mut found, capacity(length))
-    for i in 0..i32(first_own) {
+pub fn pair_capacity(length: i64, more: i64) -> i64 {
+    return pairs.capacity(head_pairs(length, more)) + more
+}
+
+pub fn table_bytes(length: i64, more: i64) -> i64 {
+    return capacity(length, more) * (64 + 16 + 4) + pair_capacity(length, more) * 16 + 64
+}
+
+// A row with nothing in it, for a type of this form.
+fn empty_row(form: Form) -> Row {
+    return Row{
+        form: form,
+        copied: copied_no,
+        listed: false,
+        vague: false,
+        twin: false,
+        managed: false,
+        hidden: false,
+        in_c: false,
+        open: false,
+        stored: false,
+        contained: false,
+        waits: false,
+        broken: false,
+        standing: standing_unknown,
+        fixed: copied_no,
+        filled: false,
+        element: type_none,
+        failure: type_none,
+        length: 0,
+        first: 0,
+        given: type_none,
+        made: parser.nothing,
+        written: 0,
+        became: type_none,
+        time: 0,
+        size: unknown,
+        alignment: 1,
+        depth: 0,
+    }
+}
+
+pub fn begin(
+    table: mut List[Row],
+    fields: mut List[Field],
+    found: mut List[pairs.Pair],
+    finished: mut List[Type],
+    length: i64,
+    more: i64,
+) {
+    pairs.begin(mut found, head_pairs(length, more))
+    for i in 0..i32(type_vec2) {
         let kind = Type(i)
         let size = primitive_size(kind)
         let form = select(kind == type_str, form_str, form_primitive)
-        let made = Row{
-            form: select(kind == type_arena, form_arena, form),
-            copied: copied_no,
-            listed: false,
-            vague: false,
-            twin: false,
-            managed: false,
-            hidden: false,
-            in_c: is_numeric(kind) or kind == type_unknown,
-            element: type_none,
-            failure: type_none,
-            length: 0,
-            first: 0,
-            size: size,
-            alignment: select(kind >= type_str, 8, size),
-            depth: 0,
-        }
+        var made = empty_row(select(kind == type_arena, form_arena, form))
+        made.in_c = is_numeric(kind) or kind == type_unknown
+        // The longest name is `Arena`.
+        made.written = 5
+        made.size = size
+        made.alignment = select(kind >= type_str, 8, size)
         append(mut table, made)
     }
+    for count in 2..5 {
+        let vector = declare(mut table, form_struct, fields.len)
+        for i in 0..i32(count) {
+            add_field(mut table, mut fields, mut found, vector, symbols.name_x + i, parser.nothing)
+            fields[fields.len - 1].kind = type_f32
+        }
+        table[i32(vector)].written = 4
+        drop finish_struct(mut table, mut finished, fields, vector)
+    }
+}
+
+pub fn is_vector(t: Type) -> bool {
+    return t >= type_vec2 and t <= type_vec4
 }
 
 fn primitive_size(kind: Type) -> i32 {
@@ -309,8 +415,7 @@ pub fn payload_of(table: ref []Row, fields: ref []Field, t: Type, number: i32) -
 pub fn case_of(table: ref []Row, found: ref []pairs.Pair, t: Type, id: i32) -> i32 {
     let row = table[i32(t)]
     if row.form == form_union {
-        let field = find_field(found, t, id)
-        return select(field == parser.nothing, parser.nothing, field - row.first)
+        return place_of(table, found, t, id)
     }
     let first: i32 = select(row.form == form_option, symbols.name_none, symbols.name_ok)
     if id == first {
@@ -389,8 +494,8 @@ pub fn differ(table: ref []Row, a: Type, b: Type) -> bool {
     return differ_in(table, a, b, 0)
 }
 
-// `depth` is the number of `Result`s around the two types. Only those need a call, and a limit: a
-// type of unknown size can be as deep as the file. Then there is an error for the length anyway.
+// `depth` is the number of calls around this one. Only types of two parts need them, and a limit: a type of unknown
+// size can be as deep as the file. Then there is an error for the length anyway.
 fn differ_in(table: ref []Row, a: Type, b: Type, depth: i32) -> bool {
     var left = a
     var right = b
@@ -405,8 +510,15 @@ fn differ_in(table: ref []Row, a: Type, b: Type, depth: i32) -> bool {
             if one.length != other.length and one.length != unknown and other.length != unknown {
                 return true
             }
-        } else if one.form == form_result and depth < max_depth {
-            if differ_in(table, one.failure, other.failure, depth + 1) {
+        } else if one.form == form_struct or one.form == form_union {
+            if one.given == type_none or one.made != other.made {
+                return true
+            }
+            left = one.given
+            right = other.given
+            continue
+        } else if one.form == form_result or one.form == form_given {
+            if depth < max_depth and differ_in(table, one.failure, other.failure, depth + 1) {
                 return true
             }
         }
@@ -449,43 +561,67 @@ pub fn array_of(
     length: i32,
 ) -> Type {
     let inner = table[i32(element)]
-    var made = Row{
-        form: form_array,
-        copied: copied_yes,
-        listed: false,
-        vague: length == unknown or inner.vague,
-        twin: inner.twin,
-        managed: false,
-        hidden: inner.hidden,
-        in_c: inner.in_c and length != 0,
-        element: element,
-        failure: type_none,
-        length: length,
-        first: 0,
-        size: unknown,
-        alignment: 1,
-        depth: inner.depth + 1,
-    }
-    if length != unknown and inner.size != unknown {
+    var made = empty_row(form_array)
+    made.copied = copied_yes
+    made.fixed = copied_yes
+    made.vague = length == unknown or inner.vague
+    made.twin = inner.twin
+    made.hidden = inner.hidden
+    made.in_c = inner.in_c and length != 0
+    made.open = inner.open
+    made.stored = inner.stored
+    made.waits = inner.waits
+    made.element = element
+    made.length = length
+    made.depth = inner.depth + 1
+    made.written = add_written(inner.written, 2 + digits_of(length))
+    if not array_fits(table, element, length) {
+        made.broken = true
+    } else if length != unknown and inner.size != unknown {
         made.size = select(length == 0, 1, inner.size * length)
         made.alignment = select(length == 0, 1, inner.alignment)
+    } else {
+        made.broken = inner.broken
     }
     let row = pairs.find(found, i32(element), length)
     if row == parser.nothing {
         let t = i32(table.len)
         pairs.add(mut found, i32(element), length, t)
         append(mut table, made)
-        list(mut table, mut finished, Type(t))
+        add_finished(mut table, mut finished, Type(t))
         return Type(t)
     }
     // With the names of 17.2, a type can be unknown now that was not before.
-    made.listed = table[row].listed
-    table[row] = made
-    list(mut table, mut finished, Type(row))
+    replace(mut table, row, made)
+    add_finished(mut table, mut finished, Type(row))
     return Type(row)
 }
 
-fn list(table: mut []Row, finished: mut List[Type], t: Type) {
+fn digits_of(length: i32) -> i32 {
+    var count: i32 = 1
+    var rest = length
+    for rest > 9 {
+        rest /= 10
+        count += 1
+    }
+    return count
+}
+
+// Above the limit of 24.6 the exact number does not matter.
+fn add_written(one: i32, other: i32) -> i32 {
+    return select(one + other > 100000, 100000, one + other)
+}
+
+// Gives a row what was found for its type now. What does not depend on a length stays.
+fn replace(table: mut []Row, row: i32, made: Row) {
+    var changed = made
+    changed.listed = table[row].listed
+    changed.became = table[row].became
+    changed.time = table[row].time
+    table[row] = changed
+}
+
+fn add_finished(table: mut []Row, finished: mut List[Type], t: Type) {
     let row = table[i32(t)]
     if row.size != unknown and not row.listed {
         table[i32(t)].listed = true
@@ -504,23 +640,16 @@ pub fn with_elements(table: mut List[Row], found: mut List[pairs.Pair], form: Fo
     } else if form == form_handle {
         size = 12
     }
-    let made = Row{
-        form: form,
-        copied: copied_no,
-        listed: false,
-        vague: inner.vague,
-        twin: inner.twin,
-        managed: false,
-        hidden: inner.hidden,
-        in_c: false,
-        element: element,
-        failure: type_none,
-        length: 0,
-        first: 0,
-        size: size,
-        alignment: select(form == form_handle, 4, 8),
-        depth: 0,
-    }
+    var made = empty_row(form)
+    made.vague = inner.vague
+    made.twin = inner.twin
+    made.hidden = inner.hidden
+    made.open = inner.open
+    made.element = element
+    made.size = size
+    made.alignment = select(form == form_handle, 4, 8)
+    // `[]`, `List[]`, `Pool[]` or `Handle[]`.
+    made.written = add_written(inner.written, select(form == form_slice, 2, select(form == form_handle, 8, 6)))
     // No other key is as low as this.
     let key = -2_000_000_000 - i32(u8(form))
     let row = pairs.find(found, i32(element), key)
@@ -531,7 +660,7 @@ pub fn with_elements(table: mut List[Row], found: mut List[pairs.Pair], form: Fo
         return Type(t)
     }
     // As in `array_of`.
-    table[row] = made
+    replace(mut table, row, made)
     return Type(row)
 }
 
@@ -577,6 +706,12 @@ fn with_brackets(
         table[i32(t)].element = element
         table[i32(t)].failure = failure
         table[i32(t)].hidden = table[i32(element)].hidden or table[i32(failure)].hidden
+        table[i32(t)].open = table[i32(element)].open or table[i32(failure)].open
+        table[i32(t)].stored = table[i32(element)].stored or table[i32(failure)].stored
+        // `Option[]`, or `Result[, ]` with or without the `, `.
+        let words: i32 = select(element == type_none or failure == type_none, 8, 10)
+        let parts = add_written(table[i32(element)].written, table[i32(failure)].written)
+        table[i32(t)].written = add_written(parts, words)
     }
     return Made{kind: t, fits: finish_union(mut table, mut finished, fields, t)}
 }
@@ -584,10 +719,10 @@ fn with_brackets(
 // The type of a field, a payload or a constant, where `t` is written there with brackets. If its size is
 // unknown because of a struct or a union in it, the official compiler does not know whether such a
 // value needs `copy`. It does know it for the same type in a function. So the type has a second row then.
-// A length that is unknown where the type is written does not count.
+// A length that is unknown where the type is written does not count. With a type parameter in it a type never has a size.
 pub fn written_outside(table: mut List[Row], found: mut List[pairs.Pair], t: Type) -> Type {
     var row = table[i32(t)]
-    if row.size != unknown or row.vague {
+    if row.size != unknown or row.vague or row.open or row.waits {
         return t
     }
     row.copied = copied_unknown
@@ -609,25 +744,127 @@ pub fn written_outside(table: mut List[Row], found: mut List[pairs.Pair], t: Typ
 // without the types that it is made of.
 pub fn declare(table: mut List[Row], form: Form, first: i64) -> Type {
     let t = Type(i32(table.len))
-    let made = Row{
-        form: form,
-        copied: copied_unknown,
-        listed: false,
-        vague: false,
-        twin: false,
-        managed: false,
-        hidden: false,
-        in_c: false,
-        element: type_unknown,
-        failure: type_none,
-        length: 0,
-        first: i32(first),
-        size: unknown,
-        alignment: 1,
-        depth: 0,
-    }
+    var made = empty_row(form)
+    made.copied = copied_unknown
+    made.fixed = copied_unknown
+    made.element = type_unknown
+    made.first = i32(first)
+    made.waits = form == form_struct or form == form_union
     append(mut table, made)
     return t
+}
+
+// A new type parameter: the one at this place of a declaration.
+pub fn declare_parameter(table: mut List[Row], declaration: i32, place: i32) -> Type {
+    var made = empty_row(form_parameter)
+    made.copied = copied_yes
+    made.open = true
+    made.stored = true
+    made.length = place
+    made.first = declaration
+    append(mut table, made)
+    return Type(i32(table.len) - 1)
+}
+
+// The list without type arguments for a declaration, whose type is none for a function.
+pub fn start_list(table: mut List[Row], declaration: i32, declared: Type) -> Type {
+    var made = empty_row(form_given)
+    made.first = declaration
+    made.given = declared
+    append(mut table, made)
+    return Type(i32(table.len) - 1)
+}
+
+// The list of type arguments that is this one with one more behind it. Two lists are the same if their rows are.
+pub fn list_of(table: mut List[Row], found: mut List[pairs.Pair], before: Type, last: Type) -> Type {
+    let key = -1_500_000_000 - i32(before)
+    let known = pairs.find(found, i32(last), key)
+    if known != parser.nothing {
+        return Type(known)
+    }
+    let start = table[i32(before)]
+    let inner = table[i32(last)]
+    var made = empty_row(form_given)
+    made.vague = start.vague or inner.vague
+    made.twin = start.twin or inner.twin
+    made.hidden = start.hidden or inner.hidden
+    made.open = start.open or inner.open
+    made.element = last
+    made.failure = before
+    made.length = start.length + 1
+    made.first = start.first
+    made.given = start.given
+    made.written = add_written(start.written, add_written(inner.written, 2))
+    let t = i32(table.len)
+    pairs.add(mut found, i32(last), key, t)
+    append(mut table, made)
+    return Type(t)
+}
+
+// Gives the type of a generic declaration its own type parameters, in this list.
+pub fn set_parameters(table: mut []Row, t: Type, given: Type) {
+    table[i32(t)].given = given
+    table[i32(t)].made = i32(t)
+    table[i32(t)].open = true
+    table[i32(given)].made = i32(t)
+}
+
+// The struct or the union with these type arguments. Its fields and its size are not found yet if it is new.
+pub fn instance_of(table: mut List[Row], given: Type) -> Type {
+    let list = table[i32(given)]
+    let declared = table[i32(list.given)]
+    var t = Type(list.made)
+    if t == list.given {
+        return t
+    }
+    if list.made == parser.nothing {
+        t = Type(i32(table.len))
+        var made = empty_row(declared.form)
+        made.vague = list.vague
+        made.twin = list.twin
+        made.hidden = declared.hidden or list.hidden
+        made.open = list.open
+        made.waits = true
+        made.element = type_unknown
+        made.length = declared.length
+        made.first = parser.nothing
+        made.given = given
+        made.made = i32(list.given)
+        made.written = add_written(declared.written, list.written)
+        append(mut table, made)
+        table[i32(given)].made = i32(t)
+    }
+    // The rest follows from the declaration, which may not have been finished the last time.
+    var copied = declared.fixed
+    var fixed = declared.fixed
+    var stored = false
+    var argument = given
+    var parameter = declared.given
+    for table[i32(argument)].length > 0 {
+        let inner = table[i32(table[i32(argument)].element)]
+        if table[i32(table[i32(parameter)].element)].contained {
+            copied = add_copied(copied, inner.copied)
+            fixed = add_copied(fixed, inner.fixed)
+            stored = stored or inner.stored
+        }
+        argument = table[i32(argument)].failure
+        parameter = table[i32(parameter)].failure
+    }
+    table[i32(t)].copied = copied
+    table[i32(t)].fixed = fixed
+    table[i32(t)].stored = stored
+    table[i32(t)].managed = declared.managed
+    return t
+}
+
+// Gives a type made with type arguments its fields or cases, whose types come later.
+pub fn add_fields(table: mut []Row, fields: mut List[Field], t: Type) {
+    let declared = table[table[i32(t)].made]
+    table[i32(t)].first = i32(fields.len)
+    for i in declared.first..declared.first + declared.length {
+        let part = fields[i]
+        append(mut fields, Field{id: part.id, node: part.node, kind: type_unknown, seen: parser.nothing})
+    }
 }
 
 // Adds a field to the struct or a case to the union that was declared last. Another one with its name is kept.
@@ -639,7 +876,7 @@ pub fn add_field(
     id: i32,
     node: i32,
 ) {
-    if find_field(found, t, id) == parser.nothing {
+    if pairs.find(found, -i32(t), id) == parser.nothing {
         let row = i32(fields.len)
         pairs.add(mut found, -i32(t), id, row)
         append(mut fields, Field{id: id, node: node, kind: type_unknown, seen: parser.nothing})
@@ -647,9 +884,18 @@ pub fn add_field(
     }
 }
 
-// The row of the field of a struct or the case of a union, or `nothing`.
-pub fn find_field(found: ref []pairs.Pair, t: Type, id: i32) -> i32 {
-    return pairs.find(found, -i32(t), id)
+// The place of the field of a struct or the case of a union among the others, or `nothing`.
+fn place_of(table: ref []Row, found: ref []pairs.Pair, t: Type, id: i32) -> i32 {
+    let given = table[i32(t)].given != type_none
+    let declared = select(given, table[i32(t)].made, i32(t))
+    let field = pairs.find(found, -declared, id)
+    return select(field == parser.nothing, field, field - table[declared].first)
+}
+
+// The row of the field of a struct whose fields are made, or `nothing`.
+pub fn find_field(table: ref []Row, found: ref []pairs.Pair, t: Type, id: i32) -> i32 {
+    let place = place_of(table, found, t, id)
+    return select(place == parser.nothing, place, table[i32(t)].first + place)
 }
 
 pub fn set_base(table: mut []Row, t: Type, base: Type) {
@@ -672,17 +918,31 @@ pub fn round_up(n: i64, step: i64) -> i64 {
 // What a field or a payload of this type adds to the type around it, but for its size.
 fn add_part(whole: mut Row, kind: Type, part: Row) {
     whole.copied = add_copied(whole.copied, select(is_known(kind), part.copied, copied_unknown))
+    whole.fixed = add_copied(whole.fixed, select(is_known(kind), part.fixed, copied_unknown))
     whole.in_c = whole.in_c and part.in_c
+    whole.waits = whole.waits or part.waits
+    whole.broken = whole.broken or part.broken
     if part.size != unknown {
         whole.alignment = select(part.alignment > whole.alignment, part.alignment, whole.alignment)
         whole.depth = select(part.depth >= whole.depth, part.depth + 1, whole.depth)
     }
 }
 
+// Whether this is a managed struct that C can have (35.2, 38.7): a generic one is none.
+pub fn is_world(table: ref []Row, t: Type) -> bool {
+    return class_of(table, t) == class_managed and table[i32(t)].given == type_none
+}
+
+// Whether a part has no size because of an error. Then nothing is known about the size of the whole.
+fn is_lost(part: Row) -> bool {
+    return part.size == unknown and not part.broken
+}
+
 // For a struct or a union whose parts are not known yet, or that contains itself: whether it needs `copy` is
 // not known.
 pub fn forget_copied(table: mut []Row, t: Type) {
     table[i32(t)].copied = copied_unknown
+    table[i32(t)].fixed = copied_unknown
 }
 
 // Finds whether a struct or a union needs `copy`, if that was not known. Gives whether it is new.
@@ -692,20 +952,33 @@ pub fn find_copied(table: mut []Row, fields: ref []Field, t: Type) -> bool {
         return false
     }
     var copied = copied_no
+    var fixed = copied_no
     for i in row.first..row.first + row.length {
         let kind = fields[i].kind
         // A case can be without a payload.
         if kind != type_none {
             copied = add_copied(copied, select(is_known(kind), table[i32(kind)].copied, copied_unknown))
+            fixed = add_copied(fixed, select(is_known(kind), table[i32(kind)].fixed, copied_unknown))
         }
     }
     table[i32(t)].copied = copied
+    table[i32(t)].fixed = fixed
     return copied != copied_unknown
 }
 
 // One field that needs `copy` is enough.
-fn add_copied(whole: Copied, field: Copied) -> Copied {
+pub fn add_copied(whole: Copied, field: Copied) -> Copied {
     return select(field == copied_yes or whole == copied_no, field, whole)
+}
+
+// A row before its parts are added.
+fn start_over(whole: Row) -> Row {
+    var row = whole
+    row.copied = copied_no
+    row.fixed = copied_no
+    row.waits = false
+    row.broken = false
+    return row
 }
 
 // Finds what follows from the fields of a struct. Gives false if it breaks 5.6.
@@ -715,23 +988,25 @@ pub fn finish_struct(
     fields: ref []Field,
     t: Type,
 ) -> bool {
-    var row = table[i32(t)]
-    row.copied = copied_no
+    var row = start_over(table[i32(t)])
     row.in_c = row.length > 0
     row.alignment = 1
     row.depth = 1
     var size = 0
     var complete = row.length > 0
+    var lost = false
     for i in row.first..row.first + row.length {
         let kind = fields[i].kind
         let inner = table[i32(kind)]
         add_part(mut row, kind, inner)
         complete = complete and inner.size != unknown
+        lost = lost or is_lost(inner)
         // After the limit nothing is added, so the sum stays small.
         if complete and size <= max_size {
             size = round_up(size, i64(inner.alignment)) + i64(inner.size)
         }
     }
+    row.broken = row.broken and not lost
     return finish(mut table, mut finished, t, row, complete, size)
 }
 
@@ -743,14 +1018,14 @@ pub fn finish_union(
     t: Type,
 ) -> bool {
     let count = case_count(table, t)
-    var row = table[i32(t)]
-    row.copied = copied_no
+    var row = start_over(table[i32(t)])
     row.vague = false
     row.twin = false
     row.alignment = tag_size
     row.depth = 1
     var most: i32 = 0
     var complete = count > 0
+    var lost = false
     for i in 0..count {
         let kind = payload_of(table, fields, t, i)
         if kind != type_none {
@@ -759,10 +1034,12 @@ pub fn finish_union(
             // A union is only the same as itself.
             row.vague = row.vague or row.form != form_union and inner.vague
             complete = complete and inner.size != unknown
+            lost = lost or is_lost(inner)
             most = select(inner.size > most, inner.size, most)
         }
     }
     let start = select(most == 0, tag_size, row.alignment)
+    row.broken = row.broken and not lost
     return finish(mut table, mut finished, t, row, complete, i64(start) + i64(most))
 }
 
@@ -772,7 +1049,16 @@ fn finish(table: mut []Row, finished: mut List[Type], t: Type, made: Row, comple
     let whole = round_up(size, i64(row.alignment))
     let fits = whole <= max_size and row.depth <= max_depth
     row.size = select(complete and fits, i32(whole), unknown)
+    row.broken = row.broken or complete and not fits
+    if row.form != form_option and row.form != form_result and row.given == type_none {
+        // It has an error where it is declared, and no other place has one because of it (13.3). Nothing in it is
+        // found later.
+        row.broken = false
+        row.waits = false
+    }
+    // C has no generic types (27.1).
+    row.in_c = row.in_c and row.given == type_none
     table[i32(t)] = row
-    list(mut table, mut finished, t)
+    add_finished(mut table, mut finished, t)
     return fits or not complete
 }

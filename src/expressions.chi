@@ -7,6 +7,7 @@
 
 import lexer
 import exports
+import generics
 import library
 import literals
 import parser
@@ -66,7 +67,7 @@ pub fn check_expression(
     for {
         if entering {
             let before = s.errors
-            let child = enter(tree, names, mut facts, node, mut s)
+            let child = enter(tree, names, mut facts, node, root, mut s)
             facts.nodes[node].failed = s.errors > before
             if child != parser.nothing {
                 node = child
@@ -95,6 +96,7 @@ fn expect(tree: ref parser.Tree, facts: mut program.Facts, node: i32, wish: Wish
     facts.nodes[node].bad = false
     facts.nodes[node].failed = false
     facts.nodes[node].place = false
+    facts.nodes[node].settles = false
 }
 
 fn takes_default(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
@@ -139,7 +141,8 @@ pub fn with_brackets(
     } else {
         made = types.result_of(mut facts.types, mut facts.found, mut facts.finished, facts.fields, element, failure)
     }
-    if not made.fits {
+    let wrong = generics.breaks(mut facts, made.kind)
+    if wrong or not made.fits {
         state.report(mut s, 4012, token)
     }
     return made.kind
@@ -160,9 +163,15 @@ fn enter(
     names: ref symbols.Names,
     facts: mut program.Facts,
     node: i32,
+    root: i32,
     s: mut state.State,
 ) -> i32 {
     let here = tree.nodes[node]
+    if facts.over and node != root and is_given_by_types(facts, here.parent) {
+        // After the limit of 24.6 nothing is expected from the types of a generic declaration.
+        facts.nodes[node].wanted = types.type_unknown
+        facts.nodes[node].required = false
+    }
     let wish = wish_of(facts, node)
     facts.nodes[node].constant = s.constant
     check_mark(tree, mut facts, node, mut s)
@@ -380,6 +389,11 @@ fn enter_call(
     }
     facts.nodes[node].bad = false
     if meaning == state.means_function {
+        facts.nodes[node].case_id = parser.nothing
+        if facts.declarations[declaration].generics > 0 {
+            let first = program.first_member(tree, facts.declarations[declaration].node)
+            return open_types(tree, mut facts, node, declaration, first)
+        }
         expect_parameters(tree, mut facts, node, declaration, mut s)
         return here.child
     }
@@ -463,6 +477,329 @@ fn gives_nothing(facts: ref program.Facts, id: i32, meaning: state.Meaning, decl
     return is_only_statement(id)
 }
 
+// Type arguments (24.4, 24.5).
+//
+// Whether the types of the parameters, the fields or the payload of this expression come from a generic declaration.
+fn is_given_by_types(facts: ref program.Facts, node: i32) -> bool {
+    let declaration = facts.nodes[node].symbol
+    let named = facts.nodes[node].declared
+    return named != parser.nothing and named == declaration and facts.declarations[named].generics > 0 and not facts.nodes[node].bad
+}
+
+// Begins to find the type arguments of a call, a literal or a case whose shape is right. `member` is the first parameter, or the
+// row of the first field or of the case. Gives the part that is typed first, or `nothing`.
+fn open_types(
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    node: i32,
+    declaration: i32,
+    member: i32,
+) -> i32 {
+    let count = facts.declarations[declaration].generics
+    facts.nodes[node].settles = true
+    generics.open(mut facts, count, member)
+    return next_part(tree, mut facts, node, tree.nodes[node].child, generics.turn_first)
+}
+
+// The type of the parameter, the field or the payload that the current part is for, as it is written.
+fn written_type(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> types.Type {
+    let member = generics.current(facts).member
+    if tree.nodes[node].kind == parser.node_call {
+        return facts.nodes[member].kind
+    }
+    return facts.fields[member].kind
+}
+
+// Goes on to the parameter or the field of the next part.
+fn pass_member(tree: ref parser.Tree, facts: mut program.Facts, node: i32) {
+    let member = generics.current(facts).member
+    if tree.nodes[node].kind == parser.node_call {
+        generics.set_member(mut facts, tree.nodes[member].next)
+    } else {
+        generics.set_member(mut facts, member + 1)
+    }
+}
+
+// The first part from this one on that has this turn, or the first one of a later turn. It gets its expected type.
+fn next_part(tree: ref parser.Tree, facts: mut program.Facts, node: i32, from: i32, first: generics.Turn) -> i32 {
+    var part = from
+    var turn = first
+    for {
+        for part != parser.nothing {
+            if generics.turn_of(tree, facts, part) == turn {
+                expect_settled(tree, mut facts, node, part)
+                return part
+            }
+            part = tree.nodes[part].next
+            if part != parser.nothing {
+                pass_member(tree, mut facts, node)
+            }
+        }
+        if turn == generics.turn_empty {
+            return parser.nothing
+        }
+        turn += 1
+        part = tree.nodes[node].child
+        let start = generics.current(facts).start
+        generics.set_member(mut facts, start)
+    }
+}
+
+// What a part has to be, as far as its type parameters are settled (24.4, points 3 and 4).
+fn expect_settled(tree: ref parser.Tree, facts: mut program.Facts, node: i32, part: i32) {
+    let is_call = tree.nodes[node].kind == parser.node_call
+    let written = written_type(tree, facts, node)
+    let kind = generics.with_settled(mut facts, written)
+    var role = program.role_used
+    if is_call {
+        role = role_for(tree, generics.current(facts).member)
+    }
+    var wish = want(kind, role)
+    if kind == types.type_none {
+        // Whether it may be used is asked when its type is a right one.
+        wish = no_type(select(role == program.role_used, program.role_operand, role))
+    }
+    if is_call {
+        expect_passed(tree, mut facts, part, wish)
+    } else {
+        expect(tree, mut facts, part, wish)
+    }
+}
+
+// A part has its type now: it settles what is not settled yet (24.4, point 4). Gives the part that is typed next, or `nothing`.
+fn follow_part(
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    node: i32,
+    part: i32,
+    s: mut state.State,
+) -> i32 {
+    let written = written_type(tree, facts, node)
+    let fact = facts.nodes[part]
+    let turn = generics.turn_of(tree, facts, part)
+    if fact.wanted == types.type_none {
+        settle_part(tree, mut facts, node, part, written, mut s)
+    } else if fact.wanted == types.type_unknown {
+        generics.forget(mut facts, written)
+    }
+    let next = tree.nodes[part].next
+    if next != parser.nothing {
+        pass_member(tree, mut facts, node)
+    }
+    return next_part(tree, mut facts, node, next, turn)
+}
+
+fn settle_part(
+    tree: ref parser.Tree,
+    facts: mut program.Facts,
+    node: i32,
+    part: i32,
+    written: types.Type,
+    s: mut state.State,
+) {
+    // The value of a field, or what stands after a `mut`.
+    let around = tree.nodes[part].kind == parser.node_init or tree.nodes[part].kind == parser.node_mut
+    let place = select(around, tree.nodes[part].child, part)
+    let fact = facts.nodes[place]
+    if fact.failed or not has_type(facts, place) {
+        generics.forget(mut facts, written)
+        return
+    }
+    let inner = program.inside(tree, place)
+    let given = as_passed(tree, mut facts, inner, written, fact.kind)
+    let laid = generics.lay_over(mut facts, written, given)
+    if laid == generics.laid_wrong {
+        state.report(mut s, 4001, state.anchor(tree, place))
+        facts.nodes[part].failed = true
+    } else if laid == generics.laid_no_value {
+        state.report(mut s, 4020, tree.nodes[place].first)
+        facts.nodes[part].failed = true
+    } else if fact.role == program.role_operand {
+        use_value(tree, mut facts, place, mut s)
+    }
+}
+
+// Ends a call, a literal or a case whose type arguments follow from its parts, and gives their list, or an unknown type.
+fn close_types(facts: mut program.Facts, node: i32) -> types.Type {
+    let declaration = facts.nodes[node].symbol
+    facts.nodes[node].settles = false
+    return generics.close(mut facts, declaration)
+}
+
+// The type of a call of a generic function whose arguments have theirs.
+fn generic_call_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut state.State) -> types.Type {
+    let declaration = facts.nodes[node].symbol
+    let declared = facts.declarations[declaration]
+    let token = tree.nodes[node].name
+    let result = generics.with_settled(mut facts, declared.kind)
+    let wrong = facts.nodes[node].bad
+    let given = close_types(mut facts, node)
+    facts.nodes[node].bad = false
+    if wrong {
+        return types.type_unknown
+    }
+    if is_over(mut facts, given, declared.head, token, mut s) {
+        return types.type_unknown
+    }
+    if types.is_known(given) {
+        facts.nodes[node].case_id = i32(given)
+        if generics.breaks_call(tree, mut facts, given) {
+            state.report(mut s, 4012, token)
+        }
+    }
+    // A type parameter that no parameter has (E4031) is not settled.
+    let lost = result == types.type_none and declared.kind != types.type_none
+    return select(lost, types.type_unknown, result)
+}
+
+// The type of a struct literal or a case whose parts have theirs.
+fn literal_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut state.State) -> types.Type {
+    let fact = facts.nodes[node]
+    let token = tree.nodes[node].name
+    var kind = fact.wanted
+    var settled = false
+    if fact.settles {
+        let given = close_types(mut facts, node)
+        if fact.bad {
+            return types.type_unknown
+        }
+        if not types.is_known(given) {
+            // It counts all the same.
+            let tokens = facts.declarations[fact.symbol].tokens
+            drop is_over(mut facts, given, tokens, token, mut s)
+            return types.type_unknown
+        }
+        kind = types.instance_of(mut facts.types, given)
+        settled = true
+    } else if fact.bad {
+        return types.type_unknown
+    } else if facts.declarations[fact.symbol].generics == 0 {
+        return facts.declarations[fact.symbol].kind
+    }
+    if looks_into(mut facts, kind, token, mut s) {
+        return types.type_unknown
+    }
+    if settled and tree.nodes[node].kind == parser.node_struct_lit {
+        // They were those of the declaration.
+        var part = tree.nodes[node].child
+        var field = facts.types[i32(kind)].first
+        for part != parser.nothing {
+            facts.nodes[part].symbol = field
+            field += 1
+            part = tree.nodes[part].next
+        }
+    }
+    if generics.breaks(mut facts, kind) {
+        state.report(mut s, 4012, token)
+    }
+    return kind
+}
+
+// The type that a literal or a case of this type has because of the expected one (24.5): its own if it is not generic,
+// and none if its parts settle it. It is unknown after an error, or if the expected one is.
+fn expected_literal(
+    facts: mut program.Facts,
+    node: i32,
+    declared: types.Type,
+    token: i32,
+    s: mut state.State,
+) -> types.Type {
+    let wanted = facts.nodes[node].wanted
+    if facts.types[i32(declared)].given == types.type_none or not types.is_known(wanted) {
+        return select(facts.types[i32(declared)].given == types.type_none, declared, wanted)
+    }
+    let row = facts.types[i32(wanted)]
+    if row.given == types.type_none or row.made != i32(declared) {
+        state.report(mut s, 4001, token)
+        return types.type_unknown
+    }
+    generics.look_into(mut facts, wanted)
+    return wanted
+}
+
+// Whether these fields, or this case, name all type parameters of their declaration. Otherwise nothing settles one (E4009).
+fn names_all(facts: mut program.Facts, declaration: i32, first: i32, count: i32) -> bool {
+    let count_of_types = facts.declarations[declaration].generics
+    generics.open(mut facts, count_of_types, first)
+    for field in first..first + count {
+        let kind = facts.fields[field].kind
+        generics.forget(mut facts, kind)
+    }
+    let all = generics.has_settled_all(facts)
+    drop generics.close(mut facts, declaration)
+    return all
+}
+
+// Counts what a place in a body makes of a generic declaration. Gives whether that is too much, now or before (24.6).
+pub fn is_over(facts: mut program.Facts, given: types.Type, tokens: i32, token: i32, s: mut state.State) -> bool {
+    if s.constant {
+        // Only bodies count.
+        return false
+    }
+    let before = facts.over
+    let now = generics.is_over(mut facts, given, tokens)
+    if now and not before {
+        state.report(mut s, 9001, token)
+    }
+    return now
+}
+
+// Whether this node writes a type or gives one of its own, so that 5.6 is asked for it (24.6). A call of a generic function gives
+// others too: see `generics.breaks_call`.
+pub fn gives_type(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    let kind = tree.nodes[node].kind
+    let fact = facts.nodes[node]
+    if program.is_type(kind) or kind == parser.node_struct_lit {
+        return true
+    }
+    if kind == parser.node_value {
+        return true
+    }
+    if kind == parser.node_array {
+        return fact.wanted == types.type_none or types.has_form(facts.types, fact.wanted, types.form_slice)
+    }
+    return kind == parser.node_call and fact.declared == parser.nothing and library.makes_type(fact.id)
+}
+
+// The value that a node would let disappear: that of a `drop`, or that before `is None` (37.1). Otherwise `nothing`.
+pub fn dropped_by(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
+    let here = tree.nodes[node]
+    if here.kind == parser.node_drop {
+        return here.child
+    }
+    if here.kind == parser.node_if {
+        // After the value there is a pattern or a block.
+        let after = tree.nodes[here.child].next
+        if tree.nodes[after].kind == parser.node_pattern and facts.nodes[after].case_id == symbols.name_none {
+            return here.child
+        }
+    }
+    return parser.nothing
+}
+
+// A place that looks into a struct or a union (24.6): gives whether that is too much. Only a generic one counts.
+pub fn looks_into(facts: mut program.Facts, kind: types.Type, token: i32, s: mut state.State) -> bool {
+    let row = facts.types[i32(kind)]
+    if row.given == types.type_none {
+        return false
+    }
+    let declared = facts.declarations[facts.types[i32(row.given)].first]
+    if is_over(mut facts, row.given, declared.tokens, token, mut s) {
+        return true
+    }
+    generics.look_into(mut facts, kind)
+    return false
+}
+
+// The role of an argument for this parameter.
+fn role_for(tree: ref parser.Tree, parameter: i32) -> program.Role {
+    let mode = program.mode_of(tree, parameter)
+    if mode == lexer.kind_mut {
+        return program.role_mut
+    }
+    return select(mode == lexer.kind_ref, program.role_ref, program.role_used)
+}
+
 // The arguments of a function get the types and the modes of its parameters (6.20).
 fn expect_parameters(
     tree: ref parser.Tree,
@@ -474,15 +811,8 @@ fn expect_parameters(
     var parameter = tree.nodes[facts.declarations[declaration].node].child
     var argument = tree.nodes[node].child
     for argument != parser.nothing {
-        let mode = program.mode_of(tree, parameter)
-        var role = program.role_used
-        if mode == lexer.kind_mut {
-            role = program.role_mut
-        } else if mode == lexer.kind_ref {
-            role = program.role_ref
-        }
         let kind = facts.nodes[parameter].kind
-        expect_passed(tree, mut facts, argument, want(kind, role))
+        expect_passed(tree, mut facts, argument, want(kind, role_for(tree, parameter)))
         parameter = tree.nodes[parameter].next
         argument = tree.nodes[argument].next
     }
@@ -703,12 +1033,19 @@ fn enter_case(
         state.report_role(meaning, here.name, mut s)
         return here.child
     }
-    let kind = facts.declarations[declaration].kind
-    let number = types.case_of(facts.types, facts.found, kind, facts.nodes[node].case_id)
+    let declared = facts.declarations[declaration].kind
+    let number = types.case_of(facts.types, facts.found, declared, facts.nodes[node].case_id)
     let token = program.case_token(tree, here)
     if number == parser.nothing {
         state.report(mut s, 4005, token)
         return here.child
+    }
+    let kind = expected_literal(mut facts, node, declared, here.name, mut s)
+    if kind == types.type_unknown {
+        return here.child
+    }
+    if kind == types.type_none {
+        return enter_open_case(tree, mut facts, node, number, mut s)
     }
     let payload = types.payload_of(facts.types, facts.fields, kind, number)
     let expected: i32 = select(payload == types.type_none, 0, 1)
@@ -721,6 +1058,24 @@ fn enter_case(
         expect(tree, mut facts, here.child, want_part(payload, s))
     }
     return here.child
+}
+
+// A case of a generic union without an expected type: its payload settles the type arguments.
+fn enter_open_case(tree: ref parser.Tree, facts: mut program.Facts, node: i32, number: i32, s: mut state.State) -> i32 {
+    let here = tree.nodes[node]
+    let declaration = facts.nodes[node].symbol
+    let field = facts.types[i32(facts.declarations[declaration].kind)].first + number
+    let has_payload = facts.fields[field].kind != types.type_none
+    if program.has_payload_name(tree, here) != has_payload or (here.child != parser.nothing) != has_payload {
+        state.report(mut s, 4007, program.case_token(tree, here))
+        return here.child
+    }
+    if not names_all(mut facts, declaration, field, 1) {
+        state.report(mut s, 4009, here.name)
+        return here.child
+    }
+    facts.nodes[node].bad = false
+    return open_types(tree, mut facts, node, declaration, field)
 }
 
 // What a field or a payload of this type asks for. A literal with parts is no length whatever they are, and the
@@ -746,8 +1101,8 @@ fn enter_struct(
         state.report_role(meaning, here.name, mut s)
         return here.child
     }
-    let kind = facts.declarations[declaration].kind
-    let row = facts.types[i32(kind)]
+    let declared = facts.declarations[declaration].kind
+    var row = facts.types[i32(declared)]
     var right = count == row.length
     var field = row.first
     var part = here.child
@@ -756,7 +1111,7 @@ fn enter_struct(
         field += 1
         part = tree.nodes[part].next
     }
-    if types.is_no_value(facts.types, kind) and not starts_local(tree, facts, node, s) {
+    if types.is_no_value(facts.types, declared) and not starts_local(tree, facts, node, s) {
         // Its fields are checked as in the right place (20.2).
         state.report(mut s, 4030, here.name)
     }
@@ -764,6 +1119,26 @@ fn enter_struct(
         state.report(mut s, 4008, here.name)
         return here.child
     }
+    let kind = expected_literal(mut facts, node, declared, here.name, mut s)
+    if kind == types.type_unknown {
+        return here.child
+    }
+    if kind == types.type_none {
+        if not names_all(mut facts, declaration, row.first, row.length) {
+            state.report(mut s, 4009, here.name)
+            return here.child
+        }
+        part = here.child
+        field = row.first
+        for part != parser.nothing {
+            facts.nodes[part].symbol = field
+            field += 1
+            part = tree.nodes[part].next
+        }
+        facts.nodes[node].bad = false
+        return open_types(tree, mut facts, node, declaration, row.first)
+    }
+    row = facts.types[i32(kind)]
     facts.nodes[node].bad = false
     field = row.first
     part = here.child
@@ -918,6 +1293,9 @@ fn follow(
 ) -> i32 {
     let next = tree.nodes[node].next
     let whole = tree.nodes[parent]
+    if facts.nodes[parent].settles {
+        return follow_part(tree, mut facts, parent, node, mut s)
+    }
     if whole.kind == parser.node_array and whole.child == node {
         if facts.nodes[parent].wanted == types.type_none and not facts.nodes[parent].bad {
             follow_first_element(tree, mut facts, parent, node, mut s)
@@ -1044,9 +1422,7 @@ fn leave(
             kind = types.type_str
         }
     } else if here.kind == parser.node_struct_lit or here.kind == parser.node_value {
-        if not facts.nodes[node].bad {
-            kind = facts.declarations[facts.nodes[node].symbol].kind
-        }
+        kind = literal_type(tree, mut facts, node, mut s)
     } else if here.kind == parser.node_array {
         kind = array_type(tree, mut facts, node, mut s)
         passed = true
@@ -1100,9 +1476,15 @@ fn leave(
 // slice takes everything that has elements one after the other: an array, a list, the rows of a pool
 // (6.20).
 fn as_argument(tree: ref parser.Tree, facts: mut program.Facts, node: i32, kind: types.Type) -> types.Type {
+    let wanted = facts.nodes[node].wanted
+    return as_passed(tree, mut facts, node, wanted, kind)
+}
+
+// The same where the parameter has the type `wanted`.
+fn as_passed(tree: ref parser.Tree, facts: mut program.Facts, node: i32, wanted: types.Type, kind: types.Type) -> types.Type {
     let fact = facts.nodes[node]
     let passed = fact.role == program.role_ref or fact.role == program.role_mut
-    if not passed or not types.has_form(facts.types, fact.wanted, types.form_slice) or not types.has_elements(facts.types, kind) {
+    if not passed or not types.has_form(facts.types, wanted, types.form_slice) or not types.has_elements(facts.types, kind) {
         return kind
     }
     if not fact.place and tree.nodes[node].kind != parser.node_array {
@@ -1331,7 +1713,10 @@ fn member_type(
         return types.type_i64
     }
     if types.is_struct(facts.types, base.kind) {
-        let field = types.find_field(facts.found, base.kind, id)
+        if looks_into(mut facts, base.kind, here.name, mut s) {
+            return types.type_unknown
+        }
+        let field = types.find_field(facts.types, facts.found, base.kind, id)
         if field != parser.nothing {
             facts.nodes[node].symbol = field
             facts.nodes[node].place = base.place
@@ -1353,6 +1738,8 @@ fn rows_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut 
         right = tree.nodes[next].kind == parser.node_index or facts.nodes[next].id == symbols.name_len
     } else if fact.wanted == types.type_unknown {
         return types.type_unknown
+    } else if fact.wanted == types.type_none {
+        right = is_for_slice(tree, facts, node)
     }
     if not right {
         state.report(mut s, 4029, tree.nodes[node].name)
@@ -1361,6 +1748,18 @@ fn rows_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut 
     let pool = facts.nodes[tree.nodes[node].child].kind
     let element = facts.types[i32(pool)].element
     return with_elements(mut facts, types.form_rows, element)
+}
+
+// Whether this is an argument for a parameter of a generic function that is a slice. What is expected is not known then.
+fn is_for_slice(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
+    var around = tree.nodes[node].parent
+    for tree.nodes[around].kind == parser.node_paren or tree.nodes[around].kind == parser.node_mut {
+        around = tree.nodes[around].parent
+    }
+    if tree.nodes[around].kind != parser.node_call or not facts.nodes[around].settles {
+        return false
+    }
+    return types.has_form(facts.types, written_type(tree, facts, around), types.form_slice)
 }
 
 fn element_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut state.State) -> types.Type {
@@ -1419,7 +1818,8 @@ fn array_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut
         count += 1
         part = tree.nodes[part].next
     }
-    if not types.array_fits(facts.types, element, count) {
+    let wrong = generics.breaks(mut facts, element)
+    if wrong or not types.array_fits(facts.types, element, count) {
         state.report(mut s, 4012, here.first)
         count = types.unknown
     }
@@ -1499,11 +1899,15 @@ fn call_type(
     let here = tree.nodes[node]
     let fact = facts.nodes[node]
     facts.nodes[node].bad = false
-    if fact.bad {
+    if fact.bad and not fact.settles {
         return types.type_unknown
     }
     if fact.symbol != parser.nothing {
-        let kind = facts.declarations[fact.symbol].kind
+        var kind = facts.declarations[fact.symbol].kind
+        if fact.settles {
+            facts.nodes[node].bad = fact.bad
+            kind = generic_call_type(tree, mut facts, node, mut s)
+        }
         let distinct_type = program.sort_of(tree, facts, fact.symbol) == parser.node_distinct
         let whole = types.is_known(types.base_of(facts.types, kind))
         if distinct_type and not whole {
@@ -1531,6 +1935,9 @@ fn call_type(
             state.report(mut s, 4009, here.name)
         } else if types.is_no_value(facts.types, fact.wanted) {
             state.report(mut s, 4001, here.name)
+        } else if facts.types[i32(fact.wanted)].stored {
+            // There is no zero of every type (24.3).
+            state.report(mut s, 4020, here.name)
         } else {
             return fact.wanted
         }
@@ -1561,6 +1968,13 @@ fn library_type(
     let second = tree.nodes[here.child].next
     if library.allocates(fact.id) {
         exports.check_arena(tree, facts, node, mut s)
+        if fact.id == symbols.name_alloc_zeroed and types.is_known(fact.wanted) {
+            let element = facts.types[i32(fact.wanted)].element
+            if facts.types[i32(element)].stored {
+                state.report(mut s, 4020, here.name)
+                return types.type_unknown
+            }
+        }
         if fact.wanted != types.type_none {
             return fact.wanted
         }

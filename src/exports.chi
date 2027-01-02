@@ -230,7 +230,7 @@ pub fn check_parameter(
     let written = tree.nodes[parameter].child
     let first = tree.nodes[written].first
     if kind == types.type_arena {
-        if types.class_of(facts.types, result) == types.class_managed {
+        if types.is_world(facts.types, result) {
             if find_block(tree, facts, facts.declarations[s.declaration].node) != parameter {
                 state.report(mut s, 4037, first)
             }
@@ -252,7 +252,7 @@ pub fn check_parameter(
 }
 
 pub fn check_result(tree: ref parser.Tree, facts: ref program.Facts, written: i32, result: types.Type, s: mut state.State) {
-    let opens = types.class_of(facts.types, result) == types.class_managed
+    let opens = types.is_world(facts.types, result)
     let other = types.is_known(result) and not types.is_primitive(result) and not opens
     if other {
         state.report(mut s, 4020, tree.nodes[written].first)
@@ -267,7 +267,7 @@ pub fn check_block(
     result: types.Type,
     s: mut state.State,
 ) {
-    let opens = types.class_of(facts.types, result) == types.class_managed
+    let opens = types.is_world(facts.types, result)
     if opens and find_block(tree, facts, facts.declarations[s.declaration].node) == parser.nothing {
         state.report(mut s, 4037, tree.nodes[written].first)
     }
@@ -276,7 +276,7 @@ pub fn check_block(
 // The first parameter that is written `mut Arena`, or `nothing`: in a function that opens a world, the block that C
 // gives.
 pub fn find_block(tree: ref parser.Tree, facts: ref program.Facts, function: i32) -> i32 {
-    var child = tree.nodes[function].child
+    var child = program.first_member(tree, function)
     for tree.nodes[child].kind == parser.node_param {
         let id = facts.nodes[tree.nodes[child].child].id
         if id == symbols.name_arena and program.mode_of(tree, child) == lexer.kind_mut {
@@ -303,7 +303,7 @@ fn takes(facts: ref program.Facts, mode: lexer.Kind, kind: types.Type) -> bool {
     if row.form == types.form_slice {
         return types.is_in_c(facts.types, row.element)
     }
-    return row.managed or row.in_c
+    return types.is_world(facts.types, kind) or row.in_c
 }
 
 // What the value of this node is part of: the node around it and its parentheses, or `nothing`.

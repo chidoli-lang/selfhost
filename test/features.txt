@@ -45,10 +45,10 @@ list 8
 pool 8
 module 8
 export 9
-generic never
+generic 12
 map never
 lanes never
-math never
+math 12
 column never
 resource never
 extern never

@@ -170,13 +170,15 @@ pub fn node_capacity(length: i64) -> i64 {
     return select(length > lexer.max_tokens, lexer.max_tokens, length)
 }
 
+pub let node_bytes = 28
+
 // The bytes that the list of nodes and the table of modules take in an arena.
-// A node has 28 bytes. An import has two tokens, so there are at most `n / 2` for
+// An import has two tokens, so there are at most `n / 2` for
 // `n` tokens. The table has 4 bytes for each of them and 4 for each of at most `n`
 // places, but at least one.
 pub fn table_bytes(length: i64) -> i64 {
     let n = node_capacity(length)
-    return n * 28 + n / 2 * 4 + n * 4 + 32
+    return n * node_bytes + n / 2 * 4 + n * 4 + 32
 }
 
 // For a file whose first token has this row.

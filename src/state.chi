@@ -86,13 +86,16 @@ pub let means_module: Meaning = 10
 // A declaration of another module that is not visible here (23.5).
 pub let means_private: Meaning = 11
 
+pub let means_type_parameter: Meaning = 12
+
 // What the name of a node means: one alone, or one with a module before it.
 pub fn meaning_of(tree: ref parser.Tree, names: ref symbols.Names, facts: ref program.Facts, node: i32, s: ref State) -> Meaning {
     let fact = facts.nodes[node]
     if fact.prefix == parser.nothing {
         let id = fact.id
-        if names.list[id].local != parser.nothing {
-            return means_local
+        let local = names.list[id].local
+        if local != parser.nothing {
+            return select(tree.nodes[local].kind == parser.node_type_param, means_type_parameter, means_local)
         }
         if id < symbols.name_clock_end {
             if s.doubt and is_taken(facts, id, s) {
@@ -182,7 +185,7 @@ pub fn bind(
     let here = tree.nodes[node]
     let token = select(here.kind == parser.node_pattern, program.payload_token(here), here.name)
     let name = names.list[id]
-    if id < symbols.name_clock_end or name.local != parser.nothing or program.declared_in(facts, s.file, id) != parser.nothing {
+    if not can_bind(names, facts, id, s) {
         report(mut s, 3002, token)
         return
     }
@@ -198,6 +201,49 @@ pub fn unbind(names: mut symbols.Names, facts: ref program.Facts, node: i32) {
     if names.list[id].local == node {
         names.list[id].local = parser.nothing
     }
+}
+
+// Makes the type parameters of a declaration visible. Their errors (24.1) are only reported once.
+pub fn bind_types(
+    tree: ref parser.Tree,
+    names: mut symbols.Names,
+    facts: ref program.Facts,
+    reports: bool,
+    s: mut State,
+) {
+    if facts.declarations[s.declaration].generics == 0 {
+        return
+    }
+    var child = tree.nodes[facts.declarations[s.declaration].node].child
+    for child != parser.nothing and tree.nodes[child].kind == parser.node_type_param {
+        let id = facts.nodes[child].id
+        if can_bind(names, facts, id, s) {
+            if reports and not names.list[id].pascal {
+                report(mut s, 3004, tree.nodes[child].name)
+            }
+            names.list[id].local = child
+        } else if reports {
+            report(mut s, 3002, tree.nodes[child].name)
+        }
+        child = tree.nodes[child].next
+    }
+}
+
+pub fn unbind_types(tree: ref parser.Tree, names: mut symbols.Names, facts: ref program.Facts, s: ref State) {
+    if facts.declarations[s.declaration].generics == 0 {
+        return
+    }
+    var child = tree.nodes[facts.declarations[s.declaration].node].child
+    for child != parser.nothing and tree.nodes[child].kind == parser.node_type_param {
+        unbind(mut names, facts, child)
+        child = tree.nodes[child].next
+    }
+}
+
+// Whether a local or a type parameter may have this name here (4.4).
+fn can_bind(names: ref symbols.Names, facts: ref program.Facts, id: i32, s: ref State) -> bool {
+    let is_free = id >= symbols.name_clock_end and names.list[id].local == parser.nothing
+    return is_free and program.declared_in(facts, s.file, id) == parser.nothing
 }
 
 // The first token of an expression that is no `(` (13.3).

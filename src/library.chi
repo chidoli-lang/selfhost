@@ -24,6 +24,12 @@ pub fn has_modes(id: i32) -> bool {
     return id >= symbols.name_alloc_zeroed and id < symbols.name_known_end
 }
 
+// Those whose type is made of the types of their arguments, so that it can be too large where they stand (5.6).
+pub fn makes_type(id: i32) -> bool {
+    let of_pool = id == symbols.name_get or id == symbols.name_set or id == symbols.name_remove
+    return of_pool or id == symbols.name_some or id == symbols.name_ok_or
+}
+
 pub fn argument_count(id: i32) -> i32 {
     if id == symbols.name_zeroed {
         return 0

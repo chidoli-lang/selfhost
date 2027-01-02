@@ -72,7 +72,13 @@ pub fn write_function_name(
 ) {
     let name = tree.tokens[tree.nodes[facts.declarations[function].node].name]
     let file = facts.declarations[function].file
-    output.write_text("chdu_", mut out)
+    if program.is_use(facts, function) {
+        output.write_text("chdg_", mut out)
+        output.write_number(i64(function), mut out)
+        output.write_text("_", mut out)
+    } else {
+        output.write_text("chdu_", mut out)
+    }
     if file > 0 {
         output.write_number(i64(file), mut out)
         output.write_text("__", mut out)

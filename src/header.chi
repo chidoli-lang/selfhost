@@ -55,7 +55,7 @@ pub fn write_structs(
 ) {
     for i in 0..facts.files[0].end {
         if program.is_exported(tree, facts, i) {
-            var child = tree.nodes[facts.declarations[i].node].child
+            var child = program.first_member(tree, facts.declarations[i].node)
             for tree.nodes[child].kind == parser.node_param {
                 write_struct(parts, tree, facts, facts.nodes[child].kind, mut done, mut out)
                 child = tree.nodes[child].next
@@ -249,7 +249,7 @@ pub fn write_parameters(
 ) {
     output.write_text("(", mut out)
     var count = 0
-    var child = tree.nodes[facts.declarations[function].node].child
+    var child = program.first_member(tree, facts.declarations[function].node)
     for tree.nodes[child].kind == parser.node_param {
         if count > 0 {
             output.write_text(", ", mut out)

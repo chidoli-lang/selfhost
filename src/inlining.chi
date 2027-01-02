@@ -1,7 +1,6 @@
 // Which functions the C compiler is asked to put into those that call them (11.8). The frames of the result are checked
 // by who starts the C compiler (cc.sh), which takes the C without this if one is too large.
 
-import lexer
 import modules
 import parser
 import program
@@ -29,6 +28,10 @@ pub struct Row {
     // The first function that calls it, a row of `edges`, and the last one.
     first: i32
     last: i32
+    // The last call of it in a use of a generic function, a node. The one before it is in the `case_id` of this node.
+    copied: i32
+    // Two of its places come from one call, in two uses of a generic function.
+    twice: bool
 }
 
 // A function and another one that it calls.
@@ -49,26 +52,54 @@ pub struct Calls {
 }
 
 // A call has three tokens or more.
-pub fn edge_capacity(length: i64) -> i64 {
-    return parser.node_capacity(length) / 3 + 1
+pub fn edge_capacity(length: i64, room: program.Room) -> i64 {
+    return (parser.node_capacity(length) + room.nodes) / 3 + 1
 }
 
-pub fn table_bytes(length: i64) -> i64 {
-    return program.declaration_capacity(length) * (40 + 4) + edge_capacity(length) * 16
+pub fn table_bytes(length: i64, room: program.Room) -> i64 {
+    return (program.declaration_capacity(length) + room.declarations) * (48 + 4) + edge_capacity(length, room) * 16
 }
 
-// Finds who calls whom, after the costs are known.
-pub fn begin(tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) {
+// Finds who calls whom, after the costs are known. This is asked twice if there are generic functions: first for these as they
+// are written, and then, `with_uses`, for their uses instead.
+pub fn begin(tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls, with_uses: bool) {
+    clear(mut calls.rows)
+    clear(mut calls.edges)
     for i in 0..i32(facts.declarations.len) {
         let declared = facts.declarations[i]
         var count: i32 = 0
-        if program.sort_of(tree, facts, i) == parser.node_fn {
-            count = count_tokens(tree, tree.nodes[declared.node])
+        if is_taken(tree, facts, i, with_uses) {
+            count = program.count_tokens(tree, tree.nodes[declared.node].first, tree.nodes[declared.node].last + 1)
         }
-        let row = Row{need: declared.cost, places: 0, waits: 0, tokens: count, added: 0, first: parser.nothing, last: parser.nothing}
+        let row = Row{need: declared.cost, places: 0, waits: 0, tokens: count, added: 0, first: parser.nothing, last: parser.nothing, copied: parser.nothing, twice: false}
         append(mut calls.rows, row)
     }
-    find_calls(tree, facts, mut calls)
+    find_calls(tree, mut facts, mut calls, with_uses)
+    if with_uses {
+        find_twice(mut facts, mut calls)
+    }
+}
+
+fn is_taken(tree: ref parser.Tree, facts: ref program.Facts, function: i32, with_uses: bool) -> bool {
+    if with_uses {
+        return program.is_made(tree, facts, function)
+    }
+    return program.sort_of(tree, facts, function) == parser.node_fn
+}
+
+// Finds which functions are called by one call in two uses. The call as it is written has the last one in its `case_id`.
+fn find_twice(facts: mut program.Facts, calls: mut Calls) {
+    for callee in 0..i32(calls.rows.len) {
+        var node = calls.rows[callee].copied
+        for node != parser.nothing {
+            let call = facts.nodes[node]
+            if facts.nodes[call.prefix].case_id == -2 - callee {
+                calls.rows[callee].twice = true
+            }
+            facts.nodes[call.prefix].case_id = -2 - callee
+            node = call.case_id
+        }
+    }
 }
 
 pub fn choose(
@@ -78,7 +109,7 @@ pub fn choose(
     calls: mut Calls,
 ) {
     for i in 0..i32(facts.declarations.len) {
-        if program.sort_of(tree, facts, i) == parser.node_fn and calls.rows[i].waits == 0 {
+        if program.is_made(tree, facts, i) and calls.rows[i].waits == 0 {
             append(mut calls.queue, i)
         }
     }
@@ -150,8 +181,8 @@ fn is_before(
     }
 }
 
-// The byte at `at` of the name in C after `chdu_`, or 0 behind its end: `m__f` for the function `f` of the module `m`,
-// and `f` in the main one.
+// The byte at `at` of the name in C after `chd`, or 0 behind its end: `u_m__f` for the function `f` of the module `m`,
+// `u_f` in the main one, and `g_7_f` for a use of a generic function (24.9).
 fn byte_of_name(
     parts: ref []modules.Module,
     tree: ref parser.Tree,
@@ -161,6 +192,18 @@ fn byte_of_name(
 ) -> u8 {
     let declared = facts.declarations[function]
     var i = at
+    if program.is_use(facts, function) {
+        let length = digits_of(function)
+        if i < length + 3 {
+            return byte_of_number(function, length, i)
+        }
+        i -= length + 3
+    } else {
+        if i < 2 {
+            return select(i == 0, 'u', '_')
+        }
+        i -= 2
+    }
     if declared.file > 0 {
         let module_length = i64(parts[declared.file].name_length)
         if i < module_length {
@@ -178,24 +221,43 @@ fn byte_of_name(
     return tree.source[i64(name.start) + i]
 }
 
-// From the first token of a declaration to its last one, without the ends of lines.
-fn count_tokens(tree: ref parser.Tree, node: parser.Node) -> i32 {
-    var count: i32 = 0
-    for token in node.first..node.last + 1 {
-        if tree.tokens[token].kind != lexer.kind_newline {
-            count += 1
-        }
+fn digits_of(number: i32) -> i64 {
+    var count = 1
+    var rest = number
+    for rest > 9 {
+        rest /= 10
+        count += 1
     }
     return count
 }
 
-fn find_calls(tree: ref parser.Tree, facts: ref program.Facts, calls: mut Calls) {
+// Of `g_`, a number with `length` digits, and `_`.
+fn byte_of_number(number: i32, length: i64, at: i64) -> u8 {
+    if at == 0 {
+        return 'g'
+    }
+    if at == 1 or at == length + 2 {
+        return '_'
+    }
+    var rest = number
+    for i in at..length + 1 {
+        rest /= 10
+    }
+    return '0' + u8(rest % 10)
+}
+
+fn find_calls(tree: ref parser.Tree, facts: mut program.Facts, calls: mut Calls, with_uses: bool) {
     for caller in 0..i32(facts.declarations.len) {
-        if program.sort_of(tree, facts, caller) == parser.node_fn {
+        if is_taken(tree, facts, caller, with_uses) {
             let declared = facts.declarations[caller]
             for node in declared.first..declared.node {
                 if program.calls_function(tree, facts, node) {
-                    add_call(mut calls, caller, facts.nodes[node].symbol)
+                    let callee = facts.nodes[node].symbol
+                    add_call(mut calls, caller, callee)
+                    if program.is_use(facts, caller) {
+                        facts.nodes[node].case_id = calls.rows[callee].copied
+                        calls.rows[callee].copied = node
+                    }
                 }
             }
         }
@@ -225,7 +287,7 @@ fn add_call(calls: mut Calls, caller: i32, callee: i32) {
 fn fits(facts: ref program.Facts, calls: ref Calls, function: i32) -> bool {
     let here = calls.rows[function]
     let is_small = here.tokens <= small
-    if here.places == 0 or here.places > 1 and not is_small {
+    if here.places == 0 or here.places > 1 and (here.twice or not is_small) {
         return false
     }
     let most = select(here.places == 1, 4, 2)

@@ -13,15 +13,19 @@ let address_cost = 16
 
 pub fn find_costs(tree: ref parser.Tree, facts: mut program.Facts) {
     for i in 0..facts.declarations.len {
-        let function = facts.declarations[i]
-        if program.sort_of(tree, facts, i32(i)) == parser.node_fn {
-            var cost = base_cost + types.size_of(facts.types, function.kind)
-            for node in function.first..function.node {
-                cost += cost_of(tree, facts, node)
-            }
-            facts.declarations[i].cost = cost
+        if program.is_made(tree, facts, i32(i)) {
+            find_cost(tree, mut facts, i32(i))
         }
     }
+}
+
+pub fn find_cost(tree: ref parser.Tree, facts: mut program.Facts, row: i32) {
+    let function = facts.declarations[row]
+    var cost = base_cost + types.size_of(facts.types, function.kind)
+    for node in function.first..function.node {
+        cost += cost_of(tree, facts, node)
+    }
+    facts.declarations[row].cost = cost
 }
 
 // What a parameter, a local or an expression adds.
