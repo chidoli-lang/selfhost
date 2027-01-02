@@ -16,8 +16,12 @@ trap 'rm -rf "${edge:?}"' EXIT
 # repeat <text> <times>: `\n` in the text is an LF, `#` the number of the time.
 repeat() {
     awk -v text="$1" -v times="$2" 'BEGIN {
-        numbered = index(text, "#")
-        for (i = 0; i < times; i++) { t = text; if (numbered) gsub(/#/, i, t); printf "%s", t }
+        # A gsub for each time takes mawk minutes. With "#" for /#/, some awks split at each LF too.
+        parts = split(text, part, /#/)
+        for (i = 0; i < times; i++) {
+            printf "%s", part[1]
+            for (k = 2; k <= parts; k++) printf "%s%s", i, part[k]
+        }
     }'
 }
 # body <name>: a file with standard input as the statements of a function.

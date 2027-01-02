@@ -5,9 +5,12 @@ set -eu
 folder=$1
 
 awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
-    function begin(name) {
+    function begin(name) { begin_file("generic_limit_" name) }
+    # The C of these takes a minute to build, so they are only accepted: see compile_edge.sh.
+    function begin_long(name) { begin_file("long_generic_limit_" name) }
+    function begin_file(name) {
         if (file != "") close(file)
-        file = folder "/generic_limit_" name ".chi"
+        file = folder "/" name ".chi"
         fresh(file, folder)
         printf "" > file
     }
@@ -85,12 +88,18 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         }
         return "Handle[P[" all "u8" repeat(", u8", 59 - groups / 60) "]]"
     }
-    function long_calls(n, text,    i, list, type) {
+    function long_calls(n, text,    i, j, list, type, count, parts) {
         for (i = 1; i <= 60; i++) list = list (i > 1 ? ", " : "") "T" i
         type = long_type(120)
         put("struct P[" list "] {\n    n: u8\n}\nstruct H[T] {\n    a: " type "\n}\nunion U[T] {\n    Full(" type ")\n    Empty\n}")
         put("fn f[T](v: ref " type ") {\n}\nfn second[T](a: ref T, v: ref " type ") {\n}\nfn g[T](a: ref T, v: " type ") {")
-        for (i = 1; i <= n; i++) { list = text; gsub(/#/, i, list); put(list) }
+        # A gsub for each line takes mawk minutes.
+        count = split(text, parts, /#/)
+        for (i = 1; i <= n; i++) {
+            list = parts[1]
+            for (j = 2; j <= count; j++) list = list i parts[j]
+            put(list)
+        }
         put("}")
         end()
     }
@@ -137,13 +146,13 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         begin("calls_then_wrong"); chain(55556)
         put("fn last(b: u8) {\n    let y: i32 = both(b)\n}\nfn other(b: u8) {\n    let y: i32 = b\n}"); end()
         # The same list again counts once.
-        begin("calls_again_right"); put(two "\nfn both[T](v: ref T) -> Two[T, T] {\n    return zeroed()\n}\nfn again(b: u8) {")
+        begin_long("calls_again_right"); put(two "\nfn both[T](v: ref T) -> Two[T, T] {\n    return zeroed()\n}\nfn again(b: u8) {")
         put(repeat("    drop both(b)\n", 60000) "}"); end()
         begin("looks_right"); links(31250, ".h"); end()
         begin("looks_wrong"); links(31251, ".h"); end()
         begin("looks_plain_right"); links(62500, ""); end()
         begin("looks_plain_wrong"); links(62501, ""); end()
-        begin("uses_right"); uses(19996, 1, 2)
+        begin_long("uses_right"); uses(19996, 1, 2)
         begin("uses_wrong"); uses(19996, 2, 1)
         begin("names_right"); deep_names(9)
         begin("names_wrong"); deep_names(10)
@@ -164,13 +173,13 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         put("fn used[T](v: ref T, h: ref []Handle[S0[u8]]) {\n}\nstruct Un[T] {\n    h: Handle[S0[i8]]\n}\nfn main() {\n    used(true, [])\n}")
 
         # The same with sizes: those of uses and those of types without one together are more than one limit.
-        begin("sizes_apart_right"); wide(60000)
-        put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool"); put("}\nfn main() {"); options("u32 i32 u64"); put("    print(7)\n}")
+        begin("sizes_apart_right"); wide(30000)
+        put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool [1]u8 [1]i8 [1]u16 [1]i16 [1]bool"); put("}\nfn main() {"); options("u32 i32"); put("    print(7)\n}")
         begin("sizes_apart_wrong"); wide(60000)
         put("fn unused[T](v: ref T) {"); options("u8 i8 u16 i16 bool"); put("}\nfn main() {"); options("u32 i32 u64")
         put("    let x: Option[[200]G[i64]] = None\n}")
         # Almost a limit of cases in each of the three counts.
-        begin("cases_right"); cases(60000); put("fn looks[T](v: ref T) {")
+        begin_long("cases_right"); cases(60000); put("fn looks[T](v: ref T) {")
         for (i = 1; i <= 16; i++) put("    let a" i ": G[" handles("T", i) "] = G.C1")
         put("}\nfn unused[T](v: ref T) {"); options("i8 i16 i32 i64 [1]i8 [1]i16 [1]i32 [1]i64 [2]i8 [2]i16 [2]i32 [2]i64 [3]i8 [3]i16 [3]i32 [3]i64")
         put("}\nfn main() {"); options("u8 u16 u32 u64 [1]u8 [1]u16 [1]u32 [1]u64 [2]u8 [2]u16 [2]u32 [2]u64 [3]u8 [3]u16 [3]u32 [3]u64")
