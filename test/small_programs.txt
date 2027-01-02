@@ -13581,3 +13581,29 @@ fn f(a: ref Stack[u8]) {
     let b = copy(a)
 }
 fn main() {}
+=== s12_arena_is_none
+fn of_user(a: mut Arena) {
+}
+fn zeros() {
+    let p: []u8 = alloc_zeroed(mut None, 1)
+}
+fn filled_ones() {
+    let p = alloc_filled(mut Ok, 1, 2)
+}
+fn lists() {
+    let p: List[i32] = alloc_list(mut None, 1)
+}
+fn pools() {
+    let p: Pool[i32] = alloc_pool(mut Ok, 1)
+}
+fn strings() {
+    let p = copy_string(mut None, "a")
+}
+fn users() {
+    of_user(mut None)
+}
+fn others() {
+    let v: i32 = 1
+    let p: []u8 = alloc_zeroed(mut v, 1)
+}
+fn main() {}

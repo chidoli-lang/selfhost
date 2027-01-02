@@ -889,6 +889,18 @@ fn form_made(id: i32) -> types.Form {
     return select(id == symbols.name_alloc_pool, types.form_pool, types.form_slice)
 }
 
+// What the first argument of `alloc_list` and the others has to be. It has no expected type (6.2), so `None` and `Ok` there are
+// E4009. All else that has one is no place.
+fn want_arena(tree: ref parser.Tree, facts: ref program.Facts, argument: i32) -> Wish {
+    if tree.nodes[argument].kind == parser.node_mut {
+        let id = facts.nodes[tree.nodes[argument].child].id
+        if id == symbols.name_none or id == symbols.name_ok {
+            return no_type(program.role_mut)
+        }
+    }
+    return want(types.type_arena, program.role_mut)
+}
+
 // The arguments of the functions of arenas, lists and pools. What is expected of the others follows
 // from the list or the pool: see `check_container`.
 fn enter_library(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: mut state.State) {
@@ -908,7 +920,8 @@ fn enter_library(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: 
             facts.nodes[node].bad = true
             return
         }
-        expect_passed(tree, mut facts, here.child, want(types.type_arena, program.role_mut))
+        let arena_wanted = want_arena(tree, facts, here.child)
+        expect_passed(tree, mut facts, here.child, arena_wanted)
         expect(tree, mut facts, second, want(types.type_i64, program.role_used))
         if id == symbols.name_alloc_filled {
             let value = tree.nodes[second].next
@@ -920,7 +933,7 @@ fn enter_library(tree: ref parser.Tree, facts: mut program.Facts, node: i32, s: 
         }
     } else if id == symbols.name_copy_string or id == symbols.name_is_utf8 {
         let bytes = with_elements(mut facts, types.form_slice, types.type_u8)
-        let wanted_first = select_wish(id == symbols.name_is_utf8, want(bytes, program.role_ref), want(types.type_arena, program.role_mut))
+        let wanted_first = select_wish(id == symbols.name_is_utf8, want(bytes, program.role_ref), want_arena(tree, facts, here.child))
         expect_passed(tree, mut facts, here.child, wanted_first)
         if id == symbols.name_copy_string {
             expect(tree, mut facts, second, want(bytes, program.role_ref))
