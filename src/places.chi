@@ -9,41 +9,40 @@ import types
 // Whether an assignment or a function may change this place (7.3, 6.20, 8.3). `sign` is the operator
 // of the assignment, or `mut`. A name with an error is no error of the place.
 pub fn can_change(
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     place: i32,
     sign: lexer.Kind,
 ) -> bool {
-    let whole = facts.nodes.rows[place].kind
+    let whole = facts.nodes[place].kind
     // Only what is in a view or a pool can change. What it is itself stays, but a function may change
     // all of them except a string, which nothing changes.
     if whole == types.type_str or sign != lexer.kind_mut and types.is_no_value(facts.types, whole) {
         return false
     }
     var node = place
-    for program.is_step(tree.nodes.rows[node].kind) {
-        let fact = facts.nodes.rows[node]
-        if fact.id == symbols.name_len and fact.symbol == parser.nothing and tree.nodes.rows[node].kind == parser.node_member {
+    for program.is_step(tree.nodes[node].kind) {
+        let fact = facts.nodes[node]
+        if fact.id == symbols.name_len and fact.symbol == parser.nothing and tree.nodes[node].kind == parser.node_member {
             // A length, which has another error, or perhaps one: the type before it is unknown.
             return true
         }
-        node = tree.nodes.rows[node].child
-        if facts.nodes.rows[node].kind == types.type_str {
+        node = tree.nodes[node].child
+        if facts.nodes[node].kind == types.type_str {
             return false
         }
     }
-    let declaration = facts.nodes.rows[node].symbol
+    let declaration = facts.nodes[node].symbol
     if declaration == parser.nothing {
         return true
     }
-    let kind = tree.nodes.rows[declaration].kind
+    let kind = tree.nodes[declaration].kind
     if kind == parser.node_let {
         let initializes = sign == lexer.kind_assign and node == place
         return initializes and program.initializer(tree, declaration) == parser.nothing
     }
     if kind == parser.node_param {
-        return program.mode_of(tokens, tree, declaration) == lexer.kind_mut
+        return program.mode_of(tree, declaration) == lexer.kind_mut
     }
     return kind == parser.node_var or kind == parser.node_arena
 }

@@ -36,8 +36,6 @@ struct Bracket {
 
 // Where the output is. Lines are those of the source.
 struct State {
-    // Bytes written so far.
-    used: i64
     // Whether the output does not fit into the limit.
     full: bool
     // The line of the last token or comment, or 0.
@@ -71,20 +69,17 @@ pub fn mark_bytes(length: i64) -> i64 {
     return lexer.token_capacity(length) * 5 + 16
 }
 
-// Writes the layout of a source without errors and gives its length. `out` has
-// `lexer.max_source` bytes: a longer layout is an error (16.3).
+// Writes the layout of a source without errors. `out` is empty and has room for `lexer.max_source` bytes: a longer
+// layout is an error (16.3).
 pub fn write(
-    source: ref []u8,
-    found: ref lexer.Tokens,
     tree: ref parser.Tree,
     work: mut Arena,
-    out: mut []u8,
-) -> Result[i64, lexer.Fault] {
-    var marks: []Mark = alloc_zeroed(mut work, found.tokens.rows.len)
-    mark_nodes(found.tokens, tree, mut marks)
-    mark_lists(found.tokens, mut marks)
+    out: mut List[u8],
+) -> Result[lexer.Fault] {
+    var marks: []Mark = alloc_zeroed(mut work, tree.tokens.len)
+    mark_nodes(tree, mut marks)
+    mark_lists(tree, mut marks)
     var s = State{
-        used: 0,
         full: false,
         line: 0,
         previous: parser.nothing,
@@ -100,28 +95,28 @@ pub fn write(
         allowed: false,
         owed: false,
     }
-    for i in 0..found.tokens.rows.len {
-        if found.tokens.rows[i].kind != lexer.kind_newline and not is_final_comma(found.tokens, i) {
-            write_token(source, found, tree, marks, i32(i), mut out, mut s)
+    for i in 0..tree.tokens.len {
+        if tree.tokens[i].kind != lexer.kind_newline and not is_final_comma(tree, i) {
+            write_token(tree, marks, i32(i), mut out, mut s)
         }
         if s.full {
             break
         }
     }
-    write_comments(source, found, source.len, 0, mut out, mut s)
-    if s.used > 0 {
+    write_comments(tree, tree.source.len, 0, mut out, mut s)
+    if out.len > 0 {
         write_bytes("\n", mut out, mut s)
     }
     if s.full {
         return Err(lexer.Fault{code: 9001, at: 0})
     }
-    return Ok(s.used)
+    return Ok
 }
 
 // Marks.
-fn mark_nodes(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, marks: mut []Mark) {
-    for i in 0..tree.nodes.rows.len {
-        let node = tree.nodes.rows[i]
+fn mark_nodes(tree: ref parser.Tree, marks: mut []Mark) {
+    for i in 0..tree.nodes.len {
+        let node = tree.nodes[i]
         if begins_line(tree, node) {
             marks[node.first].starts = true
             if node.noalloc {
@@ -132,10 +127,10 @@ fn mark_nodes(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, marks: mut [
             marks[node.first].element = true
         }
         if node.kind == parser.node_unary {
-            marks[node.name].unary = tokens.rows[node.name].kind != lexer.kind_not
+            marks[node.name].unary = tree.tokens[node.name].kind != lexer.kind_not
         } else if node.kind == parser.node_struct_lit {
             var at = node.first
-            for tokens.rows[at].kind != lexer.kind_open_brace {
+            for tree.tokens[at].kind != lexer.kind_open_brace {
                 at += 1
             }
             marks[at].literal = true
@@ -150,7 +145,7 @@ fn begins_line(tree: ref parser.Tree, node: parser.Node) -> bool {
     if node.kind == parser.node_field or node.kind == parser.node_case {
         return true
     }
-    return tree.nodes.rows[node.parent].kind == parser.node_block
+    return tree.nodes[node.parent].kind == parser.node_block
 }
 
 // `node` has a parent.
@@ -158,24 +153,24 @@ fn is_element(tree: ref parser.Tree, node: parser.Node) -> bool {
     if node.kind == parser.node_param or node.kind == parser.node_init {
         return true
     }
-    let parent = tree.nodes.rows[node.parent].kind
+    let parent = tree.nodes[node.parent].kind
     return parent == parser.node_call or parent == parser.node_array or parent == parser.node_value
 }
 
 // After `mark_nodes`: a bracket is that of a list if an element follows it. A list
 // without elements is on one line.
-fn mark_lists(tokens: ref Pool[lexer.Token], marks: mut []Mark) {
+fn mark_lists(tree: ref parser.Tree, marks: mut []Mark) {
     var rows: [lexer.max_open]i64 = zeroed()
     var open = 0
-    for i in 0..tokens.rows.len {
-        let token = tokens.rows[i]
+    for i in 0..tree.tokens.len {
+        let token = tree.tokens[i]
         if opens(token.kind) {
             rows[open] = i
             open += 1
         } else if closes(token.kind) {
             open -= 1
             let row = rows[open]
-            marks[row].spans = marks[row + 1].element and tokens.rows[row].line != token.line
+            marks[row].spans = marks[row + 1].element and tree.tokens[row].line != token.line
         }
     }
 }
@@ -199,12 +194,12 @@ fn ends_operand(kind: lexer.Kind) -> bool {
 }
 
 // Whether the token is the `,` before the closing bracket of a list on one line.
-fn is_final_comma(tokens: ref Pool[lexer.Token], row: i64) -> bool {
-    let token = tokens.rows[row]
+fn is_final_comma(tree: ref parser.Tree, row: i64) -> bool {
+    let token = tree.tokens[row]
     if token.kind != lexer.kind_comma {
         return false
     }
-    let next = tokens.rows[row + 1]
+    let next = tree.tokens[row + 1]
     return closes(next.kind) and next.line == token.line
 }
 
@@ -212,20 +207,18 @@ fn is_final_comma(tokens: ref Pool[lexer.Token], row: i64) -> bool {
 //
 // With the comments before it.
 fn write_token(
-    source: ref []u8,
-    found: ref lexer.Tokens,
     tree: ref parser.Tree,
     marks: ref []Mark,
     row: i32,
-    out: mut []u8,
+    out: mut List[u8],
     s: mut State,
 ) {
-    let token = found.tokens.rows[row]
+    let token = tree.tokens[row]
     let start = i64(token.start)
-    let commented = s.comment < found.comments.rows.len and i64(found.comments.rows[s.comment].start) < start
+    let commented = s.comment < tree.comments.len and i64(tree.comments[s.comment].start) < start
     // A body without anything in it is `{}`.
     let joined = token.kind == lexer.kind_close_brace and not commented and
-        found.tokens.rows[s.previous].kind == lexer.kind_open_brace
+        tree.tokens[s.previous].kind == lexer.kind_open_brace
     let split = marks[row].element and marks[s.brackets[s.open - 1].row].spans
     let breaks = not joined and (commented or split or token.line != s.line)
     if breaks {
@@ -236,7 +229,7 @@ fn write_token(
         s.open -= 1
         let bracket = s.brackets[s.open]
         s.base = bracket.base
-        if is_body(found.tokens, marks, bracket.row) {
+        if is_body(tree, marks, bracket.row) {
             s.level -= 1
             s.base = s.level * step
             if breaks {
@@ -252,25 +245,25 @@ fn write_token(
         s.indent = s.brackets[s.open - 1].indent + step
         s.base = s.indent
     }
-    if s.next != parser.nothing and row == tree.nodes.rows[s.next].first {
-        enter_declaration(found, tree, token, mut s)
+    if s.next != parser.nothing and row == tree.nodes[s.next].first {
+        enter_declaration(tree, token, mut s)
     }
     if breaks {
         let indent = s.indent
         let before = select(closes(token.kind), indent + step, indent)
-        write_comments(source, found, start, before, mut out, mut s)
+        write_comments(tree, start, before, mut out, mut s)
         if closes(token.kind) {
             s.allowed = false
         }
         begin_line(token.line, indent, mut out, mut s)
-    } else if needs_space(found.tokens, marks, s.previous, row) {
+    } else if needs_space(tree, marks, s.previous, row) {
         write_bytes(" ", mut out, mut s)
     }
-    write_part(source, start, start + i64(token.length), mut out, mut s)
+    write_part(tree.source, start, start + i64(token.length), mut out, mut s)
     if opens(token.kind) {
         s.brackets[s.open] = Bracket{row: row, indent: s.indent, base: s.base}
         s.open += 1
-        if is_body(found.tokens, marks, row) {
+        if is_body(tree, marks, row) {
             s.level += 1
         }
     }
@@ -281,29 +274,29 @@ fn write_token(
 }
 
 // Whether the bracket is the `{` of a block or of another body.
-fn is_body(tokens: ref Pool[lexer.Token], marks: ref []Mark, row: i32) -> bool {
-    return tokens.rows[row].kind == lexer.kind_open_brace and not marks[row].literal
+fn is_body(tree: ref parser.Tree, marks: ref []Mark, row: i32) -> bool {
+    return tree.tokens[row].kind == lexer.kind_open_brace and not marks[row].literal
 }
 
 // At the first token of a top-level declaration: finds out about the blank line
 // before it.
-fn enter_declaration(found: ref lexer.Tokens, tree: ref parser.Tree, first: lexer.Token, s: mut State) {
-    let node = tree.nodes.rows[s.next]
+fn enter_declaration(tree: ref parser.Tree, first: lexer.Token, s: mut State) {
+    let node = tree.nodes[s.next]
     if s.last != parser.nothing {
-        let last = tree.nodes.rows[s.last].kind
+        let last = tree.nodes[s.last].kind
         let grouped = last == node.kind and (last == parser.node_const or last == parser.node_import)
         s.between = true
-        s.owed = not grouped and not has_blank(found, first, s)
+        s.owed = not grouped and not has_blank(tree, first, s)
     }
     s.last = s.next
     s.next = node.next
 }
 
 // Whether there is a blank line between the last token and this one.
-fn has_blank(found: ref lexer.Tokens, token: lexer.Token, s: ref State) -> bool {
+fn has_blank(tree: ref parser.Tree, token: lexer.Token, s: ref State) -> bool {
     var line = s.line
-    for i in s.comment..found.comments.rows.len {
-        let comment = found.comments.rows[i]
+    for i in s.comment..tree.comments.len {
+        let comment = tree.comments[i]
         if comment.start > token.start {
             break
         }
@@ -316,9 +309,9 @@ fn has_blank(found: ref lexer.Tokens, token: lexer.Token, s: ref State) -> bool 
 }
 
 // Whether there is a space between two tokens on one line.
-fn needs_space(tokens: ref Pool[lexer.Token], marks: ref []Mark, before: i32, after: i32) -> bool {
-    let a = tokens.rows[before].kind
-    let b = tokens.rows[after].kind
+fn needs_space(tree: ref parser.Tree, marks: ref []Mark, before: i32, after: i32) -> bool {
+    let a = tree.tokens[before].kind
+    let b = tree.tokens[after].kind
     if b == lexer.kind_comma or b == lexer.kind_colon or b == lexer.kind_question or closes(b) {
         return false
     }
@@ -353,15 +346,14 @@ fn needs_space(tokens: ref Pool[lexer.Token], marks: ref []Mark, before: i32, af
 // Writes those that begin before `end`. One on a line of its own is indented by
 // `indent`.
 fn write_comments(
-    source: ref []u8,
-    found: ref lexer.Tokens,
+    tree: ref parser.Tree,
     end: i64,
     indent: i32,
-    out: mut []u8,
+    out: mut List[u8],
     s: mut State,
 ) {
-    for s.comment < found.comments.rows.len and not s.full {
-        let comment = found.comments.rows[s.comment]
+    for s.comment < tree.comments.len and not s.full {
+        let comment = tree.comments[s.comment]
         let start = i64(comment.start)
         if start >= end {
             return
@@ -374,13 +366,13 @@ fn write_comments(
                 s.allowed = true
             }
         }
-        write_comment(source, start, start + i64(comment.length), mut out, mut s)
+        write_comment(tree.source, start, start + i64(comment.length), mut out, mut s)
         s.line = comment.line
         s.comment += 1
     }
 }
 
-fn write_comment(source: ref []u8, start: i64, end: i64, out: mut []u8, s: mut State) {
+fn write_comment(source: ref []u8, start: i64, end: i64, out: mut List[u8], s: mut State) {
     let text = start + 2
     var last = end
     for last > text and source[last - 1] == ' ' {
@@ -396,8 +388,8 @@ fn write_comment(source: ref []u8, start: i64, end: i64, out: mut []u8, s: mut S
 // Output.
 //
 // Goes to a new line, for what is in `line` of the source.
-fn begin_line(line: i32, indent: i32, out: mut []u8, s: mut State) {
-    if s.used > 0 {
+fn begin_line(line: i32, indent: i32, out: mut List[u8], s: mut State) {
+    if out.len > 0 {
         write_bytes("\n", mut out, mut s)
         if s.owed or s.allowed and line > s.line + 1 {
             write_bytes("\n", mut out, mut s)
@@ -413,18 +405,18 @@ fn begin_line(line: i32, indent: i32, out: mut []u8, s: mut State) {
     }
 }
 
-fn write_bytes(text: ref str, out: mut []u8, s: mut State) {
-    if s.full or s.used + text.len > lexer.max_source {
+fn write_bytes(text: ref str, out: mut List[u8], s: mut State) {
+    if s.full or out.len + text.len > lexer.max_source {
         s.full = true
         return
     }
-    output.write_text(text, mut out, mut s.used)
+    output.write_text(text, mut out)
 }
 
-fn write_part(source: ref []u8, start: i64, end: i64, out: mut []u8, s: mut State) {
-    if s.full or s.used + end - start > lexer.max_source {
+fn write_part(source: ref []u8, start: i64, end: i64, out: mut List[u8], s: mut State) {
+    if s.full or out.len + end - start > lexer.max_source {
         s.full = true
         return
     }
-    output.write_source(source, start, end, mut out, mut s.used)
+    output.write_source(source, start, end, mut out)
 }

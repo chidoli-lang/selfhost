@@ -1,7 +1,7 @@
 // A table from two numbers to a row somewhere else: the array type with this element and
 // this length, the field with this name in this struct. Nothing is ever taken out.
 //
-// It is one pool, because a struct with two could not be a part of `Facts` (E4020). Its first rows are
+// It is one list, because a struct with two could not be a part of `Facts` (38.1). Its first rows are
 // the heads of chains, a power of 2 of them, and each pair is added after them.
 
 import parser
@@ -10,7 +10,7 @@ pub struct Pair {
     a: i32
     b: i32
     row: i32
-    // The next pair of the same chain, a row of this pool, or `nothing`. Only this has a meaning in
+    // The next pair of the same chain, a row of this list, or `nothing`. Only this has a meaning in
     // a head, but for the first one, whose `a` is the number of heads.
     next: i32
 }
@@ -31,19 +31,19 @@ pub fn capacity(count: i64) -> i64 {
     return head_count(count) + count
 }
 
-pub fn pool_bytes(count: i64) -> i64 {
-    return capacity(count) * (16 + 12) + 16
+pub fn table_bytes(count: i64) -> i64 {
+    return capacity(count) * 16 + 16
 }
 
-pub fn begin(pairs: mut Pool[Pair], count: i64) {
+pub fn begin(pairs: mut List[Pair], count: i64) {
     let heads = i32(head_count(count))
     for i in 0..heads {
-        drop insert(mut pairs, Pair{a: heads, b: 0, row: parser.nothing, next: parser.nothing})
+        append(mut pairs, Pair{a: heads, b: 0, row: parser.nothing, next: parser.nothing})
     }
 }
 
-fn head_of(pairs: ref Pool[Pair], a: i32, b: i32) -> i64 {
-    let last = i64(pairs.rows[0].a) - 1
+fn head_of(pairs: ref []Pair, a: i32, b: i32) -> i64 {
+    let last = i64(pairs[0].a) - 1
     // Two numbers that are close to each other must not give heads that are.
     var hash: u64 = wrapping_mul(u64(i64(a) + 2147483648), 11400714819323198485)
     hash = wrapping_mul(hash ^ hash >> 29 ^ u64(i64(b) + 2147483648), 13787848793156543929)
@@ -51,10 +51,10 @@ fn head_of(pairs: ref Pool[Pair], a: i32, b: i32) -> i64 {
 }
 
 // The row of a pair, or `nothing`.
-pub fn find(pairs: ref Pool[Pair], a: i32, b: i32) -> i32 {
-    var at = pairs.rows[head_of(pairs, a, b)].next
+pub fn find(pairs: ref []Pair, a: i32, b: i32) -> i32 {
+    var at = pairs[head_of(pairs, a, b)].next
     for at != parser.nothing {
-        let pair = pairs.rows[at]
+        let pair = pairs[at]
         if pair.a == a and pair.b == b {
             return pair.row
         }
@@ -64,9 +64,9 @@ pub fn find(pairs: ref Pool[Pair], a: i32, b: i32) -> i32 {
 }
 
 // Adds a pair that is not there.
-pub fn add(pairs: mut Pool[Pair], a: i32, b: i32, row: i32) {
+pub fn add(pairs: mut List[Pair], a: i32, b: i32, row: i32) {
     let head = head_of(pairs, a, b)
-    let made = Pair{a: a, b: b, row: row, next: pairs.rows[head].next}
-    pairs.rows[head].next = i32(pairs.rows.len)
-    drop insert(mut pairs, made)
+    let made = Pair{a: a, b: b, row: row, next: pairs[head].next}
+    pairs[head].next = i32(pairs.len)
+    append(mut pairs, made)
 }

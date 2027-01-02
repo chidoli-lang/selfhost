@@ -11,19 +11,19 @@ import texts
 import types
 
 // Whether a parameter is an address in C. A string or a slice is a value also with a mode (14.14).
-pub fn is_address(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> bool {
-    let form = facts.types.rows[i32(facts.nodes.rows[parameter].kind)].form
-    return form != types.form_str and form != types.form_slice and program.has_mode(tokens, tree, parameter)
+pub fn is_address(tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> bool {
+    let form = facts.types[i32(facts.nodes[parameter].kind)].form
+    return form != types.form_str and form != types.form_slice and program.has_mode(tree, parameter)
 }
 
 // Whether the C function copies this parameter into a local of its own at its start (14.7): an address, a slice, a
 // string or a number. The C compiler cannot know that nobody changes the struct with the parameters, so a loop would
 // read it again in each round.
-pub fn is_copied(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> bool {
-    let kind = facts.nodes.rows[parameter].kind
-    let form = facts.types.rows[i32(kind)].form
+pub fn is_copied(tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> bool {
+    let kind = facts.nodes[parameter].kind
+    let form = facts.types[i32(kind)].form
     let small = form == types.form_str or form == types.form_slice or types.is_numeric(types.base_of(facts.types, kind))
-    return small or program.has_mode(tokens, tree, parameter)
+    return small or program.has_mode(tree, parameter)
 }
 
 pub fn is_aggregate(kind: parser.NodeKind) -> bool {
@@ -32,7 +32,7 @@ pub fn is_aggregate(kind: parser.NodeKind) -> bool {
 
 // Whether a node of a body gives a new value: no literal, no place.
 fn is_made(facts: ref program.Facts, node: i32, kind: parser.NodeKind) -> bool {
-    let fact = facts.nodes.rows[node]
+    let fact = facts.nodes[node]
     if fact.plain or fact.constant {
         return false
     }
@@ -51,8 +51,8 @@ fn is_made(facts: ref program.Facts, node: i32, kind: parser.NodeKind) -> bool {
 
 // The number of the case that a node writes, `Some(x)` or `Shape.Point`, or `nothing`.
 pub fn case_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
-    let kind = tree.nodes.rows[node].kind
-    let fact = facts.nodes.rows[node]
+    let kind = tree.nodes[node].kind
+    let fact = facts.nodes[node]
     var id = fact.id
     if kind == parser.node_value {
         id = fact.case_id
@@ -72,14 +72,14 @@ pub fn is_built_in_variable(tree: ref parser.Tree, facts: ref program.Facts, nod
 }
 
 fn variable_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
-    if not is_made(facts, node, tree.nodes.rows[node].kind) {
+    if not is_made(facts, node, tree.nodes[node].kind) {
         return parser.nothing
     }
-    var parent = tree.nodes.rows[node].parent
-    for tree.nodes.rows[parent].kind == parser.node_paren {
-        parent = tree.nodes.rows[parent].parent
+    var parent = tree.nodes[node].parent
+    for tree.nodes[parent].kind == parser.node_paren {
+        parent = tree.nodes[parent].parent
     }
-    let kind = tree.nodes.rows[parent].kind
+    let kind = tree.nodes[parent].kind
     return select(kind == parser.node_let or kind == parser.node_var, parent, parser.nothing)
 }
 
@@ -87,8 +87,8 @@ fn variable_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i3
 // themselves, but the last two have no address for a parameter with `ref`. Of an index, the
 // temporary has its number after the check.
 pub fn has_temporary(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> bool {
-    let kind = tree.nodes.rows[node].kind
-    let fact = facts.nodes.rows[node]
+    let kind = tree.nodes[node].kind
+    let fact = facts.nodes[node]
     if fact.constant {
         return false
     }
@@ -106,103 +106,92 @@ pub fn write_result(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let variable = variable_of(tree, facts, node)
     if variable != parser.nothing {
-        texts.write_label("v", variable, mut out, mut used)
+        texts.write_label("v", variable, mut out)
     } else {
-        texts.write_label("t", node, mut out, mut used)
+        texts.write_label("t", node, mut out)
     }
 }
 
 // The last arguments of an operation that can stop: its line and column.
 pub fn write_position(
-    tokens: ref Pool[lexer.Token],
+    tree: ref parser.Tree,
     facts: ref program.Facts,
     token: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text(", ", mut out, mut used)
-    output.write_number(i64(tokens.rows[token].line), mut out, mut used)
-    output.write_text(", ", mut out, mut used)
-    output.write_number(i64(program.column_of(facts, tokens.rows[token])), mut out, mut used)
-    output.write_text(")", mut out, mut used)
+    output.write_text(", ", mut out)
+    output.write_number(i64(tree.tokens[token].line), mut out)
+    output.write_text(", ", mut out)
+    output.write_number(i64(program.column_of(facts, tree.tokens[token])), mut out)
+    output.write_text(")", mut out)
 }
 
 // Something without an effect that has the value of an expression. If the expression is a place, or
 // is borrowed, it has an address in C.
 pub fn write_value(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     expression: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let node = program.inside(tree, expression)
-    let kind = tree.nodes.rows[node].kind
-    if kind == parser.node_index or kind == parser.node_member and facts.nodes.rows[node].symbol != parser.nothing {
-        write_steps(source, tokens, tree, facts, node, mut out, mut used)
+    let kind = tree.nodes[node].kind
+    if kind == parser.node_index or kind == parser.node_member and facts.nodes[node].symbol != parser.nothing {
+        write_steps(tree, facts, node, mut out)
     } else if is_made(facts, node, kind) or has_temporary(tree, facts, node) {
-        write_result(tree, facts, node, mut out, mut used)
+        write_result(tree, facts, node, mut out)
     } else {
-        write_text(source, tokens, tree, facts, node, mut out, mut used)
+        write_text(tree, facts, node, mut out)
     }
 }
 
 // After the name of a variable: it gets this value.
 pub fn write_set(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     value: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text(" = ", mut out, mut used)
-    write_value(source, tokens, tree, facts, value, mut out, mut used)
-    output.write_text(";\n", mut out, mut used)
+    output.write_text(" = ", mut out)
+    write_value(tree, facts, value, mut out)
+    output.write_text(";\n", mut out)
 }
 
 // What a `ref` or `mut` parameter with a slice gets (6.20, 14.14).
 pub fn write_slice(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     expression: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let node = program.inside(tree, expression)
-    let row = facts.types.rows[i32(facts.nodes.rows[node].kind)]
+    let row = facts.types[i32(facts.nodes[node].kind)]
     if row.form == types.form_slice {
-        write_value(source, tokens, tree, facts, node, mut out, mut used)
+        write_value(tree, facts, node, mut out)
         return
     }
     if row.form == types.form_array and row.length == 0 {
-        output.write_text("(chd_slice){0, 0}", mut out, mut used)
+        output.write_text("(chd_slice){0, 0}", mut out)
         return
     }
     if row.form == types.form_array {
         // Nothing is written through it if the array is `const`.
-        output.write_text("(chd_slice){(void *)&", mut out, mut used)
-        write_value(source, tokens, tree, facts, node, mut out, mut used)
+        output.write_text("(chd_slice){(void *)&", mut out)
+        write_value(tree, facts, node, mut out)
     } else {
-        output.write_text("(chd_slice){", mut out, mut used)
-        write_value(source, tokens, tree, facts, node, mut out, mut used)
+        output.write_text("(chd_slice){", mut out)
+        write_value(tree, facts, node, mut out)
         if row.form == types.form_list {
-            output.write_text(".p", mut out, mut used)
+            output.write_text(".p", mut out)
         }
     }
-    output.write_text(", ", mut out, mut used)
-    write_length(source, tokens, tree, facts, node, mut out, mut used)
-    output.write_text("}", mut out, mut used)
+    output.write_text(", ", mut out)
+    write_length(tree, facts, node, mut out)
+    output.write_text("}", mut out)
 }
 
 // A field or an element, with all that is before it. No index of a `[0]T` is right, so C never comes
@@ -211,13 +200,10 @@ pub fn write_slice(
 // The runtime does not know the types of the elements of slices, lists and pools, so their address is cast.
 // These elements have no such thing in them (5.10), so there is at most one cast.
 fn write_steps(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     last: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let start = program.start_of(tree, last)
     var empty = parser.nothing
@@ -226,48 +212,48 @@ fn write_steps(
     var node = start
     for node != last {
         let step = program.next_step(tree, node)
-        let from = facts.types.rows[i32(facts.nodes.rows[node].kind)]
+        let from = facts.types[i32(facts.nodes[node].kind)]
         if from.form == types.form_array and from.length == 0 {
             empty = step
             element = parser.nothing
-        } else if from.form != types.form_array and types.has_elements(facts.types, facts.nodes.rows[node].kind) {
+        } else if from.form != types.form_array and types.has_elements(facts.types, facts.nodes[node].kind) {
             element = step
         }
         node = step
     }
     node = start
     if element != parser.nothing {
-        output.write_text("((", mut out, mut used)
-        texts.write_type(facts, facts.nodes.rows[element].kind, mut out, mut used)
-        output.write_text(" *)", mut out, mut used)
+        output.write_text("((", mut out)
+        texts.write_type(facts, facts.nodes[element].kind, mut out)
+        output.write_text(" *)", mut out)
     }
     if empty == parser.nothing {
-        write_value(source, tokens, tree, facts, start, mut out, mut used)
+        write_value(tree, facts, start, mut out)
     } else {
-        output.write_text("(*(", mut out, mut used)
-        texts.write_type(facts, facts.nodes.rows[empty].kind, mut out, mut used)
-        output.write_text(" *)chd_none)", mut out, mut used)
+        output.write_text("(*(", mut out)
+        texts.write_type(facts, facts.nodes[empty].kind, mut out)
+        output.write_text(" *)chd_none)", mut out)
         node = empty
     }
     for node != last {
         let step = program.next_step(tree, node)
-        if facts.nodes.rows[step].symbol == program.symbol_rows {
-            output.write_text(".rows", mut out, mut used)
-        } else if tree.nodes.rows[step].kind == parser.node_member {
-            texts.write_label(".f", facts.nodes.rows[step].symbol, mut out, mut used)
+        if facts.nodes[step].symbol == program.symbol_rows {
+            output.write_text(".rows", mut out)
+        } else if tree.nodes[step].kind == parser.node_member {
+            texts.write_label(".f", facts.nodes[step].symbol, mut out)
         } else {
-            let form = facts.types.rows[i32(facts.nodes.rows[node].kind)].form
+            let form = facts.types[i32(facts.nodes[node].kind)].form
             if form == types.form_str {
-                output.write_text(".p[t", mut out, mut used)
+                output.write_text(".p[t", mut out)
             } else if form == types.form_rows {
-                output.write_text(")[t", mut out, mut used)
+                output.write_text(")[t", mut out)
             } else if step == element {
-                output.write_text(".p)[t", mut out, mut used)
+                output.write_text(".p)[t", mut out)
             } else {
-                output.write_text(".e[t", mut out, mut used)
+                output.write_text(".e[t", mut out)
             }
-            output.write_number(i64(step), mut out, mut used)
-            output.write_text("]", mut out, mut used)
+            output.write_number(i64(step), mut out)
+            output.write_text("]", mut out)
         }
         node = step
     }
@@ -275,92 +261,83 @@ fn write_steps(
 
 // The number of elements or bytes, as an `i64`.
 pub fn write_length(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     base: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    let row = facts.types.rows[i32(facts.nodes.rows[base].kind)]
+    let row = facts.types[i32(facts.nodes[base].kind)]
     if row.form == types.form_array {
-        texts.write_integer(u64(row.length), types.type_i64, mut out, mut used)
+        texts.write_integer(u64(row.length), types.type_i64, mut out)
     } else if row.form == types.form_rows {
-        output.write_text("(i64)", mut out, mut used)
-        let pool = tree.nodes.rows[program.inside(tree, base)].child
-        write_value(source, tokens, tree, facts, pool, mut out, mut used)
-        output.write_text(".len", mut out, mut used)
+        output.write_text("(i64)", mut out)
+        let pool = tree.nodes[program.inside(tree, base)].child
+        write_value(tree, facts, pool, mut out)
+        output.write_text(".len", mut out)
     } else {
-        write_value(source, tokens, tree, facts, base, mut out, mut used)
-        output.write_text(".len", mut out, mut used)
+        write_value(tree, facts, base, mut out)
+        output.write_text(".len", mut out)
     }
 }
 
 // A name, a literal or a length.
 pub fn write_text(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    let here = tree.nodes.rows[node]
+    let here = tree.nodes[node]
     if here.kind == parser.node_name {
-        let declaration = facts.nodes.rows[node].symbol
-        let kind = tree.nodes.rows[declaration].kind
+        let declaration = facts.nodes[node].symbol
+        let kind = tree.nodes[declaration].kind
         if kind == parser.node_const {
-            texts.write_label("g", declaration, mut out, mut used)
+            texts.write_label("g", declaration, mut out)
         } else if kind != parser.node_param {
-            texts.write_label("v", declaration, mut out, mut used)
-        } else if is_address(tokens, tree, facts, declaration) {
-            texts.write_label("(*v", declaration, mut out, mut used)
-            output.write_text(")", mut out, mut used)
-        } else if is_copied(tokens, tree, facts, declaration) {
-            texts.write_label("v", declaration, mut out, mut used)
+            texts.write_label("v", declaration, mut out)
+        } else if is_address(tree, facts, declaration) {
+            texts.write_label("(*v", declaration, mut out)
+            output.write_text(")", mut out)
+        } else if is_copied(tree, facts, declaration) {
+            texts.write_label("v", declaration, mut out)
         } else {
-            texts.write_label("p->v", declaration, mut out, mut used)
+            texts.write_label("p->v", declaration, mut out)
         }
     } else if here.kind == parser.node_member {
-        write_length(source, tokens, tree, facts, here.child, mut out, mut used)
+        write_length(tree, facts, here.child, mut out)
     } else if here.kind == parser.node_string {
-        texts.write_label("s", node, mut out, mut used)
+        texts.write_label("s", node, mut out)
     } else if is_aggregate(here.kind) {
-        texts.write_label("c", node, mut out, mut used)
+        texts.write_label("c", node, mut out)
     } else {
-        write_literal(source, tokens, tree, facts, node, mut out, mut used)
+        write_literal(tree, facts, node, mut out)
     }
 }
 
 // A number, a byte or a `bool` as it is written, without parentheses.
 pub fn write_literal(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    let kind = types.base_of(facts.types, facts.nodes.rows[node].kind)
-    let negative = tree.nodes.rows[node].kind == parser.node_unary
-    let number = select(negative, tree.nodes.rows[node].child, node)
-    let here = tree.nodes.rows[number]
-    let token = tokens.rows[here.first]
+    let kind = types.base_of(facts.types, facts.nodes[node].kind)
+    let negative = tree.nodes[node].kind == parser.node_unary
+    let number = select(negative, tree.nodes[node].child, node)
+    let here = tree.nodes[number]
+    let token = tree.tokens[here.first]
     if here.kind == parser.node_float {
-        let value = numbers.float_value(source, token, kind == types.type_f32)
-        texts.write_float(select(negative, -value, value), kind, mut out, mut used)
+        let value = numbers.float_value(tree.source, token, kind == types.type_f32)
+        texts.write_float(select(negative, -value, value), kind, mut out)
         return
     }
     var bits: u64 = 0
     if here.kind == parser.node_byte {
-        bits = u64(numbers.byte_value(source, token))
+        bits = u64(numbers.byte_value(tree.source, token))
     } else if here.kind == parser.node_bool {
         bits = select(token.kind == lexer.kind_true, 1, 0)
     } else {
-        bits = numbers.integer_value(source, token)
+        bits = numbers.integer_value(tree.source, token)
     }
-    texts.write_integer(select(negative, wrapping_neg(bits), bits), kind, mut out, mut used)
+    texts.write_integer(select(negative, wrapping_neg(bits), bits), kind, mut out)
 }

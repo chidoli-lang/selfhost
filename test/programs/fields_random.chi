@@ -1,0 +1,132 @@
+// A struct with pools, lists and slices of elements of every alignment, changed at random. Nothing may reach the
+// memory of a neighbour (section 38).
+struct Part {
+    at: f64
+    kind: u8
+    handle: Handle[i16]
+}
+
+struct World {
+    bytes: []u8
+    parts: List[Part]
+    count: u16
+    shorts: Pool[i16]
+    words: List[i32]
+    triples: [][3]u8
+    last: List[i64]
+}
+
+fn next(seed: mut u64) -> i64 {
+    seed = wrapping_add(wrapping_mul(seed, 6364136223846793005), 1442695040888963407)
+    return i64(seed >> 33)
+}
+
+fn mix(sum: mut u64, n: i64) {
+    sum = wrapping_mul(sum ^ (u64(n & 1048575)), 1099511628211)
+}
+
+fn words(list: mut List[i32], others: ref []u8, n: i64) {
+    if list.len == 7 {
+        clear(mut list)
+    }
+    append(mut list, i32(others[n % others.len]) * 1000)
+}
+
+fn step(w: mut World, seed: mut u64) {
+    let what = next(mut seed) % 10
+    let n = next(mut seed)
+    if what == 0 {
+        w.bytes[n % w.bytes.len] = u8(n & 255)
+    } else if what == 1 {
+        if w.parts.len == 5 {
+            w.parts[n % 5].at += 1.0
+        } else {
+            append(mut w.parts, Part{at: f64(n % 1000), kind: u8(n & 255), handle: zeroed()})
+        }
+    } else if what == 2 {
+        if w.shorts.rows.len == 3 {
+            let h = handle_at(w.shorts, n % 3)
+            drop remove(mut w.shorts, h)
+        } else {
+            let h = insert(mut w.shorts, i16(n % 30000))
+            if w.parts.len > 0 {
+                w.parts[n % w.parts.len].handle = h
+            }
+        }
+    } else if what == 3 {
+        words(mut w.words, w.bytes, n)
+    } else if what == 4 {
+        w.triples[n % 3][n % 2] = w.bytes[0]
+        w.triples[(n + 1) % 3] = copy(w.triples[n % 3])
+    } else if what == 5 and n % 4 == 0 {
+        clear(mut w.parts)
+    } else if what == 6 {
+        if w.last.len < 9 {
+            append(mut w.last, n)
+        } else {
+            w.last[n % 9] = w.last[0] ^ n
+        }
+    } else if what == 7 and w.parts.len > 1 {
+        let p = w.parts[w.parts.len - 1]
+        w.parts[0] = p
+    } else {
+        w.count = wrapping_add(w.count, 1)
+    }
+}
+
+fn look(w: ref World, sum: mut u64) {
+    for i in 0..w.bytes.len {
+        mix(mut sum, i64(w.bytes[i]))
+    }
+    for i in 0..w.parts.len {
+        mix(mut sum, i64(w.parts[i].at))
+        mix(mut sum, i64(w.parts[i].kind))
+        match get(w.shorts, w.parts[i].handle) {
+            Some(s) {
+                mix(mut sum, i64(s))
+            }
+            None {
+                mix(mut sum, 1)
+            }
+        }
+    }
+    for i in 0..w.shorts.rows.len {
+        mix(mut sum, i64(w.shorts.rows[i]))
+    }
+    for i in 0..w.words.len {
+        mix(mut sum, i64(w.words[i]))
+    }
+    for i in 0..w.triples.len {
+        mix(mut sum, i64(w.triples[i][0]) * 65536 + i64(w.triples[i][1]) * 256 + i64(w.triples[i][2]))
+    }
+    for i in 0..w.last.len {
+        mix(mut sum, w.last[i])
+    }
+    mix(mut sum, i64(w.count))
+}
+
+fn main() {
+    var sum: u64 = 14695981039346656037
+    for round in 0..20 {
+        var seed = u64(round * 7919 + 1)
+        arena a(600) {
+            var w = World{
+                bytes: alloc_filled(mut a, 5 + round % 4, u8(round)),
+                parts: alloc_list(mut a, 5),
+                count: 0,
+                shorts: alloc_pool(mut a, 3),
+                words: alloc_list(mut a, 7),
+                triples: alloc_filled(mut a, 3, [1, 2, 3]),
+                last: alloc_list(mut a, 9),
+            }
+            for i in 0..2000 {
+                step(mut w, mut seed)
+                if i % 16 == 0 {
+                    look(w, mut sum)
+                }
+            }
+            look(w, mut sum)
+        }
+        print(sum)
+    }
+}

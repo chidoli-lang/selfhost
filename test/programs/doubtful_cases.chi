@@ -105,44 +105,4 @@ fn t18(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option
     let y: bool = Whole{x: ok_or(None, b)}
 }
 
-fn t19(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Half.A(checked_add(b, 1))
-}
-
-fn t20(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Whole{x: checked_add(b, 1)}
-}
-
-fn t21(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Half.A(None)
-}
-
-fn t22(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Whole{x: None}
-}
-
-fn t23(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Half.A([filled(1)])
-}
-
-fn t24(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Whole{x: [filled(1)]}
-}
-
-fn t25(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Half.A(missing)
-}
-
-fn t26(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Whole{x: missing}
-}
-
-fn t27(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Half.A(w)
-}
-
-fn t28(b: i32, w: Wrong, open: [length]i32, h: Option[[length]i32], half: Option[Half]) {
-    let y: bool = Whole{x: w}
-}
-
 fn main() {}

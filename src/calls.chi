@@ -22,191 +22,185 @@ import texts
 import types
 import values
 
-pub fn write_head(out: mut []u8, used: mut i64) {
-    runtime.line("#include <setjmp.h>", mut out, mut used)
+pub fn write_head(out: mut List[u8]) {
+    runtime.line("#include <setjmp.h>", mut out)
 }
 
-pub fn write_budget(out: mut []u8, used: mut i64) {
-    runtime.line("/* What the start gave (35.6): the stack for the frames, and the work block. */", mut out, mut used)
-    runtime.line("static i64 chd_budget;", mut out, mut used)
-    runtime.line("static u8 *chd_work;", mut out, mut used)
-    runtime.line("static i64 chd_work_length;", mut out, mut used)
-    runtime.line("#define CHD_BUDGET chd_budget", mut out, mut used)
+pub fn write_budget(out: mut List[u8]) {
+    runtime.line("/* What the start gave (35.6): the stack for the frames, and the work block. */", mut out)
+    runtime.line("static i64 chd_budget;", mut out)
+    runtime.line("static u8 *chd_work;", mut out)
+    runtime.line("static i64 chd_work_length;", mut out)
+    runtime.line("#define CHD_BUDGET chd_budget", mut out)
 }
 
 pub fn write_tail(
-    source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    runtime.line("/* Where a stop or output that failed goes back to, and the number it gives. */", mut out, mut used)
-    runtime.line("static jmp_buf chd_back;", mut out, mut used)
-    runtime.line("static i32 chd_status;", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("static _Noreturn void chd_end(i32 status) {", mut out, mut used)
-    runtime.line("  chd_status = status;", mut out, mut used)
-    runtime.line("  _longjmp(chd_back, 1);", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("static __attribute__((noinline)) chd_arena chd_arena_open(i64 capacity, i32 line, i32 column) {", mut out, mut used)
-    runtime.line("  i64 start = (chd_top + 7) & -8;", mut out, mut used)
-    runtime.line("  if (capacity < 0) chd_stop(501, line, column, \"negative arena capacity\");", mut out, mut used)
-    runtime.line("  /* The start can be after the end of the block. */", mut out, mut used)
-    runtime.line("  if (capacity > chd_work_length - start) chd_stop(502, line, column, \"arena budget exceeded\");", mut out, mut used)
-    runtime.line("  chd_arena a = {chd_work + start, capacity, 0, chd_open, chd_top};", mut out, mut used)
-    runtime.line("  chd_top = start + capacity;", mut out, mut used)
-    runtime.line("  return a;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* Calls a function for C with the whole budget and the whole work block. Gives 0, or the number of chd_end. */", mut out, mut used)
-    runtime.line("static __attribute__((noinline)) i32 chd_run(void (*body)(void *), void *context, i64 cost) {", mut out, mut used)
-    runtime.line("  chd_used = cost;", mut out, mut used)
-    runtime.line("  chd_top = 0;", mut out, mut used)
-    runtime.line("  if (_setjmp(chd_back) != 0) return chd_status;", mut out, mut used)
-    runtime.line("  body(context);", mut out, mut used)
-    runtime.line("  return 0;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* One call of this library at a time, on whatever thread (35.10). */", mut out, mut used)
-    runtime.line("static _Atomic bool chd_running;", mut out, mut used)
-    runtime.line("static bool chd_started;", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("CHD_IN bool chd_begin(void) {", mut out, mut used)
-    runtime.line("  return atomic_exchange_explicit(&chd_running, true, memory_order_acquire);", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("CHD_IN i32 chd_finish(i32 status) {", mut out, mut used)
-    runtime.line("  atomic_store_explicit(&chd_running, false, memory_order_release);", mut out, mut used)
-    runtime.line("  return status;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* The head of a world, the same in every library. `type` is an address in the library that made it. */", mut out, mut used)
-    runtime.line("typedef struct { u64 mark; const void *type; const void *at; i64 length; } chd_head;", mut out, mut used)
-    runtime.line("_Static_assert(sizeof(chd_head) == 32, \"the size of a head\");", mut out, mut used)
-    runtime.line("#define CHD_OPEN UINT64_C(0x646c726f77646863)", mut out, mut used)
-    runtime.line("#define CHD_MOST 1073741824", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* The memory that C passes for one parameter. */", mut out, mut used)
-    runtime.line("typedef struct { uintptr_t at; uintptr_t bytes; bool writes; } chd_memory;", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* The address that C code may add to. */", mut out, mut used)
-    runtime.line("static u64 chd_nothing[2] __attribute__((aligned(16)));", mut out, mut used)
-    runtime.line("CHD_IN void *chd_address(const void *p) { return p == NULL ? (void *)chd_nothing : (void *)(uintptr_t)p; }", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* The checks of 35.7. Each gives 0 or the number of the refusal. */", mut out, mut used)
-    runtime.line("static __attribute__((noinline)) i32 chd_check(chd_memory *m, const void *p, i64 count, i64 size, i64 align, bool writes) {", mut out, mut used)
-    runtime.line("  if (count < 0 || count > CHD_MOST / size) return -4;", mut out, mut used)
-    runtime.line("  uintptr_t at = (uintptr_t)p;", mut out, mut used)
-    runtime.line("  uintptr_t bytes = (uintptr_t)(count * size);", mut out, mut used)
-    runtime.line("  if (at > UINTPTR_MAX - bytes) return -4;", mut out, mut used)
-    runtime.line("  if ((at == 0 && bytes > 0) || at % (uintptr_t)align != 0) return -3;", mut out, mut used)
-    runtime.line("  *m = (chd_memory){at, bytes, writes};", mut out, mut used)
-    runtime.line("  return 0;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("static __attribute__((noinline)) i32 chd_check_text(chd_memory *m, const void *p, i64 length) {", mut out, mut used)
-    runtime.line("  i32 status = chd_check(m, p, length, 1, 1, false);", mut out, mut used)
-    runtime.line("  if (status != 0 || length == 0) return status;", mut out, mut used)
-    runtime.line("  return chd_is_utf8((chd_slice){(void *)(uintptr_t)p, length}) ? 0 : -5;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("static __attribute__((noinline)) i32 chd_check_world(chd_memory *m, const void *p, const void *type, i64 size, bool writes) {", mut out, mut used)
-    runtime.line("  i32 status = chd_check(m, p, 1, (i64)sizeof(chd_head) + size, 16, writes);", mut out, mut used)
-    runtime.line("  if (status != 0) return status;", mut out, mut used)
-    runtime.line("  const chd_head *head = p;", mut out, mut used)
-    runtime.line("  if (head->mark != CHD_OPEN || head->type != type || head->at != p) return -7;", mut out, mut used)
-    runtime.line("  m->bytes = (uintptr_t)head->length;", mut out, mut used)
-    runtime.line("  return 0;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("static __attribute__((noinline)) i32 chd_check_block(chd_memory *m, const void *p, i64 length, i64 size) {", mut out, mut used)
-    runtime.line("  if (length < (i64)sizeof(chd_head) + size) return -4;", mut out, mut used)
-    runtime.line("  return chd_check(m, p, length, 1, 16, true);", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* `m` has room for one more, the work block. */", mut out, mut used)
-    runtime.line("static __attribute__((noinline)) i32 chd_check_apart(chd_memory *m, int count) {", mut out, mut used)
-    runtime.line("  m[count] = (chd_memory){(uintptr_t)chd_work, (uintptr_t)chd_work_length, true};", mut out, mut used)
-    runtime.line("  for (int i = 0; i < count; i++) {", mut out, mut used)
-    runtime.line("    for (int k = i + 1; k <= count; k++) {", mut out, mut used)
-    runtime.line("      if (!m[i].writes && !m[k].writes) continue;", mut out, mut used)
-    runtime.line("      if (m[i].bytes == 0 || m[k].bytes == 0) continue;", mut out, mut used)
-    runtime.line("      if (m[i].at < m[k].at + m[k].bytes && m[k].at < m[i].at + m[i].bytes) return -6;", mut out, mut used)
-    runtime.line("    }", mut out, mut used)
-    runtime.line("  }", mut out, mut used)
-    runtime.line("  return 0;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("CHD_IN void *chd_inside(const void *world) { return (u8 *)(uintptr_t)world + sizeof(chd_head); }", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("CHD_IN chd_arena chd_rest(void *block, i64 length, i64 size) {", mut out, mut used)
-    runtime.line("  i64 start = (i64)sizeof(chd_head) + size;", mut out, mut used)
-    runtime.line("  return (chd_arena){(u8 *)block + start, length - start, 0, 0, 0};", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("CHD_IN void chd_close(const void *world) { ((chd_head *)(uintptr_t)world)->mark = 0; }", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("CHD_IN void chd_open_world(void *world, const void *type, i64 length) {", mut out, mut used)
-    runtime.line("  *(chd_head *)world = (chd_head){CHD_OPEN, type, world, length};", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("/* The names of the functions that C sees, as in 19.1. */", mut out, mut used)
-    runtime.line("#define CHD_TEXT(x) #x", mut out, mut used)
-    runtime.line("#define CHD_PREFIX(x) CHD_TEXT(x)", mut out, mut used)
-    runtime.line("#define CHD_SYMBOL(name) __asm__(CHD_PREFIX(__USER_LABEL_PREFIX__) name)", mut out, mut used)
+    runtime.line("/* Where a stop or output that failed goes back to, and the number it gives. */", mut out)
+    runtime.line("static jmp_buf chd_back;", mut out)
+    runtime.line("static i32 chd_status;", mut out)
+    runtime.line("", mut out)
+    runtime.line("static _Noreturn void chd_end(i32 status) {", mut out)
+    runtime.line("  chd_status = status;", mut out)
+    runtime.line("  _longjmp(chd_back, 1);", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("static __attribute__((noinline)) chd_arena chd_arena_open(i64 capacity, i32 line, i32 column) {", mut out)
+    runtime.line("  i64 start = (chd_top + 7) & -8;", mut out)
+    runtime.line("  if (capacity < 0) chd_stop(501, line, column, \"negative arena capacity\");", mut out)
+    runtime.line("  /* The start can be after the end of the block. */", mut out)
+    runtime.line("  if (capacity > chd_work_length - start) chd_stop(502, line, column, \"arena budget exceeded\");", mut out)
+    runtime.line("  chd_arena a = {chd_work + start, capacity, 0, chd_open, chd_top};", mut out)
+    runtime.line("  chd_top = start + capacity;", mut out)
+    runtime.line("  return a;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* Calls a function for C with the whole budget and the whole work block. Gives 0, or the number of chd_end. */", mut out)
+    runtime.line("static __attribute__((noinline)) i32 chd_run(void (*body)(void *), void *context, i64 cost) {", mut out)
+    runtime.line("  chd_used = cost;", mut out)
+    runtime.line("  chd_top = 0;", mut out)
+    runtime.line("  if (_setjmp(chd_back) != 0) return chd_status;", mut out)
+    runtime.line("  body(context);", mut out)
+    runtime.line("  return 0;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* One call of this library at a time, on whatever thread (35.10). */", mut out)
+    runtime.line("static _Atomic bool chd_running;", mut out)
+    runtime.line("static bool chd_started;", mut out)
+    runtime.line("", mut out)
+    runtime.line("CHD_IN bool chd_begin(void) {", mut out)
+    runtime.line("  return atomic_exchange_explicit(&chd_running, true, memory_order_acquire);", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("CHD_IN i32 chd_finish(i32 status) {", mut out)
+    runtime.line("  atomic_store_explicit(&chd_running, false, memory_order_release);", mut out)
+    runtime.line("  return status;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* The head of a world, the same in every library. `type` is an address in the library that made it. */", mut out)
+    runtime.line("typedef struct { u64 mark; const void *type; const void *at; i64 length; } chd_head;", mut out)
+    runtime.line("_Static_assert(sizeof(chd_head) == 32, \"the size of a head\");", mut out)
+    runtime.line("#define CHD_OPEN UINT64_C(0x646c726f77646863)", mut out)
+    runtime.line("#define CHD_MOST 1073741824", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* The memory that C passes for one parameter. */", mut out)
+    runtime.line("typedef struct { uintptr_t at; uintptr_t bytes; bool writes; } chd_memory;", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* The address that C code may add to. */", mut out)
+    runtime.line("static u64 chd_nothing[2] __attribute__((aligned(16)));", mut out)
+    runtime.line("CHD_IN void *chd_address(const void *p) { return p == NULL ? (void *)chd_nothing : (void *)(uintptr_t)p; }", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* The checks of 35.7. Each gives 0 or the number of the refusal. */", mut out)
+    runtime.line("static __attribute__((noinline)) i32 chd_check(chd_memory *m, const void *p, i64 count, i64 size, i64 align, bool writes) {", mut out)
+    runtime.line("  if (count < 0 || count > CHD_MOST / size) return -4;", mut out)
+    runtime.line("  uintptr_t at = (uintptr_t)p;", mut out)
+    runtime.line("  uintptr_t bytes = (uintptr_t)(count * size);", mut out)
+    runtime.line("  if (at > UINTPTR_MAX - bytes) return -4;", mut out)
+    runtime.line("  if ((at == 0 && bytes > 0) || at % (uintptr_t)align != 0) return -3;", mut out)
+    runtime.line("  *m = (chd_memory){at, bytes, writes};", mut out)
+    runtime.line("  return 0;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("static __attribute__((noinline)) i32 chd_check_text(chd_memory *m, const void *p, i64 length) {", mut out)
+    runtime.line("  i32 status = chd_check(m, p, length, 1, 1, false);", mut out)
+    runtime.line("  if (status != 0 || length == 0) return status;", mut out)
+    runtime.line("  return chd_is_utf8((chd_slice){(void *)(uintptr_t)p, length}) ? 0 : -5;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("static __attribute__((noinline)) i32 chd_check_world(chd_memory *m, const void *p, const void *type, i64 size, bool writes) {", mut out)
+    runtime.line("  i32 status = chd_check(m, p, 1, (i64)sizeof(chd_head) + size, 16, writes);", mut out)
+    runtime.line("  if (status != 0) return status;", mut out)
+    runtime.line("  const chd_head *head = p;", mut out)
+    runtime.line("  if (head->mark != CHD_OPEN || head->type != type || head->at != p) return -7;", mut out)
+    runtime.line("  m->bytes = (uintptr_t)head->length;", mut out)
+    runtime.line("  return 0;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("static __attribute__((noinline)) i32 chd_check_block(chd_memory *m, const void *p, i64 length, i64 size) {", mut out)
+    runtime.line("  if (length < (i64)sizeof(chd_head) + size) return -4;", mut out)
+    runtime.line("  return chd_check(m, p, length, 1, 16, true);", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* `m` has room for one more, the work block. */", mut out)
+    runtime.line("static __attribute__((noinline)) i32 chd_check_apart(chd_memory *m, int count) {", mut out)
+    runtime.line("  m[count] = (chd_memory){(uintptr_t)chd_work, (uintptr_t)chd_work_length, true};", mut out)
+    runtime.line("  for (int i = 0; i < count; i++) {", mut out)
+    runtime.line("    for (int k = i + 1; k <= count; k++) {", mut out)
+    runtime.line("      if (!m[i].writes && !m[k].writes) continue;", mut out)
+    runtime.line("      if (m[i].bytes == 0 || m[k].bytes == 0) continue;", mut out)
+    runtime.line("      if (m[i].at < m[k].at + m[k].bytes && m[k].at < m[i].at + m[i].bytes) return -6;", mut out)
+    runtime.line("    }", mut out)
+    runtime.line("  }", mut out)
+    runtime.line("  return 0;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("CHD_IN void *chd_inside(const void *world) { return (u8 *)(uintptr_t)world + sizeof(chd_head); }", mut out)
+    runtime.line("", mut out)
+    runtime.line("CHD_IN chd_arena chd_rest(void *block, i64 length, i64 size) {", mut out)
+    runtime.line("  i64 start = (i64)sizeof(chd_head) + size;", mut out)
+    runtime.line("  return (chd_arena){(u8 *)block + start, length - start, 0, 0, 0};", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("CHD_IN void chd_close(const void *world) { ((chd_head *)(uintptr_t)world)->mark = 0; }", mut out)
+    runtime.line("", mut out)
+    runtime.line("CHD_IN void chd_open_world(void *world, const void *type, i64 length) {", mut out)
+    runtime.line("  *(chd_head *)world = (chd_head){CHD_OPEN, type, world, length};", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("/* The names of the functions that C sees, as in 19.1. */", mut out)
+    runtime.line("#define CHD_TEXT(x) #x", mut out)
+    runtime.line("#define CHD_PREFIX(x) CHD_TEXT(x)", mut out)
+    runtime.line("#define CHD_SYMBOL(name) __asm__(CHD_PREFIX(__USER_LABEL_PREFIX__) name)", mut out)
     // The address of a byte says which pool struct a world is, and of which library.
-    output.write_text("static char chd_types[", mut out, mut used)
-    output.write_number(facts.types.rows.len, mut out, mut used)
-    output.write_text("];\n", mut out, mut used)
+    output.write_text("static char chd_types[", mut out)
+    output.write_number(facts.types.len, mut out)
+    output.write_text("];\n", mut out)
     var largest = 0
-    for i in 0..facts.files.rows[0].end {
+    for i in 0..facts.files[0].end {
         if program.is_exported(tree, facts, i) {
-            let cost = facts.declarations.rows[i].cost
+            let cost = facts.declarations[i].cost
             largest = select(cost > largest, cost, largest)
-            write_export(source, parts, tokens, tree, facts, i, mut out, mut used)
+            write_export(parts, tree, facts, i, mut out)
         }
     }
-    output.write_text("\n/* What the C of this library and the C library need besides the frames of 11.8. */\n", mut out, mut used)
-    output.write_text("#define CHD_RESERVE 65536\n#define CHD_LARGEST_COST ", mut out, mut used)
-    output.write_number(largest, mut out, mut used)
-    output.write_text("\n\nint32_t chd_start(void *memory, int64_t length, int64_t stack)", mut out, mut used)
-    write_symbol(source, tokens, tree, facts, facts.first_start, mut out, mut used)
-    runtime.line("static __attribute__((noinline)) i32 chd_start_with(void *memory, i64 length, i64 stack) {", mut out, mut used)
-    runtime.line("  uintptr_t at = (uintptr_t)memory;", mut out, mut used)
-    runtime.line("  if (length < 0 || length > CHD_MOST || at > UINTPTR_MAX - (uintptr_t)length) return -4;", mut out, mut used)
-    runtime.line("  if (at % 16 != 0 || (at == 0 && length != 0)) return -3;", mut out, mut used)
-    runtime.line("  if (stack < CHD_RESERVE + 4 * (i64)CHD_LARGEST_COST) return -8;", mut out, mut used)
-    runtime.line("  if (!chd_started) chd_constants();", mut out, mut used)
-    runtime.line("  chd_started = true;", mut out, mut used)
-    runtime.line("  chd_work = chd_address(memory);", mut out, mut used)
-    runtime.line("  chd_work_length = length;", mut out, mut used)
-    runtime.line("  chd_budget = (stack - CHD_RESERVE) / 4;", mut out, mut used)
-    runtime.line("  if (chd_budget > 67108864) chd_budget = 67108864;", mut out, mut used)
-    runtime.line("  return 0;", mut out, mut used)
-    runtime.line("}", mut out, mut used)
-    runtime.line("", mut out, mut used)
-    runtime.line("int32_t chd_start(void *memory, int64_t length, int64_t stack) {", mut out, mut used)
-    runtime.line("  if (chd_begin()) return -1;", mut out, mut used)
-    runtime.line("  return chd_finish(chd_start_with(memory, length, stack));", mut out, mut used)
-    runtime.line("}", mut out, mut used)
+    output.write_text("\n/* What the C of this library and the C library need besides the frames of 11.8. */\n", mut out)
+    output.write_text("#define CHD_RESERVE 65536\n#define CHD_LARGEST_COST ", mut out)
+    output.write_number(largest, mut out)
+    output.write_text("\n\nint32_t chd_start(void *memory, int64_t length, int64_t stack)", mut out)
+    write_symbol(tree, facts, facts.first_start, mut out)
+    runtime.line("static __attribute__((noinline)) i32 chd_start_with(void *memory, i64 length, i64 stack) {", mut out)
+    runtime.line("  uintptr_t at = (uintptr_t)memory;", mut out)
+    runtime.line("  if (length < 0 || length > CHD_MOST || at > UINTPTR_MAX - (uintptr_t)length) return -4;", mut out)
+    runtime.line("  if (at % 16 != 0 || (at == 0 && length != 0)) return -3;", mut out)
+    runtime.line("  if (stack < CHD_RESERVE + 4 * (i64)CHD_LARGEST_COST) return -8;", mut out)
+    runtime.line("  if (!chd_started) chd_constants();", mut out)
+    runtime.line("  chd_started = true;", mut out)
+    runtime.line("  chd_work = chd_address(memory);", mut out)
+    runtime.line("  chd_work_length = length;", mut out)
+    runtime.line("  chd_budget = (stack - CHD_RESERVE) / 4;", mut out)
+    runtime.line("  if (chd_budget > 67108864) chd_budget = 67108864;", mut out)
+    runtime.line("  return 0;", mut out)
+    runtime.line("}", mut out)
+    runtime.line("", mut out)
+    runtime.line("int32_t chd_start(void *memory, int64_t length, int64_t stack) {", mut out)
+    runtime.line("  if (chd_begin()) return -1;", mut out)
+    runtime.line("  return chd_finish(chd_start_with(memory, length, stack));", mut out)
+    runtime.line("}", mut out)
 }
 
 fn write_symbol(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     declaration: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    output.write_text(" CHD_SYMBOL(\"", mut out, mut used)
-    exports.write_name(source, tokens, tree, facts, declaration, mut out, mut used)
-    output.write_text("\");\n", mut out, mut used)
+    output.write_text(" CHD_SYMBOL(\"", mut out)
+    exports.write_name(tree, facts, declaration, mut out)
+    output.write_text("\");\n", mut out)
 }
 
 // What C passes for a parameter.
@@ -227,7 +221,7 @@ let form_world: Form = 4
 let form_block: Form = 5
 
 fn form_of(facts: ref program.Facts, parameter: i32) -> Form {
-    let kind = facts.nodes.rows[parameter].kind
+    let kind = facts.nodes[parameter].kind
     if kind == types.type_arena {
         return form_block
     }
@@ -248,233 +242,223 @@ fn has_length(form: Form) -> bool {
 }
 
 // A primitive type can have a mode too. Then it is an address.
-fn passed_as(tokens: ref Pool[lexer.Token], tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> Form {
+fn passed_as(tree: ref parser.Tree, facts: ref program.Facts, parameter: i32) -> Form {
     let form = form_of(facts, parameter)
-    return select(form == form_value and program.has_mode(tokens, tree, parameter), form_place, form)
+    return select(form == form_value and program.has_mode(tree, parameter), form_place, form)
 }
 
 fn write_export(
-    source: ref []u8,
     parts: ref []modules.Module,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    write_context(tree, facts, function, mut out, mut used)
-    write_body(source, tokens, tree, facts, function, mut out, mut used)
-    texts.write_label("int32_t chd_export_", function, mut out, mut used)
-    header.write_parameters(source, parts, tokens, tree, facts, function, false, mut out, mut used)
-    write_symbol(source, tokens, tree, facts, function, mut out, mut used)
-    texts.write_label("int32_t chd_export_", function, mut out, mut used)
-    header.write_parameters(source, parts, tokens, tree, facts, function, false, mut out, mut used)
-    output.write_text(" {\n  if (chd_begin()) return -1;\n", mut out, mut used)
-    texts.write_label("  struct c", function, mut out, mut used)
-    output.write_text(" c;\n  chd_memory m[", mut out, mut used)
+    write_context(tree, facts, function, mut out)
+    write_body(tree, facts, function, mut out)
+    texts.write_label("int32_t chd_export_", function, mut out)
+    header.write_parameters(parts, tree, facts, function, false, mut out)
+    write_symbol(tree, facts, function, mut out)
+    texts.write_label("int32_t chd_export_", function, mut out)
+    header.write_parameters(parts, tree, facts, function, false, mut out)
+    output.write_text(" {\n  if (chd_begin()) return -1;\n", mut out)
+    texts.write_label("  struct c", function, mut out)
+    output.write_text(" c;\n  chd_memory m[", mut out)
     // One for each parameter, the result and the work block.
-    output.write_number(i64(facts.declarations.rows[function].parameters) + 2, mut out, mut used)
-    output.write_text("];\n  i32 status = chd_started ? 0 : -2;\n", mut out, mut used)
+    output.write_number(i64(facts.declarations[function].parameters) + 2, mut out)
+    output.write_text("];\n  i32 status = chd_started ? 0 : -2;\n", mut out)
 
     var count: i32 = 0
-    var child = tree.nodes.rows[facts.declarations.rows[function].node].child
-    for tree.nodes.rows[child].kind == parser.node_param {
-        if passed_as(tokens, tree, facts, child) != form_value {
-            write_check(tokens, tree, facts, function, child, count, mut out, mut used)
+    var child = tree.nodes[facts.declarations[function].node].child
+    for tree.nodes[child].kind == parser.node_param {
+        if passed_as(tree, facts, child) != form_value {
+            write_check(tree, facts, function, child, count, mut out)
             count += 1
         }
-        child = tree.nodes.rows[child].next
+        child = tree.nodes[child].next
     }
-    let result = facts.declarations.rows[function].kind
+    let result = facts.declarations[function].kind
     let opens = program.opens_world(tree, facts, function)
     if result != types.type_none {
         let size = select(opens, 8, types.size_of(facts.types, result))
-        texts.write_label("  if (status == 0) status = chd_check(&m[", count, mut out, mut used)
-        output.write_text("], result_, 1, ", mut out, mut used)
-        output.write_number(size, mut out, mut used)
-        output.write_text(", ", mut out, mut used)
-        output.write_number(size, mut out, mut used)
-        output.write_text(", true);\n", mut out, mut used)
+        texts.write_label("  if (status == 0) status = chd_check(&m[", count, mut out)
+        output.write_text("], result_, 1, ", mut out)
+        output.write_number(size, mut out)
+        output.write_text(", ", mut out)
+        output.write_number(size, mut out)
+        output.write_text(", true);\n", mut out)
         count += 1
     }
-    texts.write_label("  if (status == 0) status = chd_check_apart(m, ", count, mut out, mut used)
-    output.write_text(");\n  if (status == 0) {\n", mut out, mut used)
-    write_call(tokens, tree, facts, function, mut out, mut used)
-    output.write_text("  }\n  return chd_finish(status);\n}\n", mut out, mut used)
+    texts.write_label("  if (status == 0) status = chd_check_apart(m, ", count, mut out)
+    output.write_text(");\n  if (status == 0) {\n", mut out)
+    write_call(tree, facts, function, mut out)
+    output.write_text("  }\n  return chd_finish(status);\n}\n", mut out)
 }
 
 // The result is not in it for a world, which is made in its block. A struct in C has at least one member.
-fn write_context(tree: ref parser.Tree, facts: ref program.Facts, function: i32, out: mut []u8, used: mut i64) {
-    let result = facts.declarations.rows[function].kind
-    texts.write_label("\nstruct c", function, mut out, mut used)
-    output.write_text(" {\n", mut out, mut used)
-    if facts.declarations.rows[function].parameters > 0 {
-        texts.write_label("  struct p", function, mut out, mut used)
-        output.write_text(" p;\n", mut out, mut used)
+fn write_context(tree: ref parser.Tree, facts: ref program.Facts, function: i32, out: mut List[u8]) {
+    let result = facts.declarations[function].kind
+    texts.write_label("\nstruct c", function, mut out)
+    output.write_text(" {\n", mut out)
+    if facts.declarations[function].parameters > 0 {
+        texts.write_label("  struct p", function, mut out)
+        output.write_text(" p;\n", mut out)
     }
     if program.opens_world(tree, facts, function) {
-        output.write_text("  chd_arena arena;\n  void *place;\n", mut out, mut used)
+        output.write_text("  chd_arena arena;\n  void *place;\n", mut out)
     } else if result != types.type_none {
-        output.write_text("  ", mut out, mut used)
-        texts.write_type(facts, result, mut out, mut used)
-        output.write_text(" result;\n", mut out, mut used)
+        output.write_text("  ", mut out)
+        texts.write_type(facts, result, mut out)
+        output.write_text(" result;\n", mut out)
     }
-    output.write_text("  char last;\n};\n", mut out, mut used)
+    output.write_text("  char last;\n};\n", mut out)
 }
 
 fn write_body(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
     let opens = program.opens_world(tree, facts, function)
-    texts.write_label("static __attribute__((noinline)) void chd_body_", function, mut out, mut used)
-    texts.write_label("(void *context) {\n  struct c", function, mut out, mut used)
-    output.write_text(" *c = context;\n  ", mut out, mut used)
-    if facts.declarations.rows[function].kind != types.type_none and not opens {
-        output.write_text("c->result = ", mut out, mut used)
+    texts.write_label("static __attribute__((noinline)) void chd_body_", function, mut out)
+    texts.write_label("(void *context) {\n  struct c", function, mut out)
+    output.write_text(" *c = context;\n  ", mut out)
+    if facts.declarations[function].kind != types.type_none and not opens {
+        output.write_text("c->result = ", mut out)
     }
-    texts.write_function_name(source, tokens, tree, facts, function, mut out, mut used)
-    output.write_text("(", mut out, mut used)
-    if facts.declarations.rows[function].parameters > 0 {
-        output.write_text("&c->p", mut out, mut used)
+    texts.write_function_name(tree, facts, function, mut out)
+    output.write_text("(", mut out)
+    if facts.declarations[function].parameters > 0 {
+        output.write_text("&c->p", mut out)
     }
     if opens {
-        output.write_text(", c->place", mut out, mut used)
+        output.write_text(", c->place", mut out)
     }
-    output.write_text(");\n  c->last = 0;\n}\n", mut out, mut used)
+    output.write_text(");\n  c->last = 0;\n}\n", mut out)
 }
 
 // The check of an address that C passes for a parameter, the memory with this number.
 fn write_check(
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
     parameter: i32,
     number: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    let form = passed_as(tokens, tree, facts, parameter)
-    let kind = facts.nodes.rows[parameter].kind
-    output.write_text("  if (status == 0) status = chd_check", mut out, mut used)
+    let form = passed_as(tree, facts, parameter)
+    let kind = facts.nodes[parameter].kind
+    output.write_text("  if (status == 0) status = chd_check", mut out)
     if form == form_text {
-        output.write_text("_text", mut out, mut used)
+        output.write_text("_text", mut out)
     } else if form == form_world {
-        output.write_text("_world", mut out, mut used)
+        output.write_text("_world", mut out)
     } else if form == form_block {
-        output.write_text("_block", mut out, mut used)
+        output.write_text("_block", mut out)
     }
-    texts.write_label("(&m[", number, mut out, mut used)
-    texts.write_label("], v", parameter, mut out, mut used)
+    texts.write_label("(&m[", number, mut out)
+    texts.write_label("], v", parameter, mut out)
     if has_length(form) {
-        texts.write_label(", n", parameter, mut out, mut used)
+        texts.write_label(", n", parameter, mut out)
     } else if form == form_place {
-        output.write_text(", 1", mut out, mut used)
+        output.write_text(", 1", mut out)
     }
     var whole = kind
     if form == form_world {
-        texts.write_label(", &chd_types[", i32(kind), mut out, mut used)
-        output.write_text("]", mut out, mut used)
+        texts.write_label(", &chd_types[", i32(kind), mut out)
+        output.write_text("]", mut out)
     } else if form == form_slice {
-        whole = facts.types.rows[i32(kind)].element
+        whole = facts.types[i32(kind)].element
     } else if form == form_block {
-        whole = facts.declarations.rows[function].kind
+        whole = facts.declarations[function].kind
     }
     if form != form_text {
-        output.write_text(", ", mut out, mut used)
-        output.write_number(types.size_of(facts.types, whole), mut out, mut used)
+        output.write_text(", ", mut out)
+        output.write_number(types.size_of(facts.types, whole), mut out)
     }
     if form == form_place or form == form_slice {
-        output.write_text(", ", mut out, mut used)
-        output.write_number(i64(facts.types.rows[i32(whole)].alignment), mut out, mut used)
+        output.write_text(", ", mut out)
+        output.write_number(i64(facts.types[i32(whole)].alignment), mut out)
     }
     if form == form_place or form == form_slice or form == form_world {
-        if program.mode_of(tokens, tree, parameter) == lexer.kind_mut {
-            output.write_text(", true", mut out, mut used)
+        if program.mode_of(tree, parameter) == lexer.kind_mut {
+            output.write_text(", true", mut out)
         } else {
-            output.write_text(", false", mut out, mut used)
+            output.write_text(", false", mut out)
         }
     }
-    output.write_text(");\n", mut out, mut used)
+    output.write_text(");\n", mut out)
 }
 
 // The call, after all checks.
 fn write_call(
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     function: i32,
-    out: mut []u8,
-    used: mut i64,
+    out: mut List[u8],
 ) {
-    let result = facts.declarations.rows[function].kind
-    let first = tree.nodes.rows[facts.declarations.rows[function].node].child
+    let result = facts.declarations[function].kind
+    let first = tree.nodes[facts.declarations[function].node].child
     let opens = program.opens_world(tree, facts, function)
     var block = parser.nothing
     var child = first
-    for tree.nodes.rows[child].kind == parser.node_param {
-        let form = passed_as(tokens, tree, facts, child)
-        texts.write_label("    c.p.v", child, mut out, mut used)
-        output.write_text(" = ", mut out, mut used)
+    for tree.nodes[child].kind == parser.node_param {
+        let form = passed_as(tree, facts, child)
+        texts.write_label("    c.p.v", child, mut out)
+        output.write_text(" = ", mut out)
         if form == form_block {
             block = child
-            output.write_text("&c.arena", mut out, mut used)
+            output.write_text("&c.arena", mut out)
         } else if form == form_world {
-            texts.write_label("chd_inside(v", child, mut out, mut used)
-            output.write_text(")", mut out, mut used)
+            texts.write_label("chd_inside(v", child, mut out)
+            output.write_text(")", mut out)
         } else if form == form_text or form == form_slice {
-            output.write_text("(", mut out, mut used)
-            texts.write_type(facts, facts.nodes.rows[child].kind, mut out, mut used)
-            texts.write_label("){chd_address(v", child, mut out, mut used)
-            texts.write_label("), n", child, mut out, mut used)
-            output.write_text("}", mut out, mut used)
+            output.write_text("(", mut out)
+            texts.write_type(facts, facts.nodes[child].kind, mut out)
+            texts.write_label("){chd_address(v", child, mut out)
+            texts.write_label("), n", child, mut out)
+            output.write_text("}", mut out)
         } else {
             if form == form_place {
                 // The types of both sides have the same layout (27.5).
-                output.write_text("(void *)", mut out, mut used)
+                output.write_text("(void *)", mut out)
             }
-            texts.write_label("v", child, mut out, mut used)
+            texts.write_label("v", child, mut out)
         }
-        output.write_text(";\n", mut out, mut used)
-        child = tree.nodes.rows[child].next
+        output.write_text(";\n", mut out)
+        child = tree.nodes[child].next
     }
     if opens {
         // Whatever the block held, it is no world until the function has returned.
-        texts.write_label("    chd_close(v", block, mut out, mut used)
-        texts.write_label(");\n    c.place = chd_inside(v", block, mut out, mut used)
-        texts.write_label(");\n    c.arena = chd_rest(v", block, mut out, mut used)
-        texts.write_label(", n", block, mut out, mut used)
-        output.write_text(", ", mut out, mut used)
-        output.write_number(types.size_of(facts.types, result), mut out, mut used)
-        output.write_text(");\n", mut out, mut used)
+        texts.write_label("    chd_close(v", block, mut out)
+        texts.write_label(");\n    c.place = chd_inside(v", block, mut out)
+        texts.write_label(");\n    c.arena = chd_rest(v", block, mut out)
+        texts.write_label(", n", block, mut out)
+        output.write_text(", ", mut out)
+        output.write_number(types.size_of(facts.types, result), mut out)
+        output.write_text(");\n", mut out)
     }
-    texts.write_label("    status = chd_run(chd_body_", function, mut out, mut used)
-    output.write_text(", &c, ", mut out, mut used)
-    output.write_number(facts.declarations.rows[function].cost, mut out, mut used)
-    output.write_text(");\n", mut out, mut used)
+    texts.write_label("    status = chd_run(chd_body_", function, mut out)
+    output.write_text(", &c, ", mut out)
+    output.write_number(facts.declarations[function].cost, mut out)
+    output.write_text(");\n", mut out)
     if opens {
-        texts.write_label("    if (status == 0) {\n      chd_open_world(v", block, mut out, mut used)
-        texts.write_label(", &chd_types[", i32(result), mut out, mut used)
-        texts.write_label("], n", block, mut out, mut used)
-        texts.write_label(");\n      *result_ = (void *)v", block, mut out, mut used)
-        output.write_text(";\n    }\n", mut out, mut used)
+        texts.write_label("    if (status == 0) {\n      chd_open_world(v", block, mut out)
+        texts.write_label(", &chd_types[", i32(result), mut out)
+        texts.write_label("], n", block, mut out)
+        texts.write_label(");\n      *result_ = (void *)v", block, mut out)
+        output.write_text(";\n    }\n", mut out)
     } else if result != types.type_none {
-        output.write_text("    if (status == 0) *result_ = c.result;\n", mut out, mut used)
+        output.write_text("    if (status == 0) *result_ = c.result;\n", mut out)
     }
     child = first
-    for tree.nodes.rows[child].kind == parser.node_param {
-        let changes = program.mode_of(tokens, tree, child) == lexer.kind_mut
-        if changes and passed_as(tokens, tree, facts, child) == form_world {
-            texts.write_label("    if (status != 0) chd_close(v", child, mut out, mut used)
-            output.write_text(");\n", mut out, mut used)
+    for tree.nodes[child].kind == parser.node_param {
+        let changes = program.mode_of(tree, child) == lexer.kind_mut
+        if changes and passed_as(tree, facts, child) == form_world {
+            texts.write_label("    if (status != 0) chd_close(v", child, mut out)
+            output.write_text(");\n", mut out)
         }
-        child = tree.nodes.rows[child].next
+        child = tree.nodes[child].next
     }
 }

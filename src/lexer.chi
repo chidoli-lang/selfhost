@@ -140,13 +140,6 @@ pub struct Comment {
     line: i32
 }
 
-// What the lexer finds, each pool in the order of the source. Nothing is ever
-// removed, so row numbers stay valid.
-pub struct Tokens {
-    tokens: Pool[Token]
-    comments: Pool[Comment]
-}
-
 // An error: 1001 for E1001, and its offset in the source.
 pub struct Fault {
     code: i32
@@ -203,15 +196,15 @@ pub fn comment_capacity(length: i64) -> i64 {
     return length / 2
 }
 
-// The bytes that the two pools take in an arena: for each element its size and
-// 12 bytes for its slot (10.10).
-pub fn pool_bytes(length: i64) -> i64 {
-    return token_capacity(length) * (20 + 12) + comment_capacity(length) * (12 + 12) + 32
+// The bytes that the two lists take in an arena: 20 for a token, 12 for a comment.
+pub fn table_bytes(length: i64) -> i64 {
+    return token_capacity(length) * 20 + comment_capacity(length) * 12 + 32
 }
 
-// Adds the tokens of a file to `out`, which has the capacities above, and gives their number without the
-// inserted terminators. `source` is the file alone.
-pub fn scan(source: ref []u8, most: Most, out: mut Tokens) -> Result[i64, Fault] {
+// Adds the tokens and the comments of a file to lists with the capacities above, in the order of the source, and gives
+// the number of the tokens without the inserted terminators. `source` is the file alone. Nothing is ever taken out, so
+// the numbers of the rows stay valid.
+pub fn scan(source: ref []u8, most: Most, tokens: mut List[Token], comments: mut List[Comment]) -> Result[i64, Fault] {
     if source.len > most.bytes {
         return Err(Fault{code: 9001, at: most.bytes})
     }
@@ -233,33 +226,33 @@ pub fn scan(source: ref []u8, most: Most, out: mut Tokens) -> Result[i64, Fault]
         if b == ' ' or b == '\t' or b == carriage_return and next == '\n' {
             s.at += 1
         } else if b == '\n' {
-            end_line(mut out, mut s)
+            end_line(mut tokens, mut s)
             s.at += 1
             s.line += 1
         } else if is_letter(b) {
-            scan_name(source, mut out, mut s)
+            scan_name(source, mut tokens, mut s)
         } else if is_digit(b) or b == '.' and is_digit(next) {
-            scan_number(source, mut out, mut s)
+            scan_number(source, mut tokens, mut s)
         } else if b == '/' and next == '/' {
-            scan_comment(source, mut out, mut s)
+            scan_comment(source, mut comments, mut s)
         } else if b == '"' {
-            scan_string(source, mut out, mut s)
+            scan_string(source, mut tokens, mut s)
         } else if b == '\'' {
-            scan_byte(source, mut out, mut s)
+            scan_byte(source, mut tokens, mut s)
         } else if b == '_' {
-            scan_underscore(source, mut out, mut s)
+            scan_underscore(source, mut tokens, mut s)
         } else if b < ' ' or b > '~' {
             let at = s.at
             report(mut s, 1001, at)
             s.at += character_step(source, at)
         } else {
-            scan_symbol(source, mut out, mut s)
+            scan_symbol(source, mut tokens, mut s)
         }
     }
     if s.fault is Some(fault) {
         return Err(fault)
     }
-    end_line(mut out, mut s)
+    end_line(mut tokens, mut s)
     return Ok(s.count)
 }
 
@@ -291,7 +284,7 @@ fn exceed(s: mut State) {
 }
 
 // Ends the token that starts at `s.at` before `end`.
-fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
+fn add(tokens: mut List[Token], s: mut State, kind: Kind, end: i64) {
     if s.count == s.most {
         exceed(mut s)
         return
@@ -306,7 +299,7 @@ fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
             kind: kind,
             class: class_lower,
         }
-        drop insert(mut out.tokens, token)
+        append(mut tokens, token)
     }
     s.previous = kind
     s.at = end
@@ -314,7 +307,7 @@ fn add(out: mut Tokens, s: mut State, kind: Kind, end: i64) {
 }
 
 // Inserts a terminator if the last token asks for one (2.12).
-fn end_line(out: mut Tokens, s: mut State) {
+fn end_line(tokens: mut List[Token], s: mut State) {
     if not ends_statement(s.previous) {
         return
     }
@@ -327,7 +320,7 @@ fn end_line(out: mut Tokens, s: mut State) {
             kind: kind_newline,
             class: class_lower,
         }
-        drop insert(mut out.tokens, token)
+        append(mut tokens, token)
     }
     s.previous = kind_newline
 }
@@ -346,7 +339,7 @@ fn ends_statement(kind: Kind) -> bool {
     return kind == kind_break or kind == kind_continue or kind == kind_return
 }
 
-fn scan_name(source: ref []u8, out: mut Tokens, s: mut State) {
+fn scan_name(source: ref []u8, tokens: mut List[Token], s: mut State) {
     let start = s.at
     var end = start
     var hash = hash_start
@@ -363,7 +356,7 @@ fn scan_name(source: ref []u8, out: mut Tokens, s: mut State) {
     if kind == kind_bad {
         report(mut s, 1004, start)
     }
-    add(mut out, mut s, kind, end)
+    add(mut tokens, mut s, kind, end)
 }
 
 pub let hash_start: u32 = 2166136261
@@ -373,7 +366,7 @@ pub fn hash_step(hash: u32, b: u8) -> u32 {
     return wrapping_mul(hash ^ u32(b), 16777619)
 }
 
-fn scan_underscore(source: ref []u8, out: mut Tokens, s: mut State) {
+fn scan_underscore(source: ref []u8, tokens: mut List[Token], s: mut State) {
     let start = s.at
     let end = word_end(source, start)
     if end - start > max_name {
@@ -381,10 +374,10 @@ fn scan_underscore(source: ref []u8, out: mut Tokens, s: mut State) {
         return
     }
     report(mut s, 1001, start)
-    add(mut out, mut s, kind_bad, end)
+    add(mut tokens, mut s, kind_bad, end)
 }
 
-fn scan_number(source: ref []u8, out: mut Tokens, s: mut State) {
+fn scan_number(source: ref []u8, tokens: mut List[Token], s: mut State) {
     let start = s.at
     let end = number_end(source, start)
     var kind = kind_bad
@@ -396,10 +389,10 @@ fn scan_number(source: ref []u8, out: mut Tokens, s: mut State) {
             report(mut s, code, start)
         }
     }
-    add(mut out, mut s, kind, end)
+    add(mut tokens, mut s, kind, end)
 }
 
-fn scan_comment(source: ref []u8, out: mut Tokens, s: mut State) {
+fn scan_comment(source: ref []u8, comments: mut List[Comment], s: mut State) {
     let start = s.at
     var i = start + 2
     for i < source.len {
@@ -417,17 +410,17 @@ fn scan_comment(source: ref []u8, out: mut Tokens, s: mut State) {
         }
     }
     if s.fault is None {
-        drop insert(mut out.comments, Comment{start: i32(start), length: i32(i - start), line: s.line})
+        append(mut comments, Comment{start: i32(start), length: i32(i - start), line: s.line})
     }
     s.at = i
 }
 
-fn scan_string(source: ref []u8, out: mut Tokens, s: mut State) {
+fn scan_string(source: ref []u8, tokens: mut List[Token], s: mut State) {
     let start = s.at
     let close = literal_end(source, start)
     if close == source.len or source[close] != '"' {
         report(mut s, 1008, start)
-        add(mut out, mut s, kind_bad, close)
+        add(mut tokens, mut s, kind_bad, close)
         return
     }
     var i = start + 1
@@ -447,15 +440,15 @@ fn scan_string(source: ref []u8, out: mut Tokens, s: mut State) {
             i += character_step(source, i)
         }
     }
-    add(mut out, mut s, kind_string, close + 1)
+    add(mut tokens, mut s, kind_string, close + 1)
 }
 
-fn scan_byte(source: ref []u8, out: mut Tokens, s: mut State) {
+fn scan_byte(source: ref []u8, tokens: mut List[Token], s: mut State) {
     let start = s.at
     let close = literal_end(source, start)
     if close == source.len or source[close] != '\'' {
         report(mut s, 1009, start)
-        add(mut out, mut s, kind_bad, close)
+        add(mut tokens, mut s, kind_bad, close)
         return
     }
     // A byte that is E1001 goes before every other error of the literal (31.1).
@@ -481,14 +474,14 @@ fn scan_byte(source: ref []u8, out: mut Tokens, s: mut State) {
     if characters != 1 {
         report(mut s, 1009, start)
     }
-    add(mut out, mut s, kind_byte, close + 1)
+    add(mut tokens, mut s, kind_byte, close + 1)
 }
 
-fn scan_symbol(source: ref []u8, out: mut Tokens, s: mut State) {
+fn scan_symbol(source: ref []u8, tokens: mut List[Token], s: mut State) {
     let start = s.at
     let first = source[start]
     if first == '@' and is_mark(source, start) {
-        add(mut out, mut s, kind_noalloc, start + 8)
+        add(mut tokens, mut s, kind_noalloc, start + 8)
         return
     }
     let found = symbol(first, peek(source, start + 1), peek(source, start + 2))
@@ -516,7 +509,7 @@ fn scan_symbol(source: ref []u8, out: mut Tokens, s: mut State) {
             s.open -= 1
         }
     }
-    add(mut out, mut s, kind, start + found.length)
+    add(mut tokens, mut s, kind, start + found.length)
 }
 
 // The byte at `i`, or 0 after the end: 0 belongs to no token.

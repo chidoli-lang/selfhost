@@ -32,10 +32,13 @@ failed=0
 #
 # The order of the choice is that of the names in C, `in_module__need` for a function of a module. The files and the
 # functions are in the other order, and only the first one fits into a group.
+#
+# An array of k numbers adds 16 k to the cost of a function, each ` + 1` adds 16, and a call 24. The costs below were read in the C.
+# Each function `out_g_*` is too long to be put into `main`.
 mkdir "$temp/rule"
 awk -v module="$temp/rule/in_module.chi" '
     function repeat(text, count,    all) { while (count-- > 0) all = all text; return all }
-    function make(name, body) { printf "fn %s(n: i64) -> i64 {\n%s\n}\n", name, body }
+    function make(name, body) { printf "fn %s(n: i64) -> i64 {\n%s\n}\n", name, body; made++ }
     # The mark before a function is a token too.
     function marked(name, body) { print "@noalloc"; make(name, body) }
     function array(size) { return "    var a: [" size "]i64 = filled(n)\n    return a[n]" }
@@ -43,6 +46,8 @@ awk -v module="$temp/rule/in_module.chi" '
     function odd(k) { return "    return n" repeat(" + 1", k) }
     function even(k) { return "    return -n" repeat(" + 1", k) }
     function calls(name, k) { return "    return " name "(n)" repeat(" + 1", k) }
+    # A caller with an array and these calls.
+    function caller(name, size, added) { make("out_g_" name, array(size) repeat(" + 1", 45) added); callers[++many] = "out_g_" name }
     BEGIN {
         print "import in_module"
         make("in_one_place", odd(100))
@@ -50,7 +55,7 @@ awk -v module="$temp/rule/in_module.chi" '
         make("out_two_places_101", odd(44))
         marked("in_marked_100", odd(43))
         marked("out_marked_101", even(43))
-        make("out_three_places", odd(1))
+        make("in_three_places", odd(1))
         make("out_never_called", odd(1))
         make("in_leaf_34", even(10))
         make("in_chain_100", calls("in_leaf_34", 25))
@@ -60,32 +65,61 @@ awk -v module="$temp/rule/in_module.chi" '
         make("out_circle_1", calls("out_circle_2", 0))
         make("out_circle_2", calls("out_circle_1", 0))
         make("out_calls_circle", calls("out_circle_1", 0))
-        # The frame of `main` has about 8,000 bytes, and `out_group` about 800.
-        make("out_too_large", array(3000))
-        make("in_need_1", array(60))
-        make("out_need_2", array(60))
-        make("out_group", "    var a: [100]i64 = filled(in_need_1(n))\n    a[1] = out_need_2(n)\n    return a[n]")
-        make("out_order_z", array(60))
-        make("in_order_a", array(60))
-        make("out_group_order", "    var a: [100]i64 = filled(out_order_z(n))\n    a[1] = in_order_a(n)\n    return a[n]")
-        make("out_other_module", array(60))
-        printf "pub fn need(n: i64) -> i64 {\n%s\n}\n", array(60) > module
-        make("out_group_module", "    var a: [100]i64 = filled(out_other_module(n))\n    a[1] = in_module.need(n)\n    return a[n]")
+
+        # In two places of a caller, which has a cost of 1720 or 16 less. A small function adds its cost less 256, here 1720.
+        make("in_twice_fits", array(105)); caller("twice_fits", 41, " + in_twice_fits(1) + in_twice_fits(2)")
+        make("out_twice_large", array(105)); caller("twice_large", 40, " + out_twice_large(1) + out_twice_large(2)")
+        # In one place of a caller with 1056, which has room for 3168 more. The first two have more than 100 tokens and
+        # add 3160 and 3176, and the small ones, with a cost of 256 more, too.
+        make("in_once_fits", array(135) repeat(" + 1", 44)); caller("once_fits", 1, " + in_once_fits(1)")
+        make("out_once_large", array(136) repeat(" + 1", 44)); caller("once_large", 1, " + out_once_large(1)")
+        make("in_once_small_fits", array(195)); caller("once_small_fits", 1, " + in_once_small_fits(1)")
+        make("out_once_small_large", array(196)); caller("once_small_large", 1, " + out_once_small_large(1)")
+        # In one place of each of two callers, and there is no room in one of them for a function in two places.
+        make("out_two_callers", array(105))
+        caller("two_callers_1", 400, " + out_two_callers(1)")
+        caller("two_callers_2", 1, " + out_two_callers(1)")
+
+        # At most 4,000 tokens of small functions come to one caller. Those of a large one do not count.
+        make("in_tokens_100", even(43)); caller("tokens_4000", 100, repeat(" + in_tokens_100(1)", 40))
+        make("out_tokens_100", even(43)); caller("tokens_4100", 100, repeat(" + out_tokens_100(1)", 41))
+        make("in_tokens_full", even(43)); make("out_tokens_more", odd(0))
+        caller("tokens_4013", 100, repeat(" + in_tokens_full(1)", 40) " + out_tokens_more(1)")
+        make("in_tokens_part", even(43)); make("in_tokens_part_50", even(18)); make("out_tokens_rest_51", odd(19))
+        caller("tokens_4001", 100, repeat(" + in_tokens_part(1)", 39) " + in_tokens_part_50(1) + out_tokens_rest_51(1)")
+        # Before the small ones and after them.
+        make("in_tokens_a_large", odd(50)); make("in_tokens_b_100", even(43)); make("in_tokens_c_large", odd(50))
+        caller("tokens_large", 100, " + in_tokens_a_large(1)" repeat(" + in_tokens_b_100(1)", 40) " + in_tokens_c_large(1)")
+
+        # These callers have 1080, so room for 3240 more, and each of the two functions adds 1960.
+        make("in_need_1", array(120))
+        make("out_need_2", array(120))
+        caller("need", 1, " + in_need_1(n) + out_need_2(n)")
+        make("out_order_z", array(120))
+        make("in_order_a", array(120))
+        caller("order", 1, " + out_order_z(n) + in_order_a(n)")
+        make("out_other_module", array(120))
+        printf "pub fn need(n: i64) -> i64 {\n%s\n}\n", array(120) > module
+        caller("module", 1, " + out_other_module(n) + in_module.need(n)")
         printf "export \"exported_start\"\nexport \"exported_f\" fn out_exported(n: i64) -> i64 {\n%s\n}\n", odd(1)
         print "fn main() {\n    var a: [1000]i64 = zeroed()"
-        n = split("in_one_place in_two_places_100 in_two_places_100 out_two_places_101 out_two_places_101 in_marked_100 in_marked_100 out_marked_101 out_marked_101 out_three_places out_three_places out_three_places in_chain_100 in_chain_100 out_chain_101 out_chain_101 out_calls_itself out_calls_circle out_too_large out_group out_group out_group out_exported out_group_order out_group_order out_group_order out_group_module out_group_module out_group_module", name, " ")
+        n = split("in_one_place in_two_places_100 in_two_places_100 out_two_places_101 out_two_places_101 in_marked_100 in_marked_100 out_marked_101 out_marked_101 in_three_places in_three_places in_three_places in_chain_100 in_chain_100 out_chain_101 out_chain_101 out_calls_itself out_calls_circle out_exported", name, " ")
+        for (i = 1; i <= many; i++) { name[++n] = callers[i]; name[++n] = callers[i] }
         for (i = 1; i <= n; i++) printf "    a[%d] = %s(%d)\n", i, name[i], i % 4
         print "    print(a[1])\n}"
+        # With those of the module, the exported one and `main`.
+        print made + 3 > (module ".count")
     }' < /dev/null > "$temp/rule/main.chi"
 .tools/chidoli check "$temp/rule/main.chi" || exit 1
 "${COMPILE:-out/compile}" --check "$temp/rule/main.chi" || exit 1
+count=$(cat "$temp/rule/in_module.chi.count")
 for purpose in "" --library; do
     # shellcheck disable=SC2086
     "${COMPILE:-out/compile}" $purpose "$temp/rule/main.chi" > "$temp/rule.c" || exit 1
-    sed -n 's/^\(.*\)chdu_\([a-z0-9_]*\)(.*\/\* cost .*/\2 \1/p' "$temp/rule.c" | awk -v purpose="$purpose" '
+    sed -n 's/^\(.*\)chdu_\([a-z0-9_]*\)(.*\/\* cost .*/\2 \1/p' "$temp/rule.c" | awk -v purpose="$purpose" -v count="$count" '
         { inside = / CHD_INSIDE /; wanted = /^(in|1_)_/; n++ }
         inside != wanted { print "DIFFERS " purpose " " $1 (inside ? " is put into others" : " stays alone"); wrong = 1 }
-        END { print "functions " n; exit wrong || n != 27 }
+        END { print "functions " n; exit wrong || n != count }
     ' || failed=1
 done
 # expect <attempt or exit code 3> <name> <cost> [<line>]: the cost of this function is replaced, and for the second

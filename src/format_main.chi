@@ -8,49 +8,59 @@ import parser
 
 export "format_start"
 
-// The size of the work block for a source of `length` bytes: the pools of the
+// The size of the work block for a source of `length` bytes: the lists of the
 // lexer and the parser, and the marks of the layout. For the longest source these
 // are 162 MB.
 export "format_work_bytes" fn work_bytes(length: i64) -> i64 {
-    return lexer.pool_bytes(length) + parser.pool_bytes(length) + layout.mark_bytes(length)
+    return length + 8 + lexer.table_bytes(length) + parser.table_bytes(length) + layout.mark_bytes(length)
 }
 
-// The size of the text: a layout over the limit of a source is an error, so no text
+// The block for the text: a layout over the limit of a source is an error, so no text
 // is longer.
 export "format_text_bytes" fn text_bytes() -> i64 {
-    return lexer.max_source
+    return lexer.max_source + output.text_head
 }
 
-// Writes the text and gives its length. `failed` is 1 if the text is an error.
-export "format_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64 {
-    var used = 0
-    failed = 0
+// The text, in a block of `block` bytes that C gives.
+export "format_open" fn open(storage: mut Arena, block: i64) -> output.Text {
+    return output.Text{bytes: alloc_list(mut storage, block - output.text_head)}
+}
+
+export "format_take" fn take(text: ref output.Text, start: i64, to: mut []u8) -> i64 {
+    return output.take(text, start, mut to)
+}
+
+// Writes the text, and gives 1 if it is an error, or 0.
+export "format_run" fn run(source: ref []u8, text: mut output.Text) -> i32 {
     arena work(work_bytes(source.len)) {
-        match format(source, mut work, mut out) {
-            Ok(length) {
-                used = length
+        match format(source, mut work, mut text.bytes) {
+            Ok {
+                return 0
             }
             Err(fault) {
-                failed = 1
-                output.write_fault(source, fault, mut out, mut used)
+                // A layout that is too long is there in part.
+                clear(mut text.bytes)
+                output.write_fault(source, fault, mut text.bytes)
+                return 1
             }
         }
     }
-    return used
 }
 
-fn format(source: ref []u8, work: mut Arena, out: mut []u8) -> Result[i64, lexer.Fault] {
-    var found = lexer.Tokens{
-        tokens: alloc_pool(mut work, lexer.token_capacity(source.len)),
-        comments: alloc_pool(mut work, lexer.comment_capacity(source.len)),
-    }
+fn format(source: ref []u8, work: mut Arena, out: mut List[u8]) -> Result[lexer.Fault] {
     var tree = parser.Tree{
-        nodes: alloc_pool(mut work, parser.node_capacity(source.len)),
+        source: alloc_zeroed(mut work, source.len),
+        tokens: alloc_list(mut work, lexer.token_capacity(source.len)),
+        comments: alloc_list(mut work, lexer.comment_capacity(source.len)),
+        nodes: alloc_list(mut work, parser.node_capacity(source.len)),
         first: parser.nothing,
         last: parser.nothing,
         state: parser.start(0, source.len),
     }
-    drop lexer.scan(source, lexer.one_file, mut found)?
-    parser.parse(source, mut found.tokens, mut tree, mut work)?
-    return layout.write(source, found, tree, mut work, mut out)
+    for i in 0..source.len {
+        tree.source[i] = source[i]
+    }
+    drop lexer.scan(source, lexer.one_file, mut tree.tokens, mut tree.comments)?
+    parser.parse(mut tree, mut work)?
+    return layout.write(tree, mut work, mut out)
 }

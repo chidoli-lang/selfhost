@@ -8,86 +8,91 @@ export "lex_start"
 
 // The size of the work block for a source of `length` bytes.
 export "lex_work_bytes" fn work_bytes(length: i64) -> i64 {
-    return lexer.pool_bytes(length)
+    return lexer.table_bytes(length)
 }
 
-// The longest text for a source of `length` bytes. Each item but the last has a
+// The block for the longest text for a source of `length` bytes. Each item but the last has a
 // byte of its own, and `4194304 4194304 comment` with its LF has 24 bytes.
 export "lex_text_bytes" fn text_bytes(length: i64) -> i64 {
-    return (length + 2) * 24
+    return (length + 2) * 24 + output.text_head
 }
 
-// Writes the text and gives its length. `failed` is 1 if the text is an error.
-export "lex_run" fn run(source: ref []u8, out: mut []u8, failed: mut i32) -> i64 {
-    var used = 0
-    failed = 0
-    arena work(lexer.pool_bytes(source.len)) {
-        var found = lexer.Tokens{
-            tokens: alloc_pool(mut work, lexer.token_capacity(source.len)),
-            comments: alloc_pool(mut work, lexer.comment_capacity(source.len)),
-        }
-        match lexer.scan(source, lexer.one_file, mut found) {
+// The text, in a block of `block` bytes that C gives.
+export "lex_open" fn open(storage: mut Arena, block: i64) -> output.Text {
+    return output.Text{bytes: alloc_list(mut storage, block - output.text_head)}
+}
+
+export "lex_take" fn take(text: ref output.Text, start: i64, to: mut []u8) -> i64 {
+    return output.take(text, start, mut to)
+}
+
+// Writes the text, and gives 1 if it is an error, or 0.
+export "lex_run" fn run(source: ref []u8, text: mut output.Text) -> i32 {
+    arena work(lexer.table_bytes(source.len)) {
+        var tokens: List[lexer.Token] = alloc_list(mut work, lexer.token_capacity(source.len))
+        var comments: List[lexer.Comment] = alloc_list(mut work, lexer.comment_capacity(source.len))
+        match lexer.scan(source, lexer.one_file, mut tokens, mut comments) {
             Ok(count) {
-                write_items(found, mut out, mut used)
+                write_items(tokens, comments, mut text.bytes)
+                return 0
             }
             Err(fault) {
-                failed = 1
-                output.write_fault(source, fault, mut out, mut used)
+                output.write_fault(source, fault, mut text.bytes)
+                return 1
             }
         }
     }
-    return used
 }
 
 // Tokens and comments together, in the order of the source. A terminator goes
 // before a comment that starts at the same place.
-fn write_items(found: ref lexer.Tokens, out: mut []u8, used: mut i64) {
+fn write_items(tokens: ref []lexer.Token, comments: ref []lexer.Comment, out: mut List[u8]) {
     var next = 0
-    for i in 0..found.tokens.rows.len {
-        let token = found.tokens.rows[i]
-        for next < found.comments.rows.len and found.comments.rows[next].start < token.start {
-            write_comment(found.comments.rows[next], mut out, mut used)
+    for i in 0..tokens.len {
+        let token = tokens[i]
+        for next < comments.len and comments[next].start < token.start {
+            write_comment(comments[next], mut out)
             next += 1
         }
-        write_place(token.start, token.length, mut out, mut used)
-        write_kind(token.kind, mut out, mut used)
+        write_place(token.start, token.length, mut out)
+        write_kind(token.kind, mut out)
     }
-    for next < found.comments.rows.len {
-        write_comment(found.comments.rows[next], mut out, mut used)
+    for next < comments.len {
+        write_comment(comments[next], mut out)
         next += 1
     }
 }
 
-fn write_comment(comment: lexer.Comment, out: mut []u8, used: mut i64) {
-    write_place(comment.start, comment.length, mut out, mut used)
-    output.write_text("comment\n", mut out, mut used)
+fn write_comment(comment: lexer.Comment, out: mut List[u8]) {
+    write_place(comment.start, comment.length, mut out)
+    output.write_text("comment\n", mut out)
 }
 
-fn write_place(start: i32, length: i32, out: mut []u8, used: mut i64) {
-    output.write_number(i64(start), mut out, mut used)
-    output.write_text(" ", mut out, mut used)
-    output.write_number(i64(length), mut out, mut used)
-    output.write_text(" ", mut out, mut used)
+fn write_place(start: i32, length: i32, out: mut List[u8]) {
+    output.write_number(i64(start), mut out)
+    output.write_text(" ", mut out)
+    output.write_number(i64(length), mut out)
+    output.write_text(" ", mut out)
 }
 
-fn write_kind(kind: lexer.Kind, out: mut []u8, used: mut i64) {
+fn write_kind(kind: lexer.Kind, out: mut List[u8]) {
     if kind == lexer.kind_newline {
-        output.write_text("line\n", mut out, mut used)
+        output.write_text("line\n", mut out)
     } else if kind == lexer.kind_name {
-        output.write_text("name\n", mut out, mut used)
+        output.write_text("name\n", mut out)
     } else if kind == lexer.kind_int {
-        output.write_text("int\n", mut out, mut used)
+        output.write_text("int\n", mut out)
     } else if kind == lexer.kind_float {
-        output.write_text("float\n", mut out, mut used)
+        output.write_text("float\n", mut out)
     } else if kind == lexer.kind_string {
-        output.write_text("string\n", mut out, mut used)
+        output.write_text("string\n", mut out)
     } else if kind == lexer.kind_byte {
-        output.write_text("byte\n", mut out, mut used)
+        output.write_text("byte\n", mut out)
     } else if kind == lexer.kind_noalloc {
-        output.write_text("mark\n", mut out, mut used)
+        output.write_text("mark\n", mut out)
     } else if kind <= lexer.kind_is {
-        output.write_text("word\n", mut out, mut used)
+        output.write_text("word\n", mut out)
     } else {
-        output.write_text("op\n", mut out, mut used)
+        output.write_text("op\n", mut out)
     }
 }

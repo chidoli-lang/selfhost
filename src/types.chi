@@ -89,7 +89,7 @@ pub let class_value: Class = 0
 // Strings, slices and lists: what they show is somewhere else.
 pub let class_view: Class = 1
 
-// A pool, or a struct with one.
+// A pool, or a struct with a pool, a list or a slice.
 pub let class_managed: Class = 2
 
 pub let class_arena: Class = 3
@@ -121,7 +121,7 @@ pub struct Row {
     vague: bool
     // The other row of a type, or a type with such a one in it: see `written_outside`.
     twin: bool
-    // A struct with a pool in it (20.2).
+    // A struct with a pool, a list or a slice in it (38.1).
     managed: bool
     // A type of a declaration without `pub`, or one with such a type in its elements or brackets (23.6).
     hidden: bool
@@ -160,7 +160,7 @@ pub struct Made {
     fits: bool
 }
 
-// A program has four pools for its types (program.chi):
+// A program has four lists for its types (program.chi):
 //
 // - `types`: a row for each type;
 // - `fields`: the fields of all structs and the cases of all unions, without those that repeat
@@ -177,12 +177,12 @@ pub fn capacity(length: i64) -> i64 {
     return parser.node_capacity(length) + i64(i32(first_own))
 }
 
-pub fn pool_bytes(length: i64) -> i64 {
+pub fn table_bytes(length: i64) -> i64 {
     let count = capacity(length)
-    return count * (36 + 12 + 16 + 12 + 4 + 12) + pairs.pool_bytes(count) + 48
+    return count * (36 + 16 + 4) + pairs.table_bytes(count) + 48
 }
 
-pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
+pub fn begin(table: mut List[Row], found: mut List[pairs.Pair], length: i64) {
     pairs.begin(mut found, capacity(length))
     for i in 0..i32(first_own) {
         let kind = Type(i)
@@ -205,7 +205,7 @@ pub fn begin(table: mut Pool[Row], found: mut Pool[pairs.Pair], length: i64) {
             alignment: select(kind >= type_str, 8, size),
             depth: 0,
         }
-        drop insert(mut table, made)
+        append(mut table, made)
     }
 }
 
@@ -228,8 +228,8 @@ fn primitive_size(kind: Type) -> i32 {
 }
 
 // Whether a type that another module sees may not have this one in it (23.6).
-pub fn is_hidden(table: ref Pool[Row], t: Type) -> bool {
-    return table.rows[i32(t)].hidden
+pub fn is_hidden(table: ref []Row, t: Type) -> bool {
+    return table[i32(t)].hidden
 }
 
 pub fn is_known(t: Type) -> bool {
@@ -262,31 +262,31 @@ pub fn is_primitive(t: Type) -> bool {
 }
 
 // Whether C can read and write a value of this type (27.1).
-pub fn is_in_c(table: ref Pool[Row], t: Type) -> bool {
-    return table.rows[i32(t)].in_c
+pub fn is_in_c(table: ref []Row, t: Type) -> bool {
+    return table[i32(t)].in_c
 }
 
 // The base type of a distinct type; any other type itself.
-pub fn base_of(table: ref Pool[Row], t: Type) -> Type {
-    let row = table.rows[i32(t)]
+pub fn base_of(table: ref []Row, t: Type) -> Type {
+    let row = table[i32(t)]
     return select(row.form == form_distinct, row.element, t)
 }
 
-pub fn is_array(table: ref Pool[Row], t: Type) -> bool {
-    return table.rows[i32(t)].form == form_array
+pub fn is_array(table: ref []Row, t: Type) -> bool {
+    return table[i32(t)].form == form_array
 }
 
-pub fn is_struct(table: ref Pool[Row], t: Type) -> bool {
-    return table.rows[i32(t)].form == form_struct
+pub fn is_struct(table: ref []Row, t: Type) -> bool {
+    return table[i32(t)].form == form_struct
 }
 
-pub fn is_union(table: ref Pool[Row], t: Type) -> bool {
-    return table.rows[i32(t)].form == form_union
+pub fn is_union(table: ref []Row, t: Type) -> bool {
+    return table[i32(t)].form == form_union
 }
 
 // The number of cases of a union, an `Option` or a `Result`; 0 for any other type.
-pub fn case_count(table: ref Pool[Row], t: Type) -> i32 {
-    let row = table.rows[i32(t)]
+pub fn case_count(table: ref []Row, t: Type) -> i32 {
+    let row = table[i32(t)]
     if row.form == form_union {
         return row.length
     }
@@ -294,10 +294,10 @@ pub fn case_count(table: ref Pool[Row], t: Type) -> i32 {
 }
 
 // The type of the payload of a case, or none.
-pub fn payload_of(table: ref Pool[Row], fields: ref Pool[Field], t: Type, number: i32) -> Type {
-    let row = table.rows[i32(t)]
+pub fn payload_of(table: ref []Row, fields: ref []Field, t: Type, number: i32) -> Type {
+    let row = table[i32(t)]
     if row.form == form_union {
-        return fields.rows[row.first + number].kind
+        return fields[row.first + number].kind
     }
     if row.form == form_option {
         return select(number == case_some, row.element, type_none)
@@ -306,8 +306,8 @@ pub fn payload_of(table: ref Pool[Row], fields: ref Pool[Field], t: Type, number
 }
 
 // The number of the case with this name, or `nothing`.
-pub fn case_of(table: ref Pool[Row], found: ref Pool[pairs.Pair], t: Type, id: i32) -> i32 {
-    let row = table.rows[i32(t)]
+pub fn case_of(table: ref []Row, found: ref []pairs.Pair, t: Type, id: i32) -> i32 {
+    let row = table[i32(t)]
     if row.form == form_union {
         let field = find_field(found, t, id)
         return select(field == parser.nothing, parser.nothing, field - row.first)
@@ -321,26 +321,26 @@ pub fn case_of(table: ref Pool[Row], found: ref Pool[pairs.Pair], t: Type, id: i
 }
 
 // Whether a value of this type must not disappear unseen (37.1).
-pub fn is_kept(table: ref Pool[Row], t: Type) -> bool {
-    var row = table.rows[i32(t)]
+pub fn is_kept(table: ref []Row, t: Type) -> bool {
+    var row = table[i32(t)]
     for row.form == form_option {
-        row = table.rows[i32(row.element)]
+        row = table[i32(row.element)]
     }
     return row.form == form_result
 }
 
 // Whether a value of this type is one C value without parts.
-pub fn is_scalar(table: ref Pool[Row], t: Type) -> bool {
+pub fn is_scalar(table: ref []Row, t: Type) -> bool {
     return is_primitive(base_of(table, t))
 }
 
 // 5.9. An unknown type counts as a value type, so that nothing is reported for it.
-pub fn class_of(table: ref Pool[Row], t: Type) -> Class {
-    let row = table.rows[i32(t)]
+pub fn class_of(table: ref []Row, t: Type) -> Class {
+    let row = table[i32(t)]
     return select(row.managed, class_managed, class_of_form(row.form))
 }
 
-// The class of all types of this form, but a struct can have a pool in it.
+// The class of all types of this form, but a struct can be managed.
 pub fn class_of_form(form: Form) -> Class {
     if form == form_str or form == form_slice or form == form_list or form == form_rows {
         return class_view
@@ -352,23 +352,23 @@ pub fn class_of_form(form: Form) -> Class {
 }
 
 // Whether this is a known type that is no value type.
-pub fn is_no_value(table: ref Pool[Row], t: Type) -> bool {
+pub fn is_no_value(table: ref []Row, t: Type) -> bool {
     return class_of(table, t) != class_value
 }
 
-pub fn has_form(table: ref Pool[Row], t: Type, form: Form) -> bool {
-    return table.rows[i32(t)].form == form
+pub fn has_form(table: ref []Row, t: Type, form: Form) -> bool {
+    return table[i32(t)].form == form
 }
 
 // Whether `[index]` and `.len` go on from it. The elements of a pool are in its `rows` only.
-pub fn has_elements(table: ref Pool[Row], t: Type) -> bool {
-    let form = table.rows[i32(t)].form
+pub fn has_elements(table: ref []Row, t: Type) -> bool {
+    let form = table[i32(t)].form
     return form == form_array or form == form_slice or form == form_list or form == form_rows
 }
 
 // In bytes (5.5), or `unknown`.
-pub fn size_of(table: ref Pool[Row], t: Type) -> i64 {
-    return i64(table.rows[i32(t)].size)
+pub fn size_of(table: ref []Row, t: Type) -> i64 {
+    return i64(table[i32(t)].size)
 }
 
 // The largest value of an integer type.
@@ -385,18 +385,18 @@ pub fn width_of(t: Type) -> i32 {
 
 // Whether two known types are surely not the same: a length that is not known may be
 // any.
-pub fn differ(table: ref Pool[Row], a: Type, b: Type) -> bool {
+pub fn differ(table: ref []Row, a: Type, b: Type) -> bool {
     return differ_in(table, a, b, 0)
 }
 
 // `depth` is the number of `Result`s around the two types. Only those need a call, and a limit: a
 // type of unknown size can be as deep as the file. Then there is an error for the length anyway.
-fn differ_in(table: ref Pool[Row], a: Type, b: Type, depth: i32) -> bool {
+fn differ_in(table: ref []Row, a: Type, b: Type, depth: i32) -> bool {
     var left = a
     var right = b
     for left != right {
-        let one = table.rows[i32(left)]
-        let other = table.rows[i32(right)]
+        let one = table[i32(left)]
+        let other = table[i32(right)]
         let same_row = not (one.vague or one.twin or other.vague or other.twin)
         if one.form != other.form or same_row {
             return true
@@ -418,22 +418,22 @@ fn differ_in(table: ref Pool[Row], a: Type, b: Type, depth: i32) -> bool {
 
 // Whether a length that is not known is in it. Then it cannot be compared with another type that
 // has the same form.
-pub fn is_unsure(table: ref Pool[Row], t: Type) -> bool {
-    return is_known(t) and table.rows[i32(t)].vague
+pub fn is_unsure(table: ref []Row, t: Type) -> bool {
+    return is_known(t) and table[i32(t)].vague
 }
 
 // Whether a struct with a field of an unknown type is in it. Then its size is not known.
-pub fn has_unknown(table: ref Pool[Row], t: Type) -> bool {
+pub fn has_unknown(table: ref []Row, t: Type) -> bool {
     var inner = t
     for has_elements(table, inner) {
-        inner = table.rows[i32(inner)].element
+        inner = table[i32(inner)].element
     }
-    return is_known(inner) and is_struct(table, inner) and table.rows[i32(inner)].size == unknown
+    return is_known(inner) and is_struct(table, inner) and table[i32(inner)].size == unknown
 }
 
 // Whether an array meets the limits of 5.6. They do not apply where something is unknown.
-pub fn array_fits(table: ref Pool[Row], element: Type, length: i32) -> bool {
-    let row = table.rows[i32(element)]
+pub fn array_fits(table: ref []Row, element: Type, length: i32) -> bool {
+    let row = table[i32(element)]
     if length == unknown or row.size == unknown {
         return true
     }
@@ -442,13 +442,13 @@ pub fn array_fits(table: ref Pool[Row], element: Type, length: i32) -> bool {
 
 // The array type of this known element type and this length.
 pub fn array_of(
-    table: mut Pool[Row],
-    found: mut Pool[pairs.Pair],
-    finished: mut Pool[Type],
+    table: mut List[Row],
+    found: mut List[pairs.Pair],
+    finished: mut List[Type],
     element: Type,
     length: i32,
 ) -> Type {
-    let inner = table.rows[i32(element)]
+    let inner = table[i32(element)]
     var made = Row{
         form: form_array,
         copied: copied_yes,
@@ -472,30 +472,30 @@ pub fn array_of(
     }
     let row = pairs.find(found, i32(element), length)
     if row == parser.nothing {
-        let t = i32(table.rows.len)
+        let t = i32(table.len)
         pairs.add(mut found, i32(element), length, t)
-        drop insert(mut table, made)
+        append(mut table, made)
         list(mut table, mut finished, Type(t))
         return Type(t)
     }
     // With the names of 17.2, a type can be unknown now that was not before.
-    made.listed = table.rows[row].listed
-    table.rows[row] = made
+    made.listed = table[row].listed
+    table[row] = made
     list(mut table, mut finished, Type(row))
     return Type(row)
 }
 
-fn list(table: mut Pool[Row], finished: mut Pool[Type], t: Type) {
-    let row = table.rows[i32(t)]
+fn list(table: mut []Row, finished: mut List[Type], t: Type) {
+    let row = table[i32(t)]
     if row.size != unknown and not row.listed {
-        table.rows[i32(t)].listed = true
-        drop insert(mut finished, t)
+        table[i32(t)].listed = true
+        append(mut finished, t)
     }
 }
 
 // A slice, a list, a pool, the handle of a pool or its rows, with elements of this known type.
-pub fn with_elements(table: mut Pool[Row], found: mut Pool[pairs.Pair], form: Form, element: Type) -> Type {
-    let inner = table.rows[i32(element)]
+pub fn with_elements(table: mut List[Row], found: mut List[pairs.Pair], form: Form, element: Type) -> Type {
+    let inner = table[i32(element)]
     var size: i32 = 16
     if form == form_list {
         size = 24
@@ -525,21 +525,21 @@ pub fn with_elements(table: mut Pool[Row], found: mut Pool[pairs.Pair], form: Fo
     let key = -2_000_000_000 - i32(u8(form))
     let row = pairs.find(found, i32(element), key)
     if row == parser.nothing {
-        let t = i32(table.rows.len)
+        let t = i32(table.len)
         pairs.add(mut found, i32(element), key, t)
-        drop insert(mut table, made)
+        append(mut table, made)
         return Type(t)
     }
     // As in `array_of`.
-    table.rows[row] = made
+    table[row] = made
     return Type(row)
 }
 
 pub fn option_of(
-    table: mut Pool[Row],
-    found: mut Pool[pairs.Pair],
-    finished: mut Pool[Type],
-    fields: ref Pool[Field],
+    table: mut List[Row],
+    found: mut List[pairs.Pair],
+    finished: mut List[Type],
+    fields: ref []Field,
     element: Type,
 ) -> Made {
     // No array has this length.
@@ -548,10 +548,10 @@ pub fn option_of(
 
 // Without a type for `element` it is the `Result[failure]` of 37.3.
 pub fn result_of(
-    table: mut Pool[Row],
-    found: mut Pool[pairs.Pair],
-    finished: mut Pool[Type],
-    fields: ref Pool[Field],
+    table: mut List[Row],
+    found: mut List[pairs.Pair],
+    finished: mut List[Type],
+    fields: ref []Field,
     element: Type,
     failure: Type,
 ) -> Made {
@@ -561,10 +561,10 @@ pub fn result_of(
 // The `Option` or `Result` with these known types. `key` stands for all but the first of them in
 // `found`.
 fn with_brackets(
-    table: mut Pool[Row],
-    found: mut Pool[pairs.Pair],
-    finished: mut Pool[Type],
-    fields: ref Pool[Field],
+    table: mut List[Row],
+    found: mut List[pairs.Pair],
+    finished: mut List[Type],
+    fields: ref []Field,
     form: Form,
     element: Type,
     failure: Type,
@@ -574,9 +574,9 @@ fn with_brackets(
     if i32(t) == parser.nothing {
         t = declare(mut table, form, 0)
         pairs.add(mut found, i32(element), key, i32(t))
-        table.rows[i32(t)].element = element
-        table.rows[i32(t)].failure = failure
-        table.rows[i32(t)].hidden = table.rows[i32(element)].hidden or table.rows[i32(failure)].hidden
+        table[i32(t)].element = element
+        table[i32(t)].failure = failure
+        table[i32(t)].hidden = table[i32(element)].hidden or table[i32(failure)].hidden
     }
     return Made{kind: t, fits: finish_union(mut table, mut finished, fields, t)}
 }
@@ -585,8 +585,8 @@ fn with_brackets(
 // unknown because of a struct or a union in it, the official compiler does not know whether such a
 // value needs `copy`. It does know it for the same type in a function. So the type has a second row then.
 // A length that is unknown where the type is written does not count.
-pub fn written_outside(table: mut Pool[Row], found: mut Pool[pairs.Pair], t: Type) -> Type {
-    var row = table.rows[i32(t)]
+pub fn written_outside(table: mut List[Row], found: mut List[pairs.Pair], t: Type) -> Type {
+    var row = table[i32(t)]
     if row.size != unknown or row.vague {
         return t
     }
@@ -596,19 +596,19 @@ pub fn written_outside(table: mut Pool[Row], found: mut Pool[pairs.Pair], t: Typ
     let key = -1_000_000_000 - i32(row.failure)
     let known = pairs.find(found, i32(row.element), key)
     if known != parser.nothing {
-        table.rows[known] = row
+        table[known] = row
         return Type(known)
     }
-    let twin = i32(table.rows.len)
+    let twin = i32(table.len)
     pairs.add(mut found, i32(row.element), key, twin)
-    drop insert(mut table, row)
+    append(mut table, row)
     return Type(twin)
 }
 
 // A new struct or union without fields, whose first one will be the row `first`, or another type
 // without the types that it is made of.
-pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
-    let t = Type(i32(table.rows.len))
+pub fn declare(table: mut List[Row], form: Form, first: i64) -> Type {
+    let t = Type(i32(table.len))
     let made = Row{
         form: form,
         copied: copied_unknown,
@@ -626,43 +626,43 @@ pub fn declare(table: mut Pool[Row], form: Form, first: i64) -> Type {
         alignment: 1,
         depth: 0,
     }
-    drop insert(mut table, made)
+    append(mut table, made)
     return t
 }
 
 // Adds a field to the struct or a case to the union that was declared last. Another one with its name is kept.
 pub fn add_field(
-    table: mut Pool[Row],
-    fields: mut Pool[Field],
-    found: mut Pool[pairs.Pair],
+    table: mut []Row,
+    fields: mut List[Field],
+    found: mut List[pairs.Pair],
     t: Type,
     id: i32,
     node: i32,
 ) {
     if find_field(found, t, id) == parser.nothing {
-        let row = i32(fields.rows.len)
+        let row = i32(fields.len)
         pairs.add(mut found, -i32(t), id, row)
-        drop insert(mut fields, Field{id: id, node: node, kind: type_unknown, seen: parser.nothing})
-        table.rows[i32(t)].length += 1
+        append(mut fields, Field{id: id, node: node, kind: type_unknown, seen: parser.nothing})
+        table[i32(t)].length += 1
     }
 }
 
 // The row of the field of a struct or the case of a union, or `nothing`.
-pub fn find_field(found: ref Pool[pairs.Pair], t: Type, id: i32) -> i32 {
+pub fn find_field(found: ref []pairs.Pair, t: Type, id: i32) -> i32 {
     return pairs.find(found, -i32(t), id)
 }
 
-pub fn set_base(table: mut Pool[Row], t: Type, base: Type) {
-    let inner = table.rows[i32(base)]
-    table.rows[i32(t)].element = base
-    table.rows[i32(t)].copied = select(is_known(base), copied_no, copied_unknown)
-    table.rows[i32(t)].in_c = inner.in_c
-    table.rows[i32(t)].size = inner.size
-    table.rows[i32(t)].alignment = inner.alignment
+pub fn set_base(table: mut []Row, t: Type, base: Type) {
+    let inner = table[i32(base)]
+    table[i32(t)].element = base
+    table[i32(t)].copied = select(is_known(base), copied_no, copied_unknown)
+    table[i32(t)].in_c = inner.in_c
+    table[i32(t)].size = inner.size
+    table[i32(t)].alignment = inner.alignment
 }
 
-pub fn set_managed(table: mut Pool[Row], t: Type, managed: bool) {
-    table.rows[i32(t)].managed = managed
+pub fn set_managed(table: mut []Row, t: Type, managed: bool) {
+    table[i32(t)].managed = managed
 }
 
 pub fn round_up(n: i64, step: i64) -> i64 {
@@ -681,25 +681,25 @@ fn add_part(whole: mut Row, kind: Type, part: Row) {
 
 // For a struct or a union whose parts are not known yet, or that contains itself: whether it needs `copy` is
 // not known.
-pub fn forget_copied(table: mut Pool[Row], t: Type) {
-    table.rows[i32(t)].copied = copied_unknown
+pub fn forget_copied(table: mut []Row, t: Type) {
+    table[i32(t)].copied = copied_unknown
 }
 
 // Finds whether a struct or a union needs `copy`, if that was not known. Gives whether it is new.
-pub fn find_copied(table: mut Pool[Row], fields: ref Pool[Field], t: Type) -> bool {
-    let row = table.rows[i32(t)]
+pub fn find_copied(table: mut []Row, fields: ref []Field, t: Type) -> bool {
+    let row = table[i32(t)]
     if row.copied != copied_unknown {
         return false
     }
     var copied = copied_no
     for i in row.first..row.first + row.length {
-        let kind = fields.rows[i].kind
+        let kind = fields[i].kind
         // A case can be without a payload.
         if kind != type_none {
-            copied = add_copied(copied, select(is_known(kind), table.rows[i32(kind)].copied, copied_unknown))
+            copied = add_copied(copied, select(is_known(kind), table[i32(kind)].copied, copied_unknown))
         }
     }
-    table.rows[i32(t)].copied = copied
+    table[i32(t)].copied = copied
     return copied != copied_unknown
 }
 
@@ -710,12 +710,12 @@ fn add_copied(whole: Copied, field: Copied) -> Copied {
 
 // Finds what follows from the fields of a struct. Gives false if it breaks 5.6.
 pub fn finish_struct(
-    table: mut Pool[Row],
-    finished: mut Pool[Type],
-    fields: ref Pool[Field],
+    table: mut []Row,
+    finished: mut List[Type],
+    fields: ref []Field,
     t: Type,
 ) -> bool {
-    var row = table.rows[i32(t)]
+    var row = table[i32(t)]
     row.copied = copied_no
     row.in_c = row.length > 0
     row.alignment = 1
@@ -723,8 +723,8 @@ pub fn finish_struct(
     var size = 0
     var complete = row.length > 0
     for i in row.first..row.first + row.length {
-        let kind = fields.rows[i].kind
-        let inner = table.rows[i32(kind)]
+        let kind = fields[i].kind
+        let inner = table[i32(kind)]
         add_part(mut row, kind, inner)
         complete = complete and inner.size != unknown
         // After the limit nothing is added, so the sum stays small.
@@ -737,13 +737,13 @@ pub fn finish_struct(
 
 // The same for the cases of a union, an `Option` or a `Result`: the tag, and then one of the payloads.
 pub fn finish_union(
-    table: mut Pool[Row],
-    finished: mut Pool[Type],
-    fields: ref Pool[Field],
+    table: mut []Row,
+    finished: mut List[Type],
+    fields: ref []Field,
     t: Type,
 ) -> bool {
     let count = case_count(table, t)
-    var row = table.rows[i32(t)]
+    var row = table[i32(t)]
     row.copied = copied_no
     row.vague = false
     row.twin = false
@@ -754,7 +754,7 @@ pub fn finish_union(
     for i in 0..count {
         let kind = payload_of(table, fields, t, i)
         if kind != type_none {
-            let inner = table.rows[i32(kind)]
+            let inner = table[i32(kind)]
             add_part(mut row, kind, inner)
             // A union is only the same as itself.
             row.vague = row.vague or row.form != form_union and inner.vague
@@ -767,12 +767,12 @@ pub fn finish_union(
 }
 
 // Gives a type its row, with this size before the bytes at its end. Gives false if it breaks 5.6.
-fn finish(table: mut Pool[Row], finished: mut Pool[Type], t: Type, made: Row, complete: bool, size: i64) -> bool {
+fn finish(table: mut []Row, finished: mut List[Type], t: Type, made: Row, complete: bool, size: i64) -> bool {
     var row = made
     let whole = round_up(size, i64(row.alignment))
     let fits = whole <= max_size and row.depth <= max_depth
     row.size = select(complete and fits, i32(whole), unknown)
-    table.rows[i32(t)] = row
+    table[i32(t)] = row
     list(mut table, mut finished, t)
     return fits or not complete
 }

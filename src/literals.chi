@@ -10,7 +10,7 @@ import types
 
 // Whether a binary operator other than a shift, `and` and `or` has operands with this base
 // type.
-pub fn takes(table: ref Pool[types.Row], operator: lexer.Kind, base: types.Type) -> bool {
+pub fn takes(table: ref []types.Row, operator: lexer.Kind, base: types.Type) -> bool {
     if operator == lexer.kind_equal or operator == lexer.kind_not_equal {
         // Handles can be compared, but have no order (5.17).
         return types.is_primitive(base) or types.has_form(table, base, types.form_handle)
@@ -32,16 +32,14 @@ pub fn takes_unary(operator: lexer.Kind, base: types.Type) -> bool {
 // Gives a whole literal expression its type and checks its parts. They are the nodes before
 // it, each operand before its operator, so no walk is needed.
 pub fn type_literal(
-    source: ref []u8,
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: mut program.Facts,
     root: i32,
     s: mut state.State,
 ) {
-    let fact = facts.nodes.rows[root]
+    let fact = facts.nodes[root]
     if fact.wanted == types.type_unknown {
-        facts.nodes.rows[root].kind = types.type_unknown
+        facts.nodes[root].kind = types.type_unknown
         return
     }
     var kind = select(fact.float, types.type_f64, types.type_i64)
@@ -51,20 +49,20 @@ pub fn type_literal(
     let base = types.base_of(facts.types, kind)
     var kept = true
     for node in program.first_part(tree, root)..root + 1 {
-        let here = tree.nodes.rows[node]
+        let here = tree.nodes[node]
         var code: i32 = 0
         var token = here.first
         var bad = false
         if here.child == parser.nothing {
-            let folded = program.is_folded(tokens, tree, node)
-            code = literal_fault(source, tokens.rows[token], base, folded)
+            let folded = program.is_folded(tree, node)
+            code = literal_fault(tree.source, tree.tokens[token], base, folded)
             if folded {
                 token -= 1
             }
         } else {
-            let next = tree.nodes.rows[here.child].next
-            bad = facts.nodes.rows[here.child].bad or next != parser.nothing and facts.nodes.rows[next].bad
-            if not bad and here.kind != parser.node_paren and not operates(tokens, tree, facts, node, base) {
+            let next = tree.nodes[here.child].next
+            bad = facts.nodes[here.child].bad or next != parser.nothing and facts.nodes[next].bad
+            if not bad and here.kind != parser.node_paren and not operates(tree, facts, node, base) {
                 code = 4002
                 token = here.name
             }
@@ -74,30 +72,29 @@ pub fn type_literal(
             kept = kept and code == 4001
             bad = true
         }
-        facts.nodes.rows[node].kind = kind
-        facts.nodes.rows[node].bad = bad
-        facts.nodes.rows[node].constant = s.constant
-        facts.nodes.rows[node].role = program.role_operand
+        facts.nodes[node].kind = kind
+        facts.nodes[node].bad = bad
+        facts.nodes[node].constant = s.constant
+        facts.nodes[node].role = program.role_operand
     }
     // The role of the whole says how its value is used. Parentheses pass it on.
-    facts.nodes.rows[root].role = fact.role
+    facts.nodes[root].role = fact.role
     let part = program.inside(tree, root)
-    facts.nodes.rows[part].role = fact.role
+    facts.nodes[part].role = fact.role
     if not kept {
-        facts.nodes.rows[root].kind = types.type_unknown
+        facts.nodes[root].kind = types.type_unknown
     }
 }
 
 // Whether the operator of a part of a literal expression has operands with this base type.
 fn operates(
-    tokens: ref Pool[lexer.Token],
     tree: ref parser.Tree,
     facts: ref program.Facts,
     node: i32,
     base: types.Type,
 ) -> bool {
-    let here = tree.nodes.rows[node]
-    let operator = tokens.rows[here.name].kind
+    let here = tree.nodes[node]
+    let operator = tree.tokens[here.name].kind
     if here.kind == parser.node_binary {
         return takes(facts.types, operator, base)
     }

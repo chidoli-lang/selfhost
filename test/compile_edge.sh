@@ -76,6 +76,7 @@ if [ "${1:-}" = --part ]; then
         esac
         # An error of phases 1 to 3 hides those of all other functions.
         case "$file $codes" in
+        */grid_fields_syntax_*) ;;
         */grid_*" E1"* | */grid_*" E2"* | */grid_*" E5008"*) problem="an error in the syntax: $codes" ;;
         esac
         if grep -q '^more' "$part/want"; then problem="more errors than are reported"; fi
@@ -559,6 +560,21 @@ fn grow(a: mut Arena, n: i64) -> i64 {
 fn show_all(s: ref []i64) {
     print(total(s))
 }
+struct Fields {
+    small: u8
+    list: List[i64]
+    marks: []u8
+    pool: Pool[i32]
+    wide: []i64
+}
+fn push(f: mut Fields, n: i64) {
+    for i in 0..n {
+        append(mut f.list, i)
+    }
+}
+fn touch(f: mut Fields, i: i64) {
+    f.marks[i] += 1
+}
 END
 awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
     BEGIN { while ((getline line < before) > 0) head = head line "\n" }
@@ -568,6 +584,7 @@ awk -v before="$EDGE_TEMP/stops" -v folder="$edge" "$fresh"'
 
 test/grids.sh "$edge" || exit 1
 test/grids_lost.sh "$edge" || exit 1
+test/grids_fields.sh "$edge" || exit 1
 test/grids_modules.sh "$edge" || exit 1
 test/grids_noalloc.sh "$edge" || exit 1
 # Where the imports of a file end, and errors around that place.

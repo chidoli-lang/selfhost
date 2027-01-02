@@ -2,7 +2,8 @@
 
 One file for each step of [the design](../docs/design.md#steps). Two sum up
 the others: [the judgement](4-judgement.md) of the first goal and [that](10-judgement.md)
-of the second, a [compiler](../docs/compiler.md). Its counts come from the scripts in
+of the second, a [compiler](../docs/compiler.md). The third, the [whole language](../docs/whole-language.md), begins with
+[v0.6.1](11-version-0.6.1.md). Its counts come from the scripts in
 [10-counts/](10-counts).
 
 Each file names the date, the version of the compiler and the AI model, and has

@@ -5,6 +5,7 @@
 // 100,000 of them takes no longer than the sum of their lengths. A field is one step, and all
 // indices are the same step. The pools that are held at this point are in a tree of their own.
 
+import library
 import pairs
 import parser
 import program
@@ -14,16 +15,16 @@ pub struct Row {
     // How many places end here, and how many end here or go on from here.
     ends: i32
     through: i32
-    // How many of those that end here are the arenas of one literal of a struct with pools, which may be
+    // How many of those that end here are the arenas of one literal of a managed struct, which may be
     // the same one.
     shared: i32
 }
 
 pub struct Paths {
     // The first row is the top of the tree of what is held.
-    rows: Pool[Row]
+    rows: List[Row]
     // From a row and a step to the next row.
-    found: Pool[pairs.Pair]
+    found: List[pairs.Pair]
 }
 
 // A name or a step gives at most one row, a statement with a `mut` one more. What a loop holds
@@ -32,8 +33,8 @@ pub fn capacity(length: i64) -> i64 {
     return parser.node_capacity(length) * 2 + 1
 }
 
-pub fn pool_bytes(length: i64) -> i64 {
-    return capacity(length) * (12 + 12) + pairs.pool_bytes(capacity(length)) + 16
+pub fn table_bytes(length: i64) -> i64 {
+    return capacity(length) * 12 + pairs.table_bytes(capacity(length)) + 16
 }
 
 pub fn begin(paths: mut Paths, length: i64) {
@@ -43,7 +44,7 @@ pub fn begin(paths: mut Paths, length: i64) {
 
 // Gives the first `mut` of a statement whose place is used elsewhere in it, as a node, or
 // `nothing`. `first` to before `end` are the nodes of its expressions. `literal` is the literal of a
-// struct with pools that a local starts with, or `nothing`.
+// managed struct that a local starts with, or `nothing`.
 pub fn find_wrong(
     tree: ref parser.Tree,
     facts: ref program.Facts,
@@ -55,13 +56,13 @@ pub fn find_wrong(
     let top = add_row(mut paths)
     for node in first..end {
         // `None` is no place.
-        if tree.nodes.rows[node].kind == parser.node_name and facts.nodes.rows[node].place {
+        if tree.nodes[node].kind == parser.node_name and facts.nodes[node].place {
             add_path(tree, facts, top, node, literal, mut paths)
         }
     }
     for node in first..end {
-        let borrowed = facts.nodes.rows[node].role == program.role_mut
-        if borrowed and tree.nodes.rows[node].kind == parser.node_name {
+        let borrowed = facts.nodes[node].role == program.role_mut
+        if borrowed and tree.nodes[node].kind == parser.node_name {
             let wrong = check_path(tree, facts, top, node, literal, paths)
             if wrong != parser.nothing {
                 return wrong
@@ -72,17 +73,17 @@ pub fn find_wrong(
 }
 
 fn add_row(paths: mut Paths) -> i32 {
-    let row = i32(paths.rows.rows.len)
-    drop insert(mut paths.rows, Row{ends: 0, through: 0, shared: 0})
+    let row = i32(paths.rows.len)
+    append(mut paths.rows, Row{ends: 0, through: 0, shared: 0})
     return row
 }
 
 // The number of a step, or of the name where a path begins.
 fn step_of(tree: ref parser.Tree, facts: ref program.Facts, node: i32) -> i32 {
-    if tree.nodes.rows[node].kind == parser.node_index {
+    if tree.nodes[node].kind == parser.node_index {
         return parser.nothing
     }
-    return facts.nodes.rows[node].symbol
+    return facts.nodes[node].symbol
 }
 
 // The next node of a path, or `nothing`. A length is no part of it.
@@ -111,30 +112,31 @@ fn add_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i32
     var node = name
     for node != parser.nothing {
         row = go_on(tree, facts, row, node, mut paths)
-        paths.rows.rows[row].through += 1
+        paths.rows[row].through += 1
         node = next_of_path(tree, facts, node)
     }
-    paths.rows.rows[row].ends += 1
+    paths.rows[row].ends += 1
     if is_shared(tree, facts, name, literal) {
-        paths.rows.rows[row].shared += 1
+        paths.rows[row].shared += 1
     }
 }
 
-// Whether this is the arena of an `alloc_pool` that is the whole value of a field of this literal.
+// Whether this is the arena of a call that is the whole value of a field of this literal and makes a pool, a list
+// or a slice (38.2).
 fn is_shared(tree: ref parser.Tree, facts: ref program.Facts, name: i32, literal: i32) -> bool {
-    let around = tree.nodes.rows[name].parent
-    if literal == parser.nothing or tree.nodes.rows[around].kind != parser.node_mut {
+    let around = tree.nodes[name].parent
+    if literal == parser.nothing or tree.nodes[around].kind != parser.node_mut {
         return false
     }
-    let call = tree.nodes.rows[around].parent
-    if tree.nodes.rows[call].kind != parser.node_call or facts.nodes.rows[call].id != symbols.name_alloc_pool {
+    let call = tree.nodes[around].parent
+    if tree.nodes[call].kind != parser.node_call or not library.allocates(facts.nodes[call].id) {
         return false
     }
-    var part = tree.nodes.rows[call].parent
-    for tree.nodes.rows[part].kind == parser.node_paren {
-        part = tree.nodes.rows[part].parent
+    var part = tree.nodes[call].parent
+    for tree.nodes[part].kind == parser.node_paren {
+        part = tree.nodes[part].parent
     }
-    return tree.nodes.rows[part].kind == parser.node_init and tree.nodes.rows[part].parent == literal
+    return tree.nodes[part].kind == parser.node_init and tree.nodes[part].parent == literal
 }
 
 // Gives the `mut` at the end of this path if another path overlaps it.
@@ -148,13 +150,13 @@ fn check_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i
         if next == parser.nothing {
             break
         }
-        above = above or paths.rows.rows[row].ends > 0
+        above = above or paths.rows[row].ends > 0
         node = next
     }
-    let last = paths.rows.rows[row]
+    let last = paths.rows[row]
     let allowed = select(is_shared(tree, facts, name, literal), last.shared, 1)
     if above or last.through > allowed {
-        return tree.nodes.rows[node].parent
+        return tree.nodes[node].parent
     }
     return parser.nothing
 }
@@ -166,7 +168,7 @@ fn check_path(tree: ref parser.Tree, facts: ref program.Facts, top: i32, name: i
 pub fn hold(tree: ref parser.Tree, facts: ref program.Facts, end: i32, change: i32, paths: mut Paths) -> i32 {
     var count: i32 = 0
     for node in program.first_part(tree, end)..end + 1 {
-        if tree.nodes.rows[node].kind != parser.node_member or facts.nodes.rows[node].symbol != program.symbol_rows {
+        if tree.nodes[node].kind != parser.node_member or facts.nodes[node].symbol != program.symbol_rows {
             continue
         }
         let step = program.next_step(tree, node)
@@ -175,10 +177,10 @@ pub fn hold(tree: ref parser.Tree, facts: ref program.Facts, end: i32, change: i
             var at = program.root_of(tree, node)
             for at != node {
                 row = go_on(tree, facts, row, at, mut paths)
-                paths.rows.rows[row].through += change
+                paths.rows[row].through += change
                 at = program.next_step(tree, at)
             }
-            paths.rows.rows[row].ends += change
+            paths.rows[row].ends += change
             count += 1
         }
     }
@@ -189,8 +191,8 @@ pub fn hold(tree: ref parser.Tree, facts: ref program.Facts, end: i32, change: i
 // holds, or `nothing`.
 pub fn find_held(tree: ref parser.Tree, facts: ref program.Facts, first: i32, end: i32, paths: ref Paths) -> i32 {
     for name in first..end {
-        let borrowed = facts.nodes.rows[name].role == program.role_mut
-        if borrowed and tree.nodes.rows[name].kind == parser.node_name {
+        let borrowed = facts.nodes[name].role == program.role_mut
+        if borrowed and tree.nodes[name].kind == parser.node_name {
             var row: i32 = 0
             var node = name
             for row != parser.nothing {
@@ -201,8 +203,8 @@ pub fn find_held(tree: ref parser.Tree, facts: ref program.Facts, first: i32, en
                 }
                 node = next
             }
-            let marked = tree.nodes.rows[node].parent
-            if row != parser.nothing and may_change(facts, tree.nodes.rows[marked].parent, paths.rows.rows[row]) {
+            let marked = tree.nodes[node].parent
+            if row != parser.nothing and may_change(facts, tree.nodes[marked].parent, paths.rows[row]) {
                 return marked
             }
         }
@@ -212,10 +214,10 @@ pub fn find_held(tree: ref parser.Tree, facts: ref program.Facts, first: i32, en
 
 // Whether a call may add or remove rows, if its `mut` argument is what `row` says.
 fn may_change(facts: ref program.Facts, call: i32, row: Row) -> bool {
-    let id = facts.nodes.rows[call].id
+    let id = facts.nodes[call].id
     if id == symbols.name_insert or id == symbols.name_remove {
         return row.ends > 0
     }
     // A function of the program can do it with the pool, and with all that it is a part of.
-    return facts.nodes.rows[call].symbol != parser.nothing and row.through > 0
+    return facts.nodes[call].symbol != parser.nothing and row.through > 0
 }

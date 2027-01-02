@@ -1,0 +1,76 @@
+// Worlds with lists and slices, with a pool and without one (38.7).
+struct Word {
+    hash: u32
+    next: i64
+}
+
+struct Names {
+    list: List[Word]
+    heads: []i64
+    lookups: i64
+}
+
+struct Mixed {
+    flag: bool
+    bytes: []u8
+    pool: Pool[u16]
+    log: List[f64]
+}
+
+export "fields_start"
+
+export "fields_open" fn open(storage: mut Arena, rows: i64) -> Names {
+    return Names{list: alloc_list(mut storage, rows), heads: alloc_filled(mut storage, 8, -1), lookups: 0}
+}
+
+// The arena of a local may be another one, and the parentheses are not seen.
+export "fields_mixed" fn mixed(storage: mut Arena, bytes: i64, room: i64) -> Mixed {
+    arena other(64) {
+        let first = Names{list: alloc_list(mut other, 2), heads: alloc_zeroed(mut other, 3), lookups: 1}
+        return Mixed{
+            flag: true,
+            bytes: ((alloc_zeroed(mut storage, bytes))),
+            pool: alloc_pool(mut storage, first.lookups),
+            log: (alloc_list(mut storage, room + first.heads.len - 3)),
+        }
+    }
+}
+
+export "fields_add" fn add(names: mut Names, hash: u32) -> i64 {
+    let slot = i64(hash % 8)
+    let row = names.list.len
+    append(mut names.list, Word{hash: hash, next: names.heads[slot]})
+    names.heads[slot] = row
+    return row
+}
+
+export "fields_find" fn find(names: mut Names, hash: u32) -> i64 {
+    names.lookups += 1
+    var row = names.heads[i64(hash % 8)]
+    for row >= 0 and names.list[row].hash != hash {
+        row = names.list[row].next
+    }
+    return row
+}
+
+export "fields_words" fn words(names: ref Names) -> i64 {
+    return names.list.len * 1000 + names.lookups
+}
+
+export "fields_clear" fn empty(names: mut Names) {
+    clear(mut names.list)
+    for i in 0..names.heads.len {
+        names.heads[i] = -1
+    }
+}
+
+export "fields_log" fn log(world: mut Mixed, names: ref Names, at: i64, value: f64) -> f64 {
+    append(mut world.log, value + f64(names.list.len))
+    world.bytes[at] += 200
+    world.flag = not world.flag
+    var sum = 0.0
+    for i in 0..world.log.len {
+        sum += world.log[i]
+    }
+    return sum + f64(world.bytes[at])
+}

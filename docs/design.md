@@ -2,7 +2,7 @@
 
 This goal is reached. It was done with v0.4.0; since 2026-12-31 the same programs are
 built with v0.5.0 and pass the same comparisons with its tests, 5,415 files. No line of
-`src/` had to change. With v0.6.0 the lexer and the parser read its new syntax too. The [second
+`src/` had to change. With v0.6.0 the lexer and the parser read its new syntax too, and with v0.6.1 their tables became lists. The [second
 goal](compiler.md) is a compiler.
 
 The first goal is a formatter written in Chidoli whose output equals that of
@@ -43,13 +43,13 @@ source bytes -> lexer -> tokens, comments -> parser -> tree -> layout -> bytes
 | Data | Choice | Reason |
 | --- | --- | --- |
 | Text | Every token has a start and a length in the source | A string cannot be stored in a struct |
-| Tokens and comments | Pools used as growing arrays: added at the end, never removed, read by row | A pool may be a field of a struct, a list may not |
-| Tree | A pool of nodes; children are rows of the pool, `i32` | A type cannot contain itself. No node is removed, so a row stays right, and `get` with a handle would give an `Option` each time |
+| Tokens and comments | Lists: added at the end, never removed, read by row. Until v0.6.1 they were pools | Before v0.6.1 a pool could be a field of a struct, and a list could not |
+| Tree | A list of nodes; children are rows of the list, `i32`. The source, the tokens and the comments are in the same struct since v0.6.1 | A type cannot contain itself. No node is removed, so a row stays right |
 | Kinds of tokens and nodes | A distinct `u8` with constants | `==` does not apply to a union |
 | Children of variable number | The first child, and in each child the next one | There is no list of lists |
 | Names | Each token of a name has a class: what its spelling means to the grammar (upper case, `None`, a type with brackets, an imported module). Two passes before the parser find it, so the parser itself never reads the source | The grammar asks nothing else about a name |
 | Imported modules | A table from a hash to the last import with it; imports with the same hash are linked, and bytes are compared. Two slices, only for the pass that needs them | A string cannot be a key of a map |
-| State of the parser | One struct with the pool of nodes and the position; the tokens are a parameter of their own | The tokens are only read, the tree is written |
+| State of the parser | A field of the tree, with the position | The tree is one parameter |
 | Layout | One pass over tokens and comments. What it asks of the tree is first written down for each token, in a slice of five `bool`: begins a statement, begins an element, unary, `{` of a literal, bracket of a list over several lines | The pass itself then needs no tree walk beside it, only a stack of at most 256 open brackets |
 | Lines and blanks | Not stored: every token and comment has its line in the source | A break is a difference of two lines, a blank line one of more than 1 |
 | Errors | `Result` with a code and a position; the first error ends the run | The formatter reports only the first one |

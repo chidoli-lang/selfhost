@@ -130,11 +130,19 @@ static int read_module(struct modules_Module *part) {
   return result;
 }
 
-/* Writes what the library has written. */
-static int print(const uint8_t *bytes, int64_t size) {
-  if (fwrite(bytes, 1, (size_t)size, stdout) == (size_t)size && fflush(stdout) == 0) return 0;
-  perror("compile: standard output");
-  return FAILED;
+/* Writes what the library has written. It lends no bytes, so they are copied, a part at a time. */
+static int print(const struct output_Text *text) {
+  static uint8_t part[1 << 16];
+  for (int64_t start = 0, count = 1; count > 0; start += count) {
+    int32_t status = compile_take(text, start, part, sizeof part, &count);
+    if (status != 0) return fail("compile_take", status);
+    if (fwrite(part, 1, (size_t)count, stdout) != (size_t)count) count = -1;
+    if (count < 0 || (count == 0 && fflush(stdout) != 0)) {
+      perror("compile: standard output");
+      return FAILED;
+    }
+  }
+  return 0;
 }
 
 /* Brings the files of the program into the text. Of each one only the head is read, for what it imports. It ends
@@ -183,18 +191,20 @@ static int run(void) {
   if (status != 0) return fail("compile_work_bytes", status);
   status = compile_text_bytes((int64_t)length, path_length, count, purpose, &out_bytes);
   if (status != 0) return fail("compile_text_bytes", status);
-  uint8_t *out = malloc((size_t)out_bytes);
-  if (out == NULL) return fail("malloc", 0);
+  void *block = malloc((size_t)out_bytes);
+  if (block == NULL) return fail("malloc", 0);
   status = start(work_bytes);
   if (status != 0) return fail("compile_start", status);
 
+  struct output_Text *out = NULL;
+  status = compile_open(block, out_bytes, out_bytes, &out);
+  if (status != 0) return fail("compile_open", status);
+
   int32_t result = 0;
-  int64_t used = 0;
-  status = compile_run(text, (int64_t)length, (const uint8_t *)path, path_length, parts, count, purpose, out, out_bytes, &result,
-                       &used);
+  status = compile_run(text, (int64_t)length, (const uint8_t *)path, path_length, parts, count, purpose, out, &result);
   if (status != 0) return fail("compile_run", status);
-  int printed = print(out, used);
-  free(out);
+  int printed = print(out);
+  free(block);
   free(work);
   free(text);
   if (printed == 0 && result == 0 && purpose == ONLY_READING) return print_unreadable();

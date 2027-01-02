@@ -24,6 +24,21 @@ static int fail(const char *what, int32_t status) {
   return 3;
 }
 
+/* Writes what the library has written. It lends no bytes, so they are copied, a part at a time. */
+static int print(const struct output_Text *text) {
+  static uint8_t part[1 << 16];
+  for (int64_t start = 0, count = 1; count > 0; start += count) {
+    int32_t status = format_take(text, start, part, sizeof part, &count);
+    if (status != 0) return fail("format_take", status);
+    if (fwrite(part, 1, (size_t)count, stdout) != (size_t)count) count = -1;
+    if (count < 0 || (count == 0 && fflush(stdout) != 0)) {
+      perror("format: standard output");
+      return 3;
+    }
+  }
+  return 0;
+}
+
 static int run(void) {
   uint8_t *source = malloc(MOST);
   FILE *file = fopen(path, "rb");
@@ -48,23 +63,23 @@ static int run(void) {
   if (status != 0) return fail("format_text_bytes", status);
 
   void *work = malloc((size_t)work_bytes);
-  uint8_t *text = malloc((size_t)text_bytes);
-  if (work == NULL || text == NULL) {
+  void *block = malloc((size_t)text_bytes);
+  if (work == NULL || block == NULL) {
     fprintf(stderr, "format: no memory\n");
     return 3;
   }
   status = format_start(work, work_bytes, STACK);
   if (status != 0) return fail("format_start", status);
 
+  struct output_Text *text = NULL;
+  status = format_open(block, text_bytes, text_bytes, &text);
+  if (status != 0) return fail("format_open", status);
+
   int32_t failed = 0;
-  int64_t used = 0;
-  status = format_run(source, (int64_t)length, text, text_bytes, &failed, &used);
+  status = format_run(source, (int64_t)length, text, &failed);
   if (status != 0) return fail("format_run", status);
-  if (fwrite(text, 1, (size_t)used, stdout) != (size_t)used || fflush(stdout) != 0) {
-    perror("format: standard output");
-    return 3;
-  }
-  free(text);
+  if (print(text) != 0) return 3;
+  free(block);
   free(work);
   free(source);
   return failed ? 1 : 0;
