@@ -62,7 +62,7 @@ awk 'BEGIN {
     uses = split("let x: str = %|let x: i64 = %|let x = %|print(%)|if % {}", use, "|")
     for (o = 1; o <= outer; o++) for (i = 1; i <= inner; i++) for (u = 1; u <= uses; u++) {
         # 3.5.
-        if (use[u] ~ /^if/ && (around[o] value[i]) ~ /P{/) continue
+        if (use[u] ~ /^if/ && (around[o] value[i]) ~ /P[{]/) continue
         text = around[o]; sub(/%/, value[i], text)
         line = use[u]; sub(/%/, text, line)
         print "fn q#(s: S, t: T, a: i64, u: [2]i64, v: [bad]i64, w: [2]P, b: bool) {\\n" line "\\n}"
