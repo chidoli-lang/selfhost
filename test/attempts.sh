@@ -47,7 +47,7 @@ awk -v module="$temp/rule/in_module.chi" '
     function even(k) { return "    return -n" repeat(" + 1", k) }
     function calls(name, k) { return "    return " name "(n)" repeat(" + 1", k) }
     # A caller with an array and these calls.
-    function caller(name, size, calls) { make("out_g_" name, array(size) repeat(" + 1", 45) calls); callers[++many] = "out_g_" name }
+    function caller(name, size, added) { make("out_g_" name, array(size) repeat(" + 1", 45) added); callers[++many] = "out_g_" name }
     BEGIN {
         print "import in_module"
         make("in_one_place", odd(100))
