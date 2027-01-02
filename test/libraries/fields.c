@@ -60,5 +60,8 @@ int main(void) {
   SHOW(fields_mixed(second, 4096, 3, 2, &m));
   SHOW(fields_log(m, w, 3, 0.5, &sum));
   printf("%f\n", sum);
+  free(block);
+  free(second);
+  free(work);
   return 0;
 }
