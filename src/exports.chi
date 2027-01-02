@@ -216,11 +216,13 @@ pub fn check(
 
 // Types (35.2, 35.3).
 //
-// Checks the type of a parameter of an exported function with this result. It is right as that of a function.
+// Checks the type of a parameter of an exported function with this result, which is written at `place` if there is one.
+// It is right as that of a function.
 pub fn check_parameter(
     tree: ref parser.Tree,
     facts: ref program.Facts,
     parameter: i32,
+    place: i32,
     result: types.Type,
     s: mut state.State,
 ) {
@@ -232,7 +234,8 @@ pub fn check_parameter(
             if find_block(tree, facts, facts.declarations[s.declaration].node) != parameter {
                 state.report(mut s, 4037, first)
             }
-        } else if result != types.type_unknown {
+        } else if result != types.type_unknown or tree.nodes[place].kind == parser.node_array_type {
+            // An array is no world, also if it is not known what is in it.
             state.report(mut s, 4020, first)
         }
         return

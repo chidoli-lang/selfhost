@@ -552,7 +552,7 @@ fn check_head(
         let kind = check_type(tree, names, mut facts, tree.nodes[child].child, position, mut s)
         facts.nodes[child].kind = kind
         if exported {
-            exports.check_parameter(tree, facts, child, result, mut s)
+            exports.check_parameter(tree, facts, child, written, result, mut s)
             if types.has_unknown(facts.types, kind) {
                 // It is not known whether C can have it, so nothing else is said about it.
                 facts.nodes[child].kind = types.type_unknown
@@ -681,10 +681,6 @@ fn find_type(
                 length = check_length(tree, names, mut facts, here.child, mut s)
             }
             kind = array_type(tree, mut facts, here, length, mut s)
-            if s.exported and at == node and length == 0 and not types.is_known(kind) {
-                // C has no such array, whatever is in it.
-                state.report(mut s, 4020, here.first)
-            }
         } else if form != types.form_primitive {
             let element = facts.nodes[here.child].kind
             if not takes(place, form, types.class_of_form(form)) {
