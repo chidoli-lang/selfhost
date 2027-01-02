@@ -13989,3 +13989,262 @@ fn f3(v: ref L[u8, i8, Naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     let r: u8 = second(v, w)
 }
 fn main() {}
+=== s12_unknown_argument_of_call
+struct Wide {
+    p: List[u8]
+    a: [16777216]u8
+}
+fn any[C, Of](next: Of, z: ref C) -> Of {
+    for {}
+}
+fn known[C](next: ref C) -> bool {
+    for {}
+}
+fn f(w: ref u8) {
+    let y: bool = any(u8(1), w)
+}
+fn g() {
+    let y: bool = any(u8(1), zork)
+}
+fn h(w: ref Zork) {
+    let y: bool = any(u8(1), w)
+}
+fn i(w: ref Zork) {
+    let y: u8 = known(w)
+}
+fn j(w: ref u8) {
+    let y: u8 = known(w)
+}
+fn k(w: ref Wide) {
+    let y: bool = any(u8(1), w)
+}
+fn main() {}
+=== s12_circle_length
+struct Bag {
+    p: Pool[i16]
+    added: [n]u8
+}
+let n: Handle[Box[i16]] = zork
+struct Box[T] {
+    added: [2]Box[T]
+}
+struct Box2[T] {
+    a: Handle[Bag]
+}
+fn main() {}
+=== s12_circle_length_plain_use
+struct Bag {
+    p: Pool[i16]
+    added: [n]u8
+}
+let n: Handle[Box[i16]] = zork
+struct Box[T] {
+    added: [2]Box[T]
+}
+struct Box2 {
+    a: Handle[Bag]
+}
+fn main() {}
+=== s12_no_circle_length
+struct Bag {
+    p: Pool[i16]
+    added: [n]u8
+}
+let n: Handle[Box[i16]] = zork
+struct Box[T] {
+    added: T
+}
+struct Box2 {
+    a: Handle[Bag]
+}
+fn main() {}
+=== s12_circle_constant_handle
+let c: Handle[Box[bool]] = u16(1) < 7
+fn l() {
+    c = zeroed()
+}
+struct Box[T] {
+    h: Option[Handle[Box[T]]]
+    added: [2]Box[T]
+}
+fn main() {}
+=== s12_circle_constant
+let c: Handle[Box[bool]] = true
+fn l() {
+    c = zeroed()
+}
+struct Box[T] {
+    added: [2]Box[T]
+}
+fn main() {}
+=== s12_circle_constant_plain
+let c: Handle[Box] = true
+fn l() {
+    c = zeroed()
+}
+struct Box {
+    added: [2]Box
+}
+fn main() {}
+=== s12_circle_two
+struct Table[N] {
+    p: Pool[N]
+    added: Table[i32]
+}
+struct Grid {
+    added: []Table[u8]
+}
+struct Bag {
+    xs: List[[1]u32]
+    g: Grid
+    low: V
+}
+union V {
+    Added(Result[i32, V])
+}
+fn main() {}
+=== s12_circle_list
+struct Table[N] {
+    p: Pool[N]
+    added: Table[i32]
+}
+struct Grid {
+    added: List[Table[u8]]
+}
+fn f(g: Grid) {}
+fn main() {}
+=== s12_no_circle_unknown_field
+struct Table[N] {
+    p: Pool[N]
+    added: Zork
+}
+struct Grid {
+    added: []Table[u8]
+}
+struct Bag {
+    g: Grid
+}
+fn main() {}
+=== s12_unsure_call_two
+let n: i64 = zork
+struct Q[A, B] {
+    a: A
+    b: B
+}
+fn f[T, S](a: ref Option[S], b: ref Q[[n]T, i32]) -> Option[S] {
+    return None
+}
+fn g(a: ref Option[i8], b: ref Q[[n]u8, i32]) {
+    let r: Option[u8] = f(a, b)
+}
+fn main() {}
+=== s12_unsure_call_option
+let n: i64 = zork
+fn f[T, S](a: ref S, b: ref Option[[n]T]) -> Option[S] {
+    return None
+}
+fn g(a: ref i8, b: ref Option[[n]u8]) {
+    let r: Option[u8] = f(a, b)
+}
+fn main() {}
+=== s12_unsure_call_array
+let n: i64 = zork
+struct Q[A] {
+    a: A
+}
+fn f[T, S](a: ref S, b: ref [n]T) -> S {
+    return copy(a)
+}
+fn g(a: ref i8, b: ref [n]u8) {
+    let r: u8 = f(a, b)
+}
+fn main() {}
+=== s12_unsure_use_written
+let n: i64 = zork
+struct G[T] {
+    a: [n]T
+    b: T
+}
+fn f(a: ref [n]u8, b: u8) {
+    let r = G{a: a, b: b}
+}
+fn g(a: ref [n]u8, b: u8) {
+    let r: G[u8] = G{a: a, b: b}
+}
+fn h(a: ref [2]u8, b: ref [2]u8) {
+    let r = H{a: a, b: b}
+}
+struct H[T] {
+    a: T
+    b: [n]u8
+}
+fn take[T](a: [n]T, b: [2]u8) {
+}
+fn i(a: ref [n]u8, b: ref [2]u8) {
+    take(a, copy(b))
+}
+fn j(a: ref [n]u8, b: ref [2]u8) {
+    take(copy(a), b)
+}
+union W[T] {
+    Full([n]T)
+    Other(T)
+}
+fn k(a: ref [n]u8) {
+    let w = W.Full(a)
+}
+fn main() {}
+=== s12_unsure_use_settled
+let n: i64 = zork
+struct G[T] {
+    a: T
+}
+fn id[T](v: T) -> T {
+    return v
+}
+fn two[T](v: T, w: T) {
+}
+fn f(a: ref [n]u8) {
+    let r = G{a: a}
+}
+fn g(a: ref [n]u8) {
+    let r = id(a)
+}
+fn h(a: ref [n]u8, b: ref [2]u8) {
+    two(a, copy(b))
+}
+fn i(a: ref [n]u8, b: ref [2]u8) {
+    two(copy(a), b)
+}
+fn j(a: ref [n]u8, b: ref [2]u8) {
+    two(b, copy(a))
+}
+fn k(a: ref Option[[n]u8]) {
+    let r = id(a)
+}
+union W[T] {
+    Full(T)
+}
+fn l(a: ref [n]u8) {
+    let r = W.Full(a)
+}
+fn main() {}
+=== s12_unsure_use_shape
+let n: i64 = zork
+fn ten[T](v: [n]T) {
+}
+fn opt[T](v: Option[[n]T]) {
+}
+fn f(a: ref [2]u8) {
+    ten(a)
+}
+fn g(a: ref Option[[2]u8]) {
+    opt(a)
+}
+fn h(a: ref Option[[n]u8]) {
+    opt(a)
+}
+fn i(a: ref [n]Option[[2]u8]) {
+    ten(a)
+}
+fn main() {}

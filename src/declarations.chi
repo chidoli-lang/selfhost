@@ -962,6 +962,11 @@ fn type_with_arguments(tree: ref parser.Tree, facts: mut program.Facts, node: i3
     if count != wanted or not types.is_known(list) {
         return types.type_unknown
     }
+    if facts.declarations[row].cycle != parser.nothing {
+        // 13.3 gives a type in a circle only an unknown size. For one without type parameters that is so, but the official compiler does not
+        // know a use of a generic one at all.
+        return types.type_unknown
+    }
     let made = types.instance_of(mut facts.types, list)
     if generics.breaks(mut facts, made) {
         state.report(mut s, 4012, here.name)

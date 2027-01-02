@@ -618,7 +618,8 @@ fn settle_part(
     } else if laid == generics.laid_no_value {
         state.report(mut s, 4020, state.anchor(tree, place))
         facts.nodes[part].failed = true
-    } else if fact.role == program.role_operand {
+    } else if fact.role == program.role_operand and not unsure {
+        // Whether an unsure one fits its position is not known: see `check_use`.
         use_value(tree, mut facts, place, mut s)
     }
 }
@@ -645,11 +646,13 @@ fn generic_call_type(tree: ref parser.Tree, facts: mut program.Facts, node: i32,
     if is_over(mut facts, given, declared.head, token, mut s) {
         return types.type_unknown
     }
-    if types.is_known(given) {
-        facts.nodes[node].case_id = i32(given)
-        if generics.breaks_call(tree, mut facts, given) {
-            state.report(mut s, 4012, token)
-        }
+    if not types.is_known(given) {
+        // Also if the result does not name the type parameter that is unknown: the call needs all of them (13.3).
+        return types.type_unknown
+    }
+    facts.nodes[node].case_id = i32(given)
+    if generics.breaks_call(tree, mut facts, given) {
+        state.report(mut s, 4012, token)
     }
     return result
 }
