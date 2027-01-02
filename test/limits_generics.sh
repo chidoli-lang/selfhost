@@ -88,12 +88,18 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         }
         return "Handle[P[" all "u8" repeat(", u8", 59 - groups / 60) "]]"
     }
-    function long_calls(n, text,    i, list, type) {
+    function long_calls(n, text,    i, j, list, type, count, parts) {
         for (i = 1; i <= 60; i++) list = list (i > 1 ? ", " : "") "T" i
         type = long_type(120)
         put("struct P[" list "] {\n    n: u8\n}\nstruct H[T] {\n    a: " type "\n}\nunion U[T] {\n    Full(" type ")\n    Empty\n}")
         put("fn f[T](v: ref " type ") {\n}\nfn second[T](a: ref T, v: ref " type ") {\n}\nfn g[T](a: ref T, v: " type ") {")
-        for (i = 1; i <= n; i++) { list = text; gsub(/#/, i, list); put(list) }
+        # A gsub for each line takes mawk minutes.
+        count = split(text, parts, /#/)
+        for (i = 1; i <= n; i++) {
+            list = parts[1]
+            for (j = 2; j <= count; j++) list = list i parts[j]
+            put(list)
+        }
         put("}")
         end()
     }
@@ -140,13 +146,13 @@ awk -v folder="$folder" "$(cat "$(dirname "$0")/fresh.awk")"'
         begin("calls_then_wrong"); chain(55556)
         put("fn last(b: u8) {\n    let y: i32 = both(b)\n}\nfn other(b: u8) {\n    let y: i32 = b\n}"); end()
         # The same list again counts once.
-        begin("calls_again_right"); put(two "\nfn both[T](v: ref T) -> Two[T, T] {\n    return zeroed()\n}\nfn again(b: u8) {")
+        begin_long("calls_again_right"); put(two "\nfn both[T](v: ref T) -> Two[T, T] {\n    return zeroed()\n}\nfn again(b: u8) {")
         put(repeat("    drop both(b)\n", 60000) "}"); end()
         begin("looks_right"); links(31250, ".h"); end()
         begin("looks_wrong"); links(31251, ".h"); end()
         begin("looks_plain_right"); links(62500, ""); end()
         begin("looks_plain_wrong"); links(62501, ""); end()
-        begin("uses_right"); uses(19996, 1, 2)
+        begin_long("uses_right"); uses(19996, 1, 2)
         begin("uses_wrong"); uses(19996, 2, 1)
         begin("names_right"); deep_names(9)
         begin("names_wrong"); deep_names(10)
