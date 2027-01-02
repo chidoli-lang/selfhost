@@ -13938,3 +13938,27 @@ fn h(b: ref [9000000]u8) {
 }
 fn main() {
 }
+=== s12_part_over_two_types
+struct Pair[A, B] {
+    a: A
+    b: B
+}
+fn same[T](v: ref Pair[Option[T], Option[T]]) -> T {
+    for {}
+}
+fn deep[T](v: ref Pair[Pair[Handle[T], i8], Option[Pair[Handle[T], i8]]]) -> T {
+    for {}
+}
+fn f1(v: ref Pair[Option[u8], Option[i8]]) {
+    let x = same(v)
+}
+fn f2(v: ref Pair[Option[u8], Option[u8]]) {
+    let x: bool = same(v)
+}
+fn f3(v: ref Pair[Pair[Handle[u8], i8], Option[Pair[Handle[i8], i8]]]) {
+    let x = deep(v)
+}
+fn f4(v: ref Pair[Pair[Handle[u8], i8], Option[Pair[Handle[u8], i8]]]) {
+    let x: bool = deep(v)
+}
+fn main() {}
